@@ -145,9 +145,6 @@ function SidebarBody({ active, userName, role, pendingIngest, onNavigate }: {
     <div className="h-full flex flex-col bg-[#123a20]">
       <div className="px-6 pt-7 pb-6 text-[#f5f2e4]">
         <Wordmark />
-        <p className="mt-4 text-xs text-[#9db29a] leading-snug">
-          El ecosistema del cuerpo técnico
-        </p>
       </div>
 
       <div className="flex-1 overflow-y-auto py-2">
