@@ -879,3 +879,256 @@ export function TacticalSuiteMaster({ players }: Props) {
                     <span className="block text-[11px] font-black" data-testid={`suite-player-name-${i}`}>
                       {p.shirtNumber != null ? `${p.shirtNumber} · ` : ""}
                       {p.name}
+                    </span>
+                    <span
+                      className={`block text-[9px] font-semibold ${
+                        i === playerIdx ? "text-cream/80" : "text-[#6c8070]"
+                      }`}
+                    >
+                      {p.hasEval ? `Media ${p.overall}/10` : "Sin evaluar"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {selectedPlayer && (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[12px] font-bold text-brand" data-testid="suite-player-title">
+                      {selectedPlayer.name}
+                      {selectedPlayer.position ? (
+                        <span className="ml-2 font-semibold text-[#6c8070]">
+                          {selectedPlayer.position}
+                        </span>
+                      ) : null}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="rounded-xl border border-cream-border-strong bg-cream-dark px-2.5 py-1 text-[11px] font-black text-brand"
+                        data-testid="suite-overall"
+                      >
+                        {selectedPlayer.hasEval
+                          ? `Media global ${selectedPlayer.overall}/10`
+                          : "Sin evaluación vigente"}
+                      </span>
+                      <Link
+                        href={`/dashboard/players/${selectedPlayer.id}`}
+                        data-testid={`suite-player-open-${playerIdx}`}
+                        className="rounded-lg bg-brand-600 px-2.5 py-1.5 text-[11px] font-bold text-cream shadow-sm"
+                      >
+                        Evaluación completa · Ficha de Rendimiento →
+                      </Link>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    {selectedPlayer.blocks.map((b) => (
+                      <section
+                        key={b.key}
+                        className="rounded-2xl border border-cream-border bg-cream-dark/40 p-2"
+                        data-testid={`suite-bloque-${b.key}`}
+                      >
+                        <div className="mb-1.5 flex items-center justify-between">
+                          <span
+                            className={`rounded-lg px-2 py-1 text-[11px] font-black ${b.headerClass}`}
+                          >
+                            {b.title}
+                          </span>
+                          <span
+                            className="rounded-lg border border-cream-border-strong bg-cream px-2 py-0.5 font-mono text-[11px] font-black"
+                            style={{ color: b.accent }}
+                            data-testid={`suite-avg-${b.key}`}
+                          >
+                            {b.avg ? `Avg ${b.avg}` : "Avg —"}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1">
+                          {b.metrics.map((m, mi) => (
+                            <div
+                              key={`${b.key}-${mi}`}
+                              className="flex items-center justify-between rounded-lg border border-cream-border bg-cream px-2 py-1 text-[10px]"
+                              data-testid={`suite-metric-${b.key}-${mi}`}
+                            >
+                              <span className="truncate pr-1 font-semibold">{m.label}</span>
+                              <span
+                                className={`flex-none font-mono font-black ${
+                                  m.score == null
+                                    ? "text-[#9aa89b]"
+                                    : m.score >= 8
+                                      ? "text-brand-600"
+                                      : m.score >= 6
+                                        ? "text-[#8a6206]"
+                                        : "text-[#8f1f22]"
+                                }`}
+                              >
+                                {m.score == null ? "—" : `${m.score}/10`}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    ))}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </main>
+      )}
+
+      {/* ================= MODO A.B.P. ================= */}
+      {mode === "ABP" && (
+        <main className="grid flex-1 grid-cols-1 gap-3 overflow-y-auto lg:grid-cols-3" aria-label="Módulo A.B.P.">
+          <section className="rounded-2xl border border-cream-border bg-cream-dark/60 p-2">
+            <span className="mb-2 block text-[10px] font-black uppercase tracking-wider text-[#6c8070]">
+              1. Acciones A.B.P.
+            </span>
+            <div className="space-y-1.5">
+              {SUITE_ABP_ACTIONS.map((a) => (
+                <div
+                  key={a.id}
+                  className="grid grid-cols-2 gap-1 rounded-xl border border-cream-border-strong bg-cream p-1"
+                  data-testid={`suite-abp-tile-${a.id}`}
+                >
+                  {a.sides.map((side, si) => {
+                    const isActive = abpAction === side;
+                    return (
+                      <button
+                        key={side}
+                        type="button"
+                        onClick={() => setAbpAction(isActive ? null : side)}
+                        aria-pressed={isActive}
+                        data-testid={`suite-abp-side-${a.id}-${si === 0 ? "favor" : "contra"}`}
+                        className={`rounded-lg px-1 py-2 text-center text-[10px] font-black leading-tight transition ${
+                          isActive
+                            ? "bg-[#e3a93c] text-[#3a2a05] shadow"
+                            : "text-[#516a58] hover:bg-cream-dark"
+                        }`}
+                      >
+                        {side}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-cream-border bg-cream-dark/60 p-2">
+            <span className="mb-2 block text-[10px] font-black uppercase tracking-wider text-[#6c8070]">
+              2. Resultado &amp; Franja Temporal
+            </span>
+            <div className="grid grid-cols-2 gap-1">
+              {SUITE_ABP_RESULTS.map((r, i) => {
+                const isActive = abpResults.includes(r);
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => toggleAbpResult(r)}
+                    aria-pressed={isActive}
+                    data-testid={`suite-abp-result-${i}`}
+                    className={`rounded-lg border px-1.5 py-2 text-[10px] font-bold transition ${
+                      isActive
+                        ? "border-brand bg-brand text-cream shadow"
+                        : "border-cream-border-strong bg-cream text-[#516a58] hover:border-brand/40"
+                    }`}
+                  >
+                    {r}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="flex flex-col rounded-2xl border border-cream-border bg-cream-dark/60 p-2">
+            <span className="mb-2 block text-[10px] font-black uppercase tracking-wider text-[#6c8070]">
+              3. Zona &amp; Protagonista
+            </span>
+            <div
+              className="flex flex-1 flex-col items-center justify-center rounded-xl border border-brand/30 bg-brand/5 p-3 text-center"
+              data-testid="suite-abp-state"
+            >
+              <span className="text-[12px] font-black text-brand">Módulo A.B.P. Activo</span>
+              <p className="mt-1 text-[10px] text-[#6c8070]">
+                Sincronizado con zonas laterales, central directa y área de portería.
+              </p>
+              {abpLabel ? (
+                <p
+                  className="mt-2 break-words rounded-lg border border-cream-border-strong bg-cream px-2 py-1 text-[11px] font-black text-brand"
+                  data-testid="suite-abp-compose"
+                >
+                  {abpLabel}
+                </p>
+              ) : (
+                <p
+                  className="mt-2 text-[10px] italic text-[#8a9a8d]"
+                  data-testid="suite-abp-compose-empty"
+                >
+                  Elige acción y resultado para componer el evento.
+                </p>
+              )}
+              <span
+                className="mt-2 font-mono text-[10px] font-bold text-[#6c8070]"
+                data-testid="suite-abp-clock"
+              >
+                Sello del crono: {formatSuiteClock(matchSeconds)}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={registerAbp}
+              disabled={!abpLabel}
+              data-testid="suite-abp-register"
+              className={`mt-2 rounded-xl px-3 py-2 text-[11px] font-black transition ${
+                abpLabel
+                  ? "bg-brand text-cream shadow hover:bg-brand-600"
+                  : "cursor-not-allowed bg-cream-border text-[#9aa89b]"
+              }`}
+            >
+              Registrar en Directo ➔
+            </button>
+            {abpFlash && (
+              <p
+                className="mt-1 text-center text-[10px] font-bold text-brand-600"
+                data-testid="suite-abp-flash"
+              >
+                ✔ Registrado en el histórico en directo
+              </p>
+            )}
+          </section>
+        </main>
+      )}
+    </div>
+  );
+}
+
+type TaxonomyCat = (typeof SUITE_TAXONOMY)[number];
+
+function SuiteAccordion({ cat }: { cat: TaxonomyCat }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="rounded-xl border border-cream-border-strong bg-cream">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        className="flex w-full items-center justify-between px-3 py-2 text-left text-[11px] font-black text-brand"
+      >
+        <span>{cat.title ?? cat.id}</span>
+        <span>{open ? "▲" : "▼"}</span>
+      </button>
+      {open && (
+        <div className="border-t border-cream-border px-3 py-2 text-[11px] text-[#516a58]">
+          {Array.isArray(cat.items)
+            ? cat.items.map((item, i) => (
+                <div key={i} className="py-0.5">
+                  • {typeof item === "string" ? item : JSON.stringify(item)}
+                </div>
+              ))
+            : null}
+        </div>
+      )}
+    </div>
+  );
+}
