@@ -1,28 +1,5 @@
 "use client";
 
-// ============================================================================
-// PILAR 3 — SUITE TÁCTICA MAESTRA // MÉTODO // TACTICAL SUITE MASTER (V3)
-// (mock del míster 'MetodoTacticalSuiteMasterApp')
-// ----------------------------------------------------------------------------
-// Centro de mando en 4 pestañas (navegación superior, EXACTA del mock):
-//   ⏱️ Directo & Vídeo   — cronómetro propio de la Suite (▶/⏸/🔄, mm:ss),
-//                          MP4 local (blob, nunca se sube), 4 secciones con
-//                          20 etiquetas EXACTAS y registro a UN TOQUE con
-//                          ▶ Clip (−3s/+2s) en el historial.
-//   📚 Biblioteca Taxonomía — acordeones oficiales del mock + enlace a la
-//                          Biblioteca Maestra (donde se gestionan tareas).
-//   📋 Plantilla & Capacidades — 4 bloques × 6 métricas con las NOTAS REALES
-//                          de la Ficha de Rendimiento (jugador seleccionable)
-//                          y acceso directo a la Ficha completa.
-//   🚩 Módulo A.B.P.     — acciones FAVOR/CONTRA + resultado/franja que
-//                          componen un evento ABP y lo registran en el
-//                          histórico en directo de la pestaña Directo.
-// La libreta de eventos vive en localStorage (sobrevive recargas): la Suite
-// es el cronómetro LIBRE del míster — el reloj AUTORITATIVO del partido sigue
-// siendo el del tablón (MatchSession), que ya registra con el panel Dinámico.
-// Estilo de la casa (crema/verde): NADA del slate oscuro del mock.
-// ============================================================================
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -41,7 +18,6 @@ import {
   type SuiteTab,
 } from "@/lib/tactical-suite";
 
-// ---------- tipos que alimenta el servidor (Página Suite) ----------
 export type SuitePlayerBlock = {
   key: string;
   title: string;
@@ -63,29 +39,31 @@ export type SuitePlayerData = {
 
 type Props = { players: SuitePlayerData[] };
 
-const TABS: { id: SuiteTab; label: string }[] = [
-  { id: "DIRECTO", label: "⏱️ Directo & Vídeo" },
-  { id: "BIBLIOTECA", label: "📚 Biblioteca Taxonomía" },
-  { id: "PLANTILLA", label: "📋 Plantilla & Capacidades" },
-  { id: "ABP", label: "🚩 Módulo A.B.P." },
+type AnalysisMode = "DIRECTO" | "DATOS" | "PLANTILLA" | "ABP" | "BIBLIOTECA";
+
+const TOP_MODES: Array<{ id: AnalysisMode; label: string; tab?: SuiteTab }> = [
+  { id: "DIRECTO", label: "DIRECTO & VIDEO", tab: "DIRECTO" },
+  { id: "DATOS", label: "DATOS", tab: "DIRECTO" },
+  { id: "PLANTILLA", label: "PLANTILLA & CAP", tab: "PLANTILLA" },
+  { id: "ABP", label: "MODULO A.B.P.", tab: "ABP" },
 ];
 
 export function TacticalSuiteMaster({ players }: Props) {
-  const [activeTab, setActiveTab] = useState<SuiteTab>("DIRECTO");
+  const [mode, setMode] = useState<AnalysisMode>("DIRECTO");
 
-  // ---- cronómetro de la Suite (libre, no es el reloj del partido) ----
+  // ---- cronómetro de la Suite ----
   const [matchSeconds, setMatchSeconds] = useState(0);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // ---- vídeo local (blob: nunca se sube) ----
+  // ---- vídeo local ----
   const [videoSrc, setVideoSrc] = useState<string | null>(null);
   const [videoFileName, setVideoFileName] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const clipStopRef = useRef<((e: Event) => void) | null>(null);
 
-  // ---- libreta de eventos (localStorage; se hidrata tras montar) ----
+  // ---- libreta de eventos ----
   const [events, setEvents] = useState<SuiteEvent[]>([]);
   const [activeSection, setActiveSection] = useState<SuiteSectionId>("OFENSIVA");
 
@@ -95,7 +73,7 @@ export function TacticalSuiteMaster({ players }: Props) {
   const [abpFlash, setAbpFlash] = useState(false);
   const abpFlashRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // ---- pestaña Plantilla: jugador seleccionado ----
+  // ---- pestaña Plantilla ----
   const [playerIdx, setPlayerIdx] = useState(0);
 
   useEffect(() => {
@@ -106,16 +84,15 @@ export function TacticalSuiteMaster({ players }: Props) {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
       if (abpFlashRef.current) clearTimeout(abpFlashRef.current);
+      if (videoSrc) URL.revokeObjectURL(videoSrc);
     };
-  }, []);
+  }, [videoSrc]);
 
-  // persistencia de la libreta (cada cambio)
   useEffect(() => {
-    if (events.length === 0) return; // evita borrar la libreta antes de hidratar
+    if (events.length === 0) return;
     persistSuiteEvents(events);
   }, [events]);
 
-  // ---- control del cronómetro (mock: toggle + reset) ----
   const toggleTimer = useCallback(() => {
     if (isTimerRunning) {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -136,7 +113,6 @@ export function TacticalSuiteMaster({ players }: Props) {
     setMatchSeconds(0);
   }, []);
 
-  // ---- vídeo ----
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -147,7 +123,6 @@ export function TacticalSuiteMaster({ players }: Props) {
 
   const pickVideo = () => fileInputRef.current?.click();
 
-  /// ▶ Clip: reproduce −3s/+2s alrededor del segundo registrado (mock)
   const playClip = useCallback((offset: number) => {
     const v = videoRef.current;
     if (!v) return;
@@ -155,9 +130,7 @@ export function TacticalSuiteMaster({ players }: Props) {
     const end = offset + 2;
     if (clipStopRef.current) v.removeEventListener("timeupdate", clipStopRef.current);
     v.currentTime = start;
-    void v.play().catch(() => {
-      // autoplay bloqueado: el míster pulsa play y el clip continúa
-    });
+    void v.play().catch(() => {});
     const stop = () => {
       if (v.currentTime >= end) {
         v.pause();
@@ -175,7 +148,6 @@ export function TacticalSuiteMaster({ players }: Props) {
     return Math.round(v.currentTime * 10) / 10;
   };
 
-  // ---- registro a UN TOQUE (mock: handleRegisterEvent) ----
   const registerEvent = useCallback(
     (eventLabel: string, section: SuiteSectionId) => {
       const newEvent: SuiteEvent = {
@@ -190,7 +162,6 @@ export function TacticalSuiteMaster({ players }: Props) {
     [matchSeconds, videoSrc],
   );
 
-  // ---- A.B.P.: componer y registrar en el histórico en directo ----
   const abpLabel = composeAbpLabel(abpAction, abpResults);
 
   const registerAbp = () => {
@@ -210,99 +181,103 @@ export function TacticalSuiteMaster({ players }: Props) {
   };
 
   const selectedPlayer = players[playerIdx] ?? null;
-  const sectionMeta = SUITE_SECTIONS.find((s) => s.id === activeSection)!;
+  const currentCatalog = SUITE_EVENT_CATALOGS[activeSection] ?? [];
 
   return (
     <div
-      className="flex h-full flex-col gap-3 p-3 text-[13px] text-[#17301f] select-none"
+      className="flex h-full flex-col gap-3 bg-cream p-3 text-[13px] text-[#17301f] select-none"
       data-testid="suite-root"
     >
-      {/* ================= NAV SUPERIOR MAESTRA ================= */}
-      <header className="flex-none rounded-2xl border border-cream-border-strong bg-cream-dark px-3 py-2 shadow-sm">
+      {/* ================= BARRA SUPERIOR: CRONO · MODOS · MARCA ================= */}
+      <header className="flex-none rounded-2xl border border-cream-border-strong bg-cream-dark/80 px-3 py-2 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-brand-400" aria-hidden />
-            <h1
-              className="text-[13px] font-black uppercase tracking-wide text-brand"
-              data-testid="suite-title"
+          {/* Cronómetro */}
+          <div
+            className="flex items-center gap-2 rounded-xl border border-brand/30 bg-brand px-3 py-1.5 text-cream shadow-sm"
+            data-testid="suite-crono-box"
+          >
+            <span className="text-[10px] font-black uppercase tracking-wider text-cream/80">
+              CRONO:
+            </span>
+            <span
+              className="font-mono text-sm font-black tracking-wider"
+              data-testid="suite-crono"
             >
-              MÉTODO <span className="font-bold text-[#6c8070]">// Tactical Suite Master</span>
-            </h1>
+              {formatSuiteClock(matchSeconds)}
+            </span>
+            <button
+              type="button"
+              onClick={toggleTimer}
+              data-testid="suite-crono-toggle"
+              className={`rounded-md px-2 py-0.5 text-[10px] font-black transition ${
+                isTimerRunning
+                  ? "bg-[#e3a93c] text-[#3a2a05]"
+                  : "bg-lime-brand text-brand shadow"
+              }`}
+            >
+              {isTimerRunning ? "⏸ PAUSAR" : "▶ INICIAR"}
+            </button>
+            <button
+              type="button"
+              onClick={resetTimer}
+              aria-label="Reiniciar cronómetro"
+              title="Reiniciar cronómetro"
+              data-testid="suite-crono-reset"
+              className="rounded px-1.5 py-0.5 text-[10px] text-cream/80 hover:text-cream"
+            >
+              🔄
+            </button>
           </div>
 
+          {/* Pestañas de modo */}
           <nav
-            aria-label="Pestañas de la Suite"
+            aria-label="Modos de análisis"
             className="flex flex-wrap items-center gap-1 rounded-xl border border-cream-border-strong bg-cream p-1"
           >
-            {TABS.map((t) => {
-              const isActive = activeTab === t.id;
+            {TOP_MODES.map((m) => {
+              const isActive = mode === m.id;
               return (
                 <button
-                  key={t.id}
-                  onClick={() => setActiveTab(t.id)}
+                  key={m.id}
+                  type="button"
+                  onClick={() => setMode(m.id)}
                   aria-pressed={isActive}
-                  data-testid={`suite-tab-${t.id.toLowerCase()}`}
-                  className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
+                  data-testid={`suite-tab-${m.id.toLowerCase()}`}
+                  className={`rounded-lg px-3 py-1.5 text-[11px] font-black uppercase tracking-wide transition ${
                     isActive
-                      ? "bg-brand text-cream shadow"
-                      : "text-[#516a58] hover:bg-cream-dark hover:text-brand"
+                      ? "bg-[#e3a93c] text-[#2b1f04] shadow-sm"
+                      : "text-[#37513f] hover:bg-cream-dark hover:text-brand"
                   }`}
                 >
-                  {t.label}
+                  {m.label}
                 </button>
               );
             })}
           </nav>
 
-          {activeTab === "DIRECTO" && (
-            <div
-              className="flex items-center gap-2 rounded-xl border border-brand/30 bg-brand px-3 py-1.5 text-cream shadow-sm"
-              data-testid="suite-crono-box"
+          {/* Identificador superior derecho */}
+          <div className="flex items-center gap-2 rounded-xl border border-cream-border-strong bg-cream px-3 py-1.5">
+            <span className="h-2 w-2 rounded-full bg-brand-600" aria-hidden />
+            <span
+              className="text-[11px] font-black uppercase tracking-wider text-brand"
+              data-testid="suite-title"
             >
-              <span className="text-[10px] font-bold uppercase tracking-wider text-cream/80">
-                Crono:
-              </span>
-              <span
-                className="font-mono text-base font-black tracking-wider"
-                data-testid="suite-crono"
-              >
-                {formatSuiteClock(matchSeconds)}
-              </span>
-              <button
-                onClick={toggleTimer}
-                data-testid="suite-crono-toggle"
-                className={`rounded px-2 py-0.5 text-[10px] font-black transition ${
-                  isTimerRunning
-                    ? "bg-[#e3a93c] text-[#3a2a05]"
-                    : "bg-lime-brand text-brand shadow"
-                }`}
-              >
-                {isTimerRunning ? "⏸ PAUSAR" : "▶ INICIAR"}
-              </button>
-              <button
-                onClick={resetTimer}
-                aria-label="Reiniciar cronómetro"
-                title="Reiniciar cronómetro"
-                data-testid="suite-crono-reset"
-                className="rounded px-1.5 py-0.5 text-[10px] text-cream/80 hover:text-cream"
-              >
-                🔄
-              </button>
-            </div>
-          )}
+              MÉTODO // TACTIC SUITE MASTER
+            </span>
+          </div>
         </div>
       </header>
 
-      {/* ================= VISTA 1: DIRECTO & VÍDEO ================= */}
-      {activeTab === "DIRECTO" && (
+      {/* ================= MODO PRINCIPAL: DIRECTO & VIDEO ================= */}
+      {mode === "DIRECTO" && (
         <main
           className="grid flex-1 grid-cols-1 gap-3 overflow-y-auto lg:grid-cols-12 lg:overflow-hidden"
           aria-label="Directo y vídeo"
         >
-          {/* ----- izquierda: vídeo + historial (5 col) ----- */}
+          {/* Columna izquierda: Vídeo + Registro en directo */}
           <div className="flex flex-col gap-3 lg:col-span-5 lg:h-full lg:overflow-hidden">
             <div className="flex-none">
-              <div className="relative w-full overflow-hidden rounded-2xl border border-cream-border-strong bg-[#0a1a10] shadow-inner">
+              <div className="relative w-full overflow-hidden rounded-2xl border border-cream-border-strong bg-[#09180f] shadow-inner">
                 {videoSrc ? (
                   <video
                     ref={videoRef}
@@ -314,17 +289,18 @@ export function TacticalSuiteMaster({ players }: Props) {
                   />
                 ) : (
                   <div
-                    className="flex aspect-video w-full flex-col items-center justify-center gap-1 p-4 text-center text-[#8aa28d]"
+                    className="flex aspect-video w-full flex-col items-center justify-center gap-2 p-4 text-center text-[#96ab9a]"
                     data-testid="suite-video-empty"
                   >
-                    <span className="text-xl" aria-hidden>📺</span>
-                    <p className="text-[11px]">
+                    <span className="text-2xl" aria-hidden>📺</span>
+                    <p className="text-[11px] font-medium">
                       Sincroniza con un MP4 o usa solo el cronómetro de partido.
                     </p>
                     <button
+                      type="button"
                       onClick={pickVideo}
                       data-testid="suite-video-pick"
-                      className="mt-2 rounded-lg bg-brand-600 px-3 py-1.5 text-[11px] font-bold text-cream shadow"
+                      className="mt-1 rounded-lg bg-[#2563eb] px-3.5 py-1.5 text-[11px] font-bold text-white shadow hover:bg-[#1d4ed8]"
                     >
                       Cargar MP4
                     </button>
@@ -340,37 +316,46 @@ export function TacticalSuiteMaster({ players }: Props) {
                 />
               </div>
               {videoFileName && (
-                <p
-                  className="mt-1 truncate text-[10px] font-semibold text-[#6c8070]"
-                  data-testid="suite-video-name"
-                >
-                  🎞️ {videoFileName}
-                </p>
+                <div className="mt-1 flex items-center justify-between gap-2 px-1">
+                  <p
+                    className="truncate text-[10px] font-semibold text-[#516a58]"
+                    data-testid="suite-video-name"
+                  >
+                    🎞️ {videoFileName}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={pickVideo}
+                    className="text-[10px] font-bold text-brand underline"
+                  >
+                    Cambiar MP4
+                  </button>
+                </div>
               )}
             </div>
 
-            <div
-              className="flex min-h-[180px] flex-1 flex-col rounded-2xl border border-cream-border bg-cream-dark/60 p-2 lg:min-h-0 lg:overflow-y-auto"
+            <section
+              className="flex min-h-[170px] flex-1 flex-col rounded-2xl border border-cream-border-strong bg-cream p-3 shadow-sm lg:min-h-0 lg:overflow-y-auto"
               data-testid="suite-history"
             >
-              <span className="mb-1 block px-1 text-[10px] font-black uppercase tracking-wider text-[#6c8070]">
-                Registro de Eventos en Directo
-              </span>
+              <h2 className="mb-1.5 text-[10px] font-black uppercase tracking-wider text-[#6c8070]">
+                REGISTRO DE EVENTOS EN DIRECTO
+              </h2>
               {events.length === 0 ? (
                 <p
-                  className="px-1 py-2 text-[11px] italic text-[#8a9a8d]"
+                  className="py-2 text-[11px] italic text-[#8a9a8d]"
                   data-testid="suite-history-empty"
                 >
                   Selecciona una sección y pulsa un evento para registrarlo al instante.
                 </p>
               ) : (
-                <ul className="space-y-1">
+                <ul className="space-y-1.5">
                   {events.map((ev, i) => {
                     const chip = SUITE_SECTIONS.find((s) => s.id === ev.section)!;
                     return (
                       <li
                         key={ev.id}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-cream-border bg-cream px-2 py-1.5"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-cream-border bg-cream-dark/50 px-2.5 py-1.5"
                         data-testid={`suite-history-row-${i}`}
                       >
                         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -387,7 +372,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                             {ev.eventLabel}
                           </span>
                           <span
-                            className={`rounded border px-1 py-0.5 text-[9px] font-black uppercase ${chip.chip}`}
+                            className={`rounded border px-1.5 py-0.5 text-[9px] font-black uppercase ${chip.chip}`}
                             data-testid={`suite-history-section-${i}`}
                           >
                             {ev.section}
@@ -395,6 +380,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                         </div>
                         {videoSrc && (
                           <button
+                            type="button"
                             onClick={() => playClip(ev.videoOffsetSec ?? 0)}
                             data-testid={`suite-history-clip-${i}`}
                             className="flex-none rounded-lg bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-cream"
@@ -407,28 +393,31 @@ export function TacticalSuiteMaster({ players }: Props) {
                   })}
                 </ul>
               )}
-            </div>
+            </section>
           </div>
 
-          {/* ----- derecha: secciones + catálogo (7 col) ----- */}
-          <div className="flex flex-col gap-3 rounded-2xl border border-cream-border bg-cream-dark/40 p-2 lg:col-span-7 lg:h-full lg:overflow-hidden">
-            <div className="grid flex-none grid-cols-2 gap-1.5 rounded-xl border border-cream-border-strong bg-cream p-1.5 md:grid-cols-4">
+          {/* Columna derecha: 4 secciones + Eventos de la sección */}
+          <div className="flex flex-col gap-3 rounded-2xl border border-cream-border-strong bg-cream-dark/40 p-2.5 lg:col-span-7 lg:h-full lg:overflow-hidden">
+            <div className="grid flex-none grid-cols-2 gap-2 sm:grid-cols-4">
               {SUITE_SECTIONS.map((s) => {
                 const isActive = activeSection === s.id;
                 return (
                   <button
                     key={s.id}
+                    type="button"
                     onClick={() => setActiveSection(s.id)}
                     aria-pressed={isActive}
                     data-testid={`suite-section-${s.id}`}
-                    className={`rounded-xl border px-1 py-2 text-[11px] font-black transition ${
+                    className={`rounded-xl border px-2 py-2.5 text-center transition ${
                       isActive
-                        ? s.active
-                        : "border-cream-border-strong bg-cream-dark text-[#516a58] hover:text-brand"
+                        ? "border-brand-600 bg-cream text-[#17301f] shadow-sm ring-1 ring-brand-600/30"
+                        : "border-cream-border-strong bg-cream/80 text-[#37513f] hover:bg-cream hover:text-brand"
                     }`}
                   >
-                    {s.emoji} {s.label}
-                    <span className="mt-0.5 block text-[9px] font-semibold opacity-80">
+                    <span className="block text-[12px] font-black">
+                      {s.emoji} {s.label}
+                    </span>
+                    <span className="mt-0.5 block text-[10px] font-medium text-[#6c8070]">
                       {s.hint}
                     </span>
                   </button>
@@ -436,65 +425,96 @@ export function TacticalSuiteMaster({ players }: Props) {
               })}
             </div>
 
-            <div
-              className="flex min-h-[220px] flex-1 flex-col gap-2 rounded-xl border border-cream-border-strong bg-cream p-2.5 lg:min-h-0 lg:overflow-y-auto"
+            <section
+              className="flex min-h-[240px] flex-1 flex-col gap-2 rounded-2xl border border-cream-border-strong bg-cream p-3 shadow-sm lg:min-h-0 lg:overflow-y-auto"
               data-testid="suite-catalog"
             >
-              <span
-                className="text-[10px] font-black uppercase tracking-wider"
-                style={{ color: sectionMeta.id === "ABP" ? "#7a5a10" : "#1f7a3d" }}
+              <h2
+                className="text-[11px] font-black uppercase tracking-wider text-brand-600"
                 data-testid="suite-catalog-title"
               >
-                Eventos de la Sección: [{activeSection}]
-              </span>
-              <div className="grid grid-cols-1 gap-1.5">
-                {SUITE_EVENT_CATALOGS[activeSection].map((eventItem, idx) => (
+                EVENTOS DE LA SECCIÓN: [{activeSection}]
+              </h2>
+
+              <div className="flex flex-col gap-2">
+                {currentCatalog.map((eventItem, idx) => (
                   <div
-                    key={idx}
-                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-cream-border bg-cream-dark/50 p-2.5 transition hover:border-brand/40 hover:bg-cream-dark"
+                    key={`${activeSection}-${idx}`}
+                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-cream-border bg-cream-dark/35 px-3 py-2.5 transition hover:border-brand/40 hover:bg-cream-dark/65"
                     data-testid={`suite-event-row-${idx}`}
                   >
-                    <span className="text-[12px] font-bold">{eventItem}</span>
+                    <span className="text-[12px] font-bold text-[#17301f]">
+                      {eventItem}
+                    </span>
                     <button
+                      type="button"
                       onClick={() => registerEvent(eventItem, activeSection)}
                       data-testid={`suite-register-${idx}`}
-                      className="flex-none rounded-lg bg-brand px-2 py-1 text-[10px] font-black text-cream shadow-sm"
+                      className="flex-none rounded-lg bg-brand px-2.5 py-1 text-[11px] font-extrabold text-cream shadow-sm transition hover:bg-brand-600"
                     >
                       Registrar ➔
                     </button>
                   </div>
                 ))}
               </div>
+            </section>
+          </div>
+        </main>
+      )}
+
+      {/* ================= MODO DATOS (HISTORIAL DETALLADO) ================= */}
+      {mode === "DATOS" && (
+        <main
+          className="flex-1 space-y-3 overflow-y-auto rounded-2xl border border-cream-border-strong bg-cream p-3 shadow-sm"
+          aria-label="Datos y registro de eventos"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cream-border pb-2">
+            <div>
+              <h2 className="text-[12px] font-black uppercase tracking-wider text-brand">
+                DATOS DE EVENTOS REGISTRADOS ({events.length})
+              </h2>
+              <p className="text-[11px] text-[#6c8070]">
+                Resumen cronológico guardado en este navegador.
+              </p>
             </div>
-          </div>
-        </main>
-      )}
-
-      {/* ================= VISTA 2: BIBLIOTECA TAXONOMÍA ================= */}
-      {activeTab === "BIBLIOTECA" && (
-        <main className="flex-1 space-y-1.5 overflow-y-auto pr-1" aria-label="Biblioteca taxonomía">
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-cream-border bg-cream-dark/60 px-3 py-2">
-            <p className="text-[11px] font-semibold text-[#516a58]">
-              Taxonomía oficial de tareas — la gestión completa (crear, editar,
-              pizarra animada) vive en la Biblioteca.
-            </p>
-            <Link
-              href="/dashboard/library"
-              data-testid="suite-bib-open"
-              className="flex-none rounded-lg bg-brand px-2.5 py-1.5 text-[11px] font-bold text-cream shadow-sm"
+            <button
+              type="button"
+              onClick={() => setMode("DIRECTO")}
+              className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-bold text-cream"
             >
-              Abrir Biblioteca Maestra →
-            </Link>
+              Volver a Directo &amp; Video
+            </button>
           </div>
 
-          {SUITE_TAXONOMY.map((cat) => (
-            <SuiteAccordion key={cat.id} cat={cat} />
-          ))}
+          {events.length === 0 ? (
+            <p className="py-6 text-center text-[12px] italic text-[#8a9a8d]">
+              Aún no hay eventos registrados. Ve a Directo &amp; Video para registrar el primero.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {events.map((ev, i) => (
+                <div
+                  key={ev.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-cream-border bg-cream-dark/40 px-3 py-2"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] font-black text-brand-600">
+                      [{ev.timestamp}]
+                    </span>
+                    <span className="text-[12px] font-bold">{ev.eventLabel}</span>
+                  </div>
+                  <span className="rounded bg-cream px-2 py-0.5 text-[10px] font-black uppercase text-[#516a58]">
+                    {ev.section}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </main>
       )}
 
-      {/* ================= VISTA 3: PLANTILLA & CAPACIDADES ================= */}
-      {activeTab === "PLANTILLA" && (
+      {/* ================= MODO PLANTILLA & CAPACIDADES ================= */}
+      {mode === "PLANTILLA" && (
         <main className="flex-1 space-y-3 overflow-y-auto pr-1" aria-label="Plantilla y capacidades">
           {players.length === 0 ? (
             <p
@@ -505,7 +525,6 @@ export function TacticalSuiteMaster({ players }: Props) {
             </p>
           ) : (
             <>
-              {/* selector de jugador (chips grandes, 1 toque) */}
               <div
                 className="flex gap-1.5 overflow-x-auto rounded-2xl border border-cream-border bg-cream-dark/60 p-2"
                 data-testid="suite-player-picker"
@@ -513,6 +532,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                 {players.map((p, i) => (
                   <button
                     key={p.id}
+                    type="button"
                     onClick={() => setPlayerIdx(i)}
                     aria-pressed={i === playerIdx}
                     data-testid={`suite-player-${i}`}
@@ -622,10 +642,9 @@ export function TacticalSuiteMaster({ players }: Props) {
         </main>
       )}
 
-      {/* ================= VISTA 4: MÓDULO A.B.P. ================= */}
-      {activeTab === "ABP" && (
+      {/* ================= MODO A.B.P. ================= */}
+      {mode === "ABP" && (
         <main className="grid flex-1 grid-cols-1 gap-3 overflow-y-auto lg:grid-cols-3" aria-label="Módulo A.B.P.">
-          {/* 1. Acciones A.B.P. */}
           <section className="rounded-2xl border border-cream-border bg-cream-dark/60 p-2">
             <span className="mb-2 block text-[10px] font-black uppercase tracking-wider text-[#6c8070]">
               1. Acciones A.B.P.
@@ -642,6 +661,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                     return (
                       <button
                         key={side}
+                        type="button"
                         onClick={() => setAbpAction(isActive ? null : side)}
                         aria-pressed={isActive}
                         data-testid={`suite-abp-side-${a.id}-${si === 0 ? "favor" : "contra"}`}
@@ -660,7 +680,6 @@ export function TacticalSuiteMaster({ players }: Props) {
             </div>
           </section>
 
-          {/* 2. Resultado & Franja Temporal */}
           <section className="rounded-2xl border border-cream-border bg-cream-dark/60 p-2">
             <span className="mb-2 block text-[10px] font-black uppercase tracking-wider text-[#6c8070]">
               2. Resultado &amp; Franja Temporal
@@ -671,6 +690,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                 return (
                   <button
                     key={r}
+                    type="button"
                     onClick={() => toggleAbpResult(r)}
                     aria-pressed={isActive}
                     data-testid={`suite-abp-result-${i}`}
@@ -687,7 +707,6 @@ export function TacticalSuiteMaster({ players }: Props) {
             </div>
           </section>
 
-          {/* 3. Zona & Protagonista (estado + registro al histórico) */}
           <section className="flex flex-col rounded-2xl border border-cream-border bg-cream-dark/60 p-2">
             <span className="mb-2 block text-[10px] font-black uppercase tracking-wider text-[#6c8070]">
               3. Zona &amp; Protagonista
@@ -723,6 +742,7 @@ export function TacticalSuiteMaster({ players }: Props) {
               </span>
             </div>
             <button
+              type="button"
               onClick={registerAbp}
               disabled={!abpLabel}
               data-testid="suite-abp-register"
@@ -739,7 +759,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                 className="mt-1 text-center text-[10px] font-bold text-brand-600"
                 data-testid="suite-abp-flash"
               >
-                ✔ Registrado en el histórico en directo (pestaña Directo)
+                ✔ Registrado en el histórico en directo
               </p>
             )}
           </section>
@@ -749,40 +769,30 @@ export function TacticalSuiteMaster({ players }: Props) {
   );
 }
 
-// ============================================================================
-// Acordeón de la taxonomía (mock: plegable con ▲/▼, primera categoría abierta)
-// ============================================================================
-function SuiteAccordion({ cat }: { cat: (typeof SUITE_TAXONOMY)[number] }) {
-  const [open, setOpen] = useState(cat.id === "fisicas");
+type TaxonomyCat = (typeof SUITE_TAXONOMY)[number];
+
+function SuiteAccordion({ cat }: { cat: TaxonomyCat }) {
+  const [open, setOpen] = useState(false);
+
   return (
-    <div className="overflow-hidden rounded-2xl border border-cream-border bg-cream-dark/60">
+    <div className="rounded-xl border border-cream-border-strong bg-cream">
       <button
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        data-testid={`suite-bib-acc-${cat.id}`}
-        className="flex w-full items-center justify-between gap-2 bg-cream px-3 py-2.5 text-left"
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        className="flex w-full items-center justify-between px-3 py-2 text-left text-[11px] font-black text-brand"
       >
-        <span className="text-[12px] font-bold text-[#17301f]">
-          {cat.emoji} {cat.title}
-        </span>
-        <span aria-hidden className="text-[10px] font-black text-[#6c8070]">
-          {open ? "▲" : "▼"}
-        </span>
+        <span>{cat.title ?? cat.id}</span>
+        <span>{open ? "▲" : "▼"}</span>
       </button>
       {open && (
-        <div
-          className="grid grid-cols-1 gap-1.5 border-t border-cream-border bg-cream-dark/40 p-2 md:grid-cols-2"
-          data-testid={`suite-bib-panel-${cat.id}`}
-        >
-          {cat.cells.map((c, i) => (
-            <div
-              key={i}
-              className="rounded-xl border border-cream-border bg-cream p-2 text-[11px]"
-            >
-              <b className="text-brand">{c.head}</b>
-              {c.detail ? <span className="text-[#516a58]">: {c.detail}</span> : null}
-            </div>
-          ))}
+        <div className="border-t border-cream-border px-3 py-2 text-[11px] text-[#516a58]">
+          {Array.isArray(cat.items)
+            ? cat.items.map((item, i) => (
+                <div key={i} className="py-0.5">
+                  • {typeof item === "string" ? item : JSON.stringify(item)}
+                </div>
+              ))
+            : null}
         </div>
       )}
     </div>
