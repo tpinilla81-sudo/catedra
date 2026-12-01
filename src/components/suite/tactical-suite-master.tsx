@@ -46,10 +46,26 @@ type Point = { x: number; y: number };
 type DrawStroke =
   | {
       id: string;
-      tool: "PASS" | "RUN" | "ZONE" | "LINE";
+      tool: "PASS" | "LINE";
+      color: string;
+      width: number;
+      start: Point;
+      end: Point;
+    }
+  | {
+      id: string;
+      tool: "RUN";
       color: string;
       width: number;
       points: Point[];
+    }
+  | {
+      id: string;
+      tool: "ZONE";
+      color: string;
+      width: number;
+      start: Point;
+      end: Point;
     }
   | {
       id: string;
@@ -114,6 +130,22 @@ function distToSegment(p: Point, a: Point, b: Point): number {
   return Math.hypot(p.x - projX, p.y - projY);
 }
 
+function getRotateHandlePoint(s: DrawStroke): Point | null {
+  if (s.tool !== "PASS" && s.tool !== "LINE") return null;
+  const angle = Math.atan2(s.end.y - s.start.y, s.end.x - s.start.x);
+  const offsetDist = 20;
+  return {
+    x: s.end.x + Math.cos(angle) * offsetDist,
+    y: s.end.y + Math.sin(angle) * offsetDist,
+  };
+}
+
+function hitTestRotateHandle(s: DrawStroke, pt: Point): boolean {
+  const handle = getRotateHandlePoint(s);
+  if (!handle) return false;
+  return Math.hypot(pt.x - handle.x, pt.y - handle.y) <= 12;
+}
+
 function hitTestStroke(s: DrawStroke, pt: Point): boolean {
   if (s.tool === "TEXT") {
     const fontSize = Math.max(12, s.width * 4 + 4);
@@ -127,19 +159,21 @@ function hitTestStroke(s: DrawStroke, pt: Point): boolean {
     );
   }
 
-  if (s.points.length < 2) return false;
-
-  if (s.tool === "ZONE") {
-    const p0 = s.points[0];
-    const p1 = s.points[s.points.length - 1];
-    const rx = Math.max(8, Math.abs(p1.x - p0.x) / 2);
-    const ry = Math.max(8, Math.abs(p1.y - p0.y) / 2);
-    const cx = (p0.x + p1.x) / 2;
-    const cy = (p0.y + p1.y) / 2;
-    const norm = ((pt.x - cx) ** 2) / (rx * rx) + ((pt.y - cy) ** 2) / (ry * ry);
-    return norm <= 1.15;
+  if (s.tool === "PASS" || s.tool === "LINE") {
+    const threshold = Math.max(11, s.width * 3 + 7);
+    return distToSegment(pt, s.start, s.end) <= threshold;
   }
 
+  if (s.tool === "ZONE") {
+    const rx = Math.max(8, Math.abs(s.end.x - s.start.x) / 2);
+    const ry = Math.max(8, Math.abs(s.end.y - s.start.y) / 2);
+    const cx = (s.start.x + s.end.x) / 2;
+    const cy = (s.start.y + s.end.y) / 2;
+    const norm = ((pt.x - cx) ** 2) / (rx * rx) + ((pt.y - cy) ** 2) / (ry * ry);
+    return norm <= 1.05;
+  }
+
+  if (s.points.length < 2) return false;
   const threshold = Math.max(10, s.width * 3 + 6);
   for (let i = 0; i < s.points.length - 1; i++) {
     if (distToSegment(pt, s.points[i], s.points[i + 1]) <= threshold) {
@@ -156,9 +190,32 @@ function translateStroke(s: DrawStroke, dx: number, dy: number): DrawStroke {
       pos: { x: s.pos.x + dx, y: s.pos.y + dy },
     };
   }
+  if (s.tool === "PASS" || s.tool === "LINE" || s.tool === "ZONE") {
+    return {
+      ...s,
+      start: { x: s.start.x + dx, y: s.start.y + dy },
+      end: { x: s.end.x + dx, y: s.end.y + dy },
+    };
+  }
   return {
     ...s,
     points: s.points.map((pt) => ({ x: pt.x + dx, y: pt.y + dy })),
+  };
+}
+
+function rotateStrokeToPoint(
+  s: DrawStroke,
+  pt: Point,
+  fixedLength: number,
+): DrawStroke {
+  if (s.tool !== "PASS" && s.tool !== "LINE") return s;
+  const angle = Math.atan2(pt.y - s.start.y, pt.x - s.start.x);
+  return {
+    ...s,
+    end: {
+      x: s.start.x + Math.cos(angle) * fixedLength,
+      y: s.start.y + Math.sin(angle) * fixedLength,
+    },
   };
 }
 
@@ -191,8 +248,9 @@ export function TacticalSuiteMaster({ players }: Props) {
 
   const activeStrokeRef = useRef<DrawStroke | null>(null);
   const draggingStrokeIdRef = useRef<string | null>(null);
+  const rotateFixedLenRef = useRef<number>(40);
   const lastDragPtRef = useRef<Point | null>(null);
-  const pointerActionRef = useRef<"DRAW" | "MOVE" | null>(null);
+  const pointerActionRef = useRef<"DRAW" | "MOVE" | "ROTATE" | null>(null);
 
   // ---- secciones activas: OFENSIVA, DEFENSIVA, ABP ----
   const visibleSections = SUITE_SECTIONS.filter(
@@ -368,6 +426,76 @@ export function TacticalSuiteMaster({ players }: Props) {
           return;
         }
 
+        if (s.tool === "ZONE") {
+          const rx = Math.abs(s.end.x - s.start.x) / 2;
+          const ry = Math.abs(s.end.y - s.start.y) / 2;
+          const cx = (s.start.x + s.end.x) / 2;
+          const cy = (s.start.y + s.end.y) / 2;
+          if (rx > 1 || ry > 1) {
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, Math.max(2, rx), Math.max(2, ry), 0, 0, Math.PI * 2);
+            ctx.fillStyle = hexToRgba(s.color, isSelected ? 0.34 : 0.24);
+            ctx.fill();
+          }
+          ctx.restore();
+          return;
+        }
+
+        if (s.tool === "PASS" || s.tool === "LINE") {
+          ctx.beginPath();
+          ctx.moveTo(s.start.x, s.start.y);
+          ctx.lineTo(s.end.x, s.end.y);
+          ctx.stroke();
+
+          if (s.tool === "PASS") {
+            const angle = Math.atan2(s.end.y - s.start.y, s.end.x - s.start.x);
+            const headLen = Math.max(12, s.width * 4);
+            ctx.beginPath();
+            ctx.moveTo(s.end.x, s.end.y);
+            ctx.lineTo(
+              s.end.x - headLen * Math.cos(angle - Math.PI / 6),
+              s.end.y - headLen * Math.sin(angle - Math.PI / 6),
+            );
+            ctx.lineTo(
+              s.end.x - headLen * Math.cos(angle + Math.PI / 6),
+              s.end.y - headLen * Math.sin(angle + Math.PI / 6),
+            );
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          if (isSelected) {
+            ctx.save();
+            ctx.fillStyle = "#17301f";
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(s.start.x, s.start.y, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            const rotPt = getRotateHandlePoint(s);
+            if (rotPt) {
+              ctx.setLineDash([3, 3]);
+              ctx.beginPath();
+              ctx.moveTo(s.end.x, s.end.y);
+              ctx.lineTo(rotPt.x, rotPt.y);
+              ctx.stroke();
+              ctx.setLineDash([]);
+
+              ctx.fillStyle = "#38bdf8";
+              ctx.beginPath();
+              ctx.arc(rotPt.x, rotPt.y, 7, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+
+          ctx.restore();
+          return;
+        }
+
         if (s.points.length < 2) {
           ctx.restore();
           return;
@@ -385,43 +513,6 @@ export function TacticalSuiteMaster({ players }: Props) {
           }
           ctx.stroke();
           ctx.setLineDash([]);
-        } else if (s.tool === "LINE") {
-          ctx.beginPath();
-          ctx.moveTo(p0.x, p0.y);
-          ctx.lineTo(p1.x, p1.y);
-          ctx.stroke();
-        } else if (s.tool === "PASS") {
-          ctx.beginPath();
-          ctx.moveTo(p0.x, p0.y);
-          ctx.lineTo(p1.x, p1.y);
-          ctx.stroke();
-
-          const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
-          const headLen = Math.max(11, s.width * 3.8);
-          ctx.beginPath();
-          ctx.moveTo(p1.x, p1.y);
-          ctx.lineTo(
-            p1.x - headLen * Math.cos(angle - Math.PI / 6),
-            p1.y - headLen * Math.sin(angle - Math.PI / 6),
-          );
-          ctx.lineTo(
-            p1.x - headLen * Math.cos(angle + Math.PI / 6),
-            p1.y - headLen * Math.sin(angle + Math.PI / 6),
-          );
-          ctx.closePath();
-          ctx.fill();
-        } else if (s.tool === "ZONE") {
-          const rx = Math.abs(p1.x - p0.x) / 2;
-          const ry = Math.abs(p1.y - p0.y) / 2;
-          const cx = (p0.x + p1.x) / 2;
-          const cy = (p0.y + p1.y) / 2;
-          if (rx > 1 || ry > 1) {
-            ctx.beginPath();
-            ctx.ellipse(cx, cy, Math.max(2, rx), Math.max(2, ry), 0, 0, Math.PI * 2);
-            ctx.fillStyle = hexToRgba(s.color, 0.22);
-            ctx.fill();
-            ctx.stroke();
-          }
         }
 
         if (isSelected) {
@@ -475,6 +566,27 @@ export function TacticalSuiteMaster({ players }: Props) {
     const pt = getCanvasPoint(e);
 
     if (drawTool === "MOVE") {
+      if (selectedStrokeId) {
+        const currentSelected = strokes.find((s) => s.id === selectedStrokeId);
+        if (
+          currentSelected &&
+          (currentSelected.tool === "PASS" || currentSelected.tool === "LINE") &&
+          hitTestRotateHandle(currentSelected, pt)
+        ) {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          pointerActionRef.current = "ROTATE";
+          draggingStrokeIdRef.current = currentSelected.id;
+          rotateFixedLenRef.current = Math.max(
+            12,
+            Math.hypot(
+              currentSelected.end.x - currentSelected.start.x,
+              currentSelected.end.y - currentSelected.start.y,
+            ),
+          );
+          return;
+        }
+      }
+
       for (let i = strokes.length - 1; i >= 0; i--) {
         if (hitTestStroke(strokes[i], pt)) {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -507,20 +619,45 @@ export function TacticalSuiteMaster({ players }: Props) {
 
     e.currentTarget.setPointerCapture(e.pointerId);
     pointerActionRef.current = "DRAW";
-    const initial: DrawStroke = {
-      id: `st-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      tool: drawTool,
-      color: drawColor,
-      width: drawWidth,
-      points: [pt, pt],
-    };
+    const newId = `st-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+    const initial: DrawStroke =
+      drawTool === "RUN"
+        ? {
+            id: newId,
+            tool: "RUN",
+            color: drawColor,
+            width: drawWidth,
+            points: [pt, pt],
+          }
+        : {
+            id: newId,
+            tool: drawTool,
+            color: drawColor,
+            width: drawWidth,
+            start: pt,
+            end: pt,
+          };
+
     activeStrokeRef.current = initial;
-    setSelectedStrokeId(initial.id);
-    renderStrokes(strokes, initial, initial.id);
+    setSelectedStrokeId(newId);
+    renderStrokes(strokes, initial, newId);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const pt = getCanvasPoint(e);
+
+    if (pointerActionRef.current === "ROTATE") {
+      const targetId = draggingStrokeIdRef.current;
+      if (!targetId) return;
+      const fixedLen = rotateFixedLenRef.current;
+      setStrokes((prev) =>
+        prev.map((s) =>
+          s.id === targetId ? rotateStrokeToPoint(s, pt, fixedLen) : s,
+        ),
+      );
+      return;
+    }
 
     if (pointerActionRef.current === "MOVE") {
       const targetId = draggingStrokeIdRef.current;
@@ -542,13 +679,13 @@ export function TacticalSuiteMaster({ players }: Props) {
     const updated: DrawStroke =
       current.tool === "RUN"
         ? { ...current, points: [...current.points, pt] }
-        : { ...current, points: [current.points[0], pt] };
+        : { ...current, end: pt };
     activeStrokeRef.current = updated;
     renderStrokes(strokes, updated, updated.id);
   };
 
   const finishStroke = () => {
-    if (pointerActionRef.current === "MOVE") {
+    if (pointerActionRef.current === "MOVE" || pointerActionRef.current === "ROTATE") {
       pointerActionRef.current = null;
       draggingStrokeIdRef.current = null;
       lastDragPtRef.current = null;
@@ -560,11 +697,17 @@ export function TacticalSuiteMaster({ players }: Props) {
 
     const finished = activeStrokeRef.current;
     activeStrokeRef.current = null;
-    if (finished && finished.tool !== "TEXT" && finished.points.length >= 2) {
-      const p0 = finished.points[0];
-      const p1 = finished.points[finished.points.length - 1];
-      const dist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-      if (finished.tool === "RUN" || dist > 3) {
+    if (finished && finished.tool !== "TEXT") {
+      if (finished.tool === "RUN" && finished.points.length >= 2) {
+        setStrokes((prev) => [...prev, finished]);
+        return;
+      }
+      if (
+        (finished.tool === "PASS" ||
+          finished.tool === "LINE" ||
+          finished.tool === "ZONE") &&
+        Math.hypot(finished.end.x - finished.start.x, finished.end.y - finished.start.y) > 4
+      ) {
         setStrokes((prev) => [...prev, finished]);
         return;
       }
@@ -755,11 +898,13 @@ export function TacticalSuiteMaster({ players }: Props) {
         stampText: string;
       },
     ) => {
-      const snapshotStrokes = strokes.map((s) =>
-        s.tool === "TEXT"
-          ? { ...s, pos: { ...s.pos } }
-          : { ...s, points: s.points.map((pt) => ({ ...pt })) },
-      );
+      const snapshotStrokes = strokes.map((s) => {
+        if (s.tool === "TEXT") return { ...s, pos: { ...s.pos } };
+        if (s.tool === "PASS" || s.tool === "LINE" || s.tool === "ZONE") {
+          return { ...s, start: { ...s.start }, end: { ...s.end } };
+        }
+        return { ...s, points: s.points.map((pt) => ({ ...pt })) };
+      });
 
       const syncedNow = getSyncedSec();
       const newEvent: RecordedIntervalEvent = {
@@ -1121,7 +1266,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                           : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
                       }`}
                     >
-                      ✋ Mover
+                      ✋ Mover / Girar
                     </button>
                     <button
                       type="button"
@@ -1133,7 +1278,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                           : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
                       }`}
                     >
-                      ➔ Pase
+                      ➔ Flecha
                     </button>
                     <button
                       type="button"
@@ -1157,7 +1302,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                           : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
                       }`}
                     >
-                      ⭕ Zona/Marca
+                      ⭕ Zona
                     </button>
                     <button
                       type="button"
