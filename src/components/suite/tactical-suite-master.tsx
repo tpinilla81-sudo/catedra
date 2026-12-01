@@ -913,3 +913,849 @@ export function TacticalSuiteMaster({ players }: Props) {
                       onPointerUp={finishStroke}
                       onPointerCancel={finishStroke}
                       aria-label="Lienzo táctico sobre vídeo"
+                      className={`absolute inset-x-0 top-0 h-[calc(100%-44px)] w-full touch-none ${
+                        drawTool === "NONE"
+                          ? "pointer-events-none"
+                          : `${
+                              drawTool === "MOVE"
+                                ? "cursor-grab active:cursor-grabbing"
+                                : "cursor-crosshair"
+                            } pointer-events-auto z-20`
+                      }`}
+                    />
+                  </>
+                ) : (
+                  <div
+                    className="flex aspect-video w-full flex-col items-center justify-center gap-2 p-4 text-center text-[#96ab9a]"
+                    data-testid="suite-video-empty"
+                  >
+                    <span className="text-2xl" aria-hidden>
+                      📺
+                    </span>
+                    <p className="text-[11px] font-medium">
+                      Sincroniza con un MP4 o usa solo el cronómetro de partido.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={pickVideo}
+                      data-testid="suite-video-pick"
+                      className="mt-1 rounded-lg bg-[#2563eb] px-3.5 py-1.5 text-[11px] font-bold text-white shadow hover:bg-[#1d4ed8]"
+                    >
+                      Cargar MP4
+                    </button>
+                  </div>
+                )}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="video/mp4"
+                  onChange={handleFileChange}
+                  className="hidden"
+                  data-testid="suite-video-input"
+                />
+              </div>
+
+              {videoSrc && (
+                <div
+                  className="mt-1.5 space-y-1.5 rounded-xl border border-cream-border-strong bg-cream p-2 shadow-sm"
+                  role="toolbar"
+                  aria-label="Herramientas tácticas de vídeo de fútbol"
+                >
+                  <div className="flex flex-wrap items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setDrawTool("NONE")}
+                      aria-pressed={drawTool === "NONE"}
+                      className={`rounded-lg px-2 py-1 text-[10px] font-black transition ${
+                        drawTool === "NONE"
+                          ? "bg-brand text-cream"
+                          : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
+                      }`}
+                    >
+                      🖱️ Ver
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDrawTool("MOVE")}
+                      aria-pressed={drawTool === "MOVE"}
+                      className={`rounded-lg px-2 py-1 text-[10px] font-black transition ${
+                        drawTool === "MOVE"
+                          ? "bg-brand-600 text-cream"
+                          : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
+                      }`}
+                    >
+                      ✋ Mover
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDrawTool("PASS")}
+                      aria-pressed={drawTool === "PASS"}
+                      className={`rounded-lg px-2 py-1 text-[10px] font-black transition ${
+                        drawTool === "PASS"
+                          ? "bg-[#e3a93c] text-[#2b1f04]"
+                          : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
+                      }`}
+                    >
+                      ➔ Pase
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDrawTool("RUN")}
+                      aria-pressed={drawTool === "RUN"}
+                      className={`rounded-lg px-2 py-1 text-[10px] font-black transition ${
+                        drawTool === "RUN"
+                          ? "bg-[#e3a93c] text-[#2b1f04]"
+                          : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
+                      }`}
+                    >
+                      ⚡ Carrera
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDrawTool("ZONE")}
+                      aria-pressed={drawTool === "ZONE"}
+                      className={`rounded-lg px-2 py-1 text-[10px] font-black transition ${
+                        drawTool === "ZONE"
+                          ? "bg-[#e3a93c] text-[#2b1f04]"
+                          : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
+                      }`}
+                    >
+                      ⭕ Zona/Marca
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDrawTool("LINE")}
+                      aria-pressed={drawTool === "LINE"}
+                      className={`rounded-lg px-2 py-1 text-[10px] font-black transition ${
+                        drawTool === "LINE"
+                          ? "bg-[#e3a93c] text-[#2b1f04]"
+                          : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
+                      }`}
+                    >
+                      📏 Línea
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDrawTool("TEXT")}
+                      aria-pressed={drawTool === "TEXT"}
+                      className={`rounded-lg px-2 py-1 text-[10px] font-black transition ${
+                        drawTool === "TEXT"
+                          ? "bg-[#e3a93c] text-[#2b1f04]"
+                          : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
+                      }`}
+                    >
+                      🏷️ Texto
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-cream-border pt-1.5">
+                    <div className="flex items-center gap-1">
+                      {DRAW_COLORS.map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => setDrawColor(c)}
+                          aria-label={`Color ${c}`}
+                          className={`h-4 w-4 rounded-full border transition ${
+                            drawColor === c
+                              ? "scale-110 border-[#17301f] ring-2 ring-brand/40"
+                              : "border-black/25 opacity-80"
+                          }`}
+                          style={{ backgroundColor: c }}
+                        />
+                      ))}
+
+                      <select
+                        aria-label="Grosor del trazo"
+                        value={drawWidth}
+                        onChange={(e) => setDrawWidth(Number(e.target.value))}
+                        className="ml-1 rounded-md border border-cream-border-strong bg-cream-dark/50 px-1.5 py-0.5 text-[10px] font-bold text-[#17301f]"
+                      >
+                        <option value={2}>Fino</option>
+                        <option value={3}>Medio</option>
+                        <option value={6}>Grueso</option>
+                      </select>
+
+                      {drawTool === "TEXT" && (
+                        <input
+                          type="text"
+                          value={labelText}
+                          onChange={(e) => setLabelText(e.target.value)}
+                          placeholder="Etiqueta..."
+                          aria-label="Etiqueta de texto"
+                          className="ml-1 w-24 rounded-md border border-cream-border-strong bg-cream-dark/40 px-1.5 py-0.5 text-[10px] font-bold text-[#17301f]"
+                        />
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={undoStroke}
+                        disabled={strokes.length === 0}
+                        title="Deshacer último trazo"
+                        className="rounded-md border border-cream-border-strong bg-cream-dark/60 px-1.5 py-0.5 text-[10px] font-bold disabled:opacity-35"
+                      >
+                        ↩
+                      </button>
+                      <button
+                        type="button"
+                        onClick={clearStrokes}
+                        disabled={strokes.length === 0}
+                        title="Borrar todos los dibujos"
+                        className="rounded-md border border-cream-border-strong bg-cream-dark/60 px-1.5 py-0.5 text-[10px] font-bold disabled:opacity-35"
+                      >
+                        🗑️
+                      </button>
+                      <button
+                        type="button"
+                        onClick={exportSnapshot}
+                        title="Guardar captura PNG con dibujos"
+                        className="rounded-md bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-cream hover:bg-brand"
+                      >
+                        📸 PNG
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {videoFileName && (
+                <div className="mt-1 flex items-center justify-between gap-2 px-1">
+                  <p
+                    className="truncate text-[10px] font-semibold text-[#516a58]"
+                    data-testid="suite-video-name"
+                  >
+                    🎞️ {videoFileName}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={pickVideo}
+                    className="text-[10px] font-bold text-brand underline"
+                  >
+                    Cambiar MP4
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <section
+              className="flex min-h-[160px] flex-1 flex-col rounded-2xl border border-cream-border-strong bg-cream p-3 shadow-sm lg:min-h-0 lg:overflow-y-auto"
+              data-testid="suite-history"
+            >
+              <h2 className="mb-1.5 text-[10px] font-black uppercase tracking-wider text-[#6c8070]">
+                REGISTRO DE EVENTOS EN DIRECTO
+              </h2>
+              {events.length === 0 ? (
+                <p
+                  className="py-2 text-[11px] italic text-[#8a9a8d]"
+                  data-testid="suite-history-empty"
+                >
+                  Elige Ofensiva, Defensiva o ABP, escribe tu evento y usa Inicio / Fin.
+                </p>
+              ) : (
+                <ul className="space-y-1.5">
+                  {events.map((ev, i) => {
+                    const chip =
+                      SUITE_SECTIONS.find((s) => s.id === ev.section) ?? SUITE_SECTIONS[0];
+                    const hasAnnotations = (ev.annotations?.length ?? 0) > 0;
+                    return (
+                      <li
+                        key={ev.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-cream-border bg-cream-dark/50 px-2.5 py-1.5"
+                        data-testid={`suite-history-row-${i}`}
+                      >
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span
+                            className="font-mono text-[11px] font-black text-brand-600"
+                            data-testid={`suite-history-time-${i}`}
+                          >
+                            [{ev.timestamp}]
+                          </span>
+                          <span
+                            className="text-[11px] font-bold"
+                            data-testid={`suite-history-label-${i}`}
+                          >
+                            {ev.eventLabel}
+                          </span>
+                          <span
+                            className={`rounded border px-1.5 py-0.5 text-[9px] font-black uppercase ${chip.chip}`}
+                            data-testid={`suite-history-section-${i}`}
+                          >
+                            {ev.section}
+                          </span>
+                          {hasAnnotations && (
+                            <span
+                              className="rounded bg-[#fef3c7] px-1.5 py-0.5 text-[9px] font-black text-[#78350f]"
+                              title={`${ev.annotations!.length} elemento(s) dibujado(s) en este evento`}
+                            >
+                              🎨 {ev.annotations!.length}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-none items-center gap-1">
+                          {hasAnnotations && (
+                            <button
+                              type="button"
+                              onClick={() => restoreEventAnnotations(ev)}
+                              title="Cargar dibujos de este evento en el vídeo"
+                              className="rounded-lg border border-cream-border-strong bg-cream px-2 py-0.5 text-[10px] font-bold text-[#17301f] hover:bg-cream-dark"
+                            >
+                              🎨 Dibujos
+                            </button>
+                          )}
+                          {videoSrc && (
+                            <button
+                              type="button"
+                              onClick={() => playClip(ev.videoOffsetSec ?? 0, ev.durationSec)}
+                              data-testid={`suite-history-clip-${i}`}
+                              className="rounded-lg bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-cream"
+                            >
+                              ▶ Clip
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          </div>
+
+          <div className="flex flex-col gap-3 rounded-2xl border border-cream-border-strong bg-cream-dark/40 p-2.5 lg:col-span-7 lg:h-full lg:overflow-hidden">
+            <div className="grid flex-none grid-cols-3 gap-2">
+              {visibleSections.map((s) => {
+                const isActive = activeSection === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setActiveSection(s.id)}
+                    aria-pressed={isActive}
+                    data-testid={`suite-section-${s.id}`}
+                    className={`rounded-xl border px-2 py-2.5 text-center transition ${
+                      isActive
+                        ? "border-brand-600 bg-cream text-[#17301f] shadow-sm ring-1 ring-brand-600/30"
+                        : "border-cream-border-strong bg-cream/80 text-[#37513f] hover:bg-cream hover:text-brand"
+                    }`}
+                  >
+                    <span className="block text-[12px] font-black">
+                      {s.emoji} {s.label}
+                    </span>
+                    <span className="mt-0.5 block text-[10px] font-medium text-[#6c8070]">
+                      {s.hint}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <section
+              className="flex-none rounded-2xl border border-cream-border-strong bg-cream p-3 shadow-sm"
+              aria-label={`Escritura libre en ${activeSection}`}
+            >
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h2
+                  className="text-[11px] font-black uppercase tracking-wider text-brand-600"
+                  data-testid="suite-catalog-title"
+                >
+                  ESCRITURA LIBRE — SECCIÓN [{activeSection}]
+                </h2>
+                {activeFreeStart && (
+                  <span className="rounded-md bg-[#e3a93c]/25 px-2 py-0.5 font-mono text-[10px] font-black text-[#6e4c06]">
+                    Inicio marcado: {activeFreeStart.clock}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={sectionFreeText[activeSection]}
+                  onChange={(e) =>
+                    setSectionFreeText((prev) => ({
+                      ...prev,
+                      [activeSection]: e.target.value,
+                    }))
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (activeFreeStart) {
+                        handleFinishSectionFree();
+                      } else {
+                        handleInstantSectionFree();
+                      }
+                    }
+                  }}
+                  placeholder={`Escribe el evento en ${activeSection}...`}
+                  aria-label={`Escribir evento en ${activeSection}`}
+                  className="min-w-[200px] flex-1 rounded-xl border border-cream-border-strong bg-cream-dark/35 px-3 py-2 text-[12px] font-bold text-[#17301f] focus:border-brand focus:bg-cream focus:outline-none"
+                />
+
+                <button
+                  type="button"
+                  onClick={handleStartSectionFree}
+                  className={`rounded-xl px-3 py-2 text-[10px] font-black uppercase transition ${
+                    activeFreeStart
+                      ? "border border-brand-600/30 bg-brand-600/15 text-brand-600"
+                      : "bg-brand-600 text-cream hover:bg-brand"
+                  }`}
+                >
+                  ▶ Inicio
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleFinishSectionFree}
+                  disabled={!activeFreeStart && !sectionFreeText[activeSection].trim()}
+                  className={`rounded-xl px-3 py-2 text-[10px] font-black uppercase transition ${
+                    activeFreeStart || sectionFreeText[activeSection].trim()
+                      ? "bg-[#b91c1c] text-white shadow-sm hover:bg-[#991b1b]"
+                      : "cursor-not-allowed bg-cream-border text-[#9aa89b]"
+                  }`}
+                >
+                  ⏹ Fin
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleInstantSectionFree}
+                  disabled={!sectionFreeText[activeSection].trim()}
+                  className={`rounded-xl px-3 py-2 text-[10px] font-black transition ${
+                    sectionFreeText[activeSection].trim()
+                      ? "bg-brand text-cream shadow-sm hover:bg-brand-600"
+                      : "cursor-not-allowed bg-cream-border text-[#9aa89b]"
+                  }`}
+                >
+                  Registrar ➔
+                </button>
+              </div>
+            </section>
+
+            <section
+              className="flex min-h-[180px] flex-1 flex-col rounded-2xl border border-cream-border-strong bg-cream p-3 shadow-sm lg:min-h-0 lg:overflow-y-auto"
+              aria-label="Eventos editables con inicio y fin"
+            >
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-[11px] font-black uppercase tracking-wider text-brand">
+                  EVENTOS EDITABLES (BOTONES INICIO / FIN)
+                </h2>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={newEventName}
+                    onChange={(e) => setNewEventName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddCustomEvent();
+                      }
+                    }}
+                    placeholder="Nombre nuevo evento..."
+                    aria-label="Nombre del nuevo evento editable"
+                    className="w-36 rounded-lg border border-cream-border-strong bg-cream-dark/40 px-2 py-1 text-[11px] font-semibold text-[#17301f] sm:w-44"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddCustomEvent}
+                    className="rounded-lg bg-brand px-2.5 py-1 text-[11px] font-extrabold text-cream hover:bg-brand-600"
+                  >
+                    + Añadir
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                {customEvents.map((slot) => {
+                  const isRunningSlot = slot.startSec != null;
+                  return (
+                    <div
+                      key={slot.id}
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-2.5 py-2 transition ${
+                        isRunningSlot
+                          ? "border-[#e3a93c] bg-[#fef9ec]"
+                          : "border-cream-border bg-cream-dark/35"
+                      }`}
+                    >
+                      <div className="flex min-w-[180px] flex-1 items-center gap-2">
+                        <input
+                          type="text"
+                          value={slot.name}
+                          onChange={(e) => handleRenameCustomEvent(slot.id, e.target.value)}
+                          aria-label="Editar nombre del evento"
+                          className="w-full rounded-md border border-transparent bg-cream px-2 py-1 text-[12px] font-bold text-[#17301f] focus:border-brand/50 focus:outline-none"
+                        />
+                        {isRunningSlot && (
+                          <span className="flex-none rounded-md bg-[#e3a93c]/25 px-2 py-0.5 font-mono text-[10px] font-black text-[#6e4c06]">
+                            Inicio: {slot.startClock}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleStartCustomEvent(slot.id)}
+                          className={`rounded-lg px-2.5 py-1 text-[10px] font-black uppercase transition ${
+                            isRunningSlot
+                              ? "border border-brand-600/30 bg-brand-600/15 text-brand-600"
+                              : "bg-brand-600 text-cream hover:bg-brand"
+                          }`}
+                        >
+                          ▶ Inicio
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleFinishCustomEvent(slot.id)}
+                          disabled={!isRunningSlot}
+                          className={`rounded-lg px-2.5 py-1 text-[10px] font-black uppercase transition ${
+                            isRunningSlot
+                              ? "bg-[#b91c1c] text-white shadow-sm hover:bg-[#991b1b]"
+                              : "cursor-not-allowed bg-cream-border text-[#9aa89b]"
+                          }`}
+                        >
+                          ⏹ Fin
+                        </button>
+                        {customEvents.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveCustomEvent(slot.id)}
+                            aria-label={`Eliminar ${slot.name}`}
+                            title="Eliminar evento"
+                            className="rounded-lg px-1.5 py-1 text-[11px] font-bold text-[#6c8070] hover:bg-cream-dark hover:text-[#8f1f22]"
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+        </main>
+      )}
+
+      {mode === "DATOS" && (
+        <main
+          className="flex-1 space-y-3 overflow-y-auto rounded-2xl border border-cream-border-strong bg-cream p-3 shadow-sm"
+          aria-label="Datos y registro de eventos"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cream-border pb-2">
+            <div>
+              <h2 className="text-[12px] font-black uppercase tracking-wider text-brand">
+                DATOS DE EVENTOS REGISTRADOS ({events.length})
+              </h2>
+              <p className="text-[11px] text-[#6c8070]">
+                Resumen cronológico, rangos inicio/fin y anotaciones guardadas.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMode("DIRECTO")}
+              className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-bold text-cream"
+            >
+              Volver a Directo &amp; Video
+            </button>
+          </div>
+
+          {events.length === 0 ? (
+            <p className="py-6 text-center text-[12px] italic text-[#8a9a8d]">
+              Aún no hay eventos registrados. Ve a Directo &amp; Video para registrar el primero.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {events.map((ev) => (
+                <div
+                  key={ev.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-cream-border bg-cream-dark/40 px-3 py-2"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-[11px] font-black text-brand-600">
+                      [{ev.timestamp}]
+                    </span>
+                    <span className="text-[12px] font-bold">{ev.eventLabel}</span>
+                    {(ev.annotations?.length ?? 0) > 0 && (
+                      <span className="rounded bg-[#fef3c7] px-1.5 py-0.5 text-[10px] font-black text-[#78350f]">
+                        🎨 {ev.annotations!.length} trazo(s)
+                      </span>
+                    )}
+                  </div>
+                  <span className="rounded bg-cream px-2 py-0.5 text-[10px] font-black uppercase text-[#516a58]">
+                    {ev.section}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </main>
+      )}
+
+      {mode === "PLANTILLA" && (
+        <main
+          className="flex-1 space-y-3 overflow-y-auto pr-1"
+          aria-label="Plantilla y capacidades"
+        >
+          {players.length === 0 ? (
+            <p
+              className="rounded-2xl border border-cream-border bg-cream-dark/60 px-3 py-4 text-center text-[12px] italic text-[#6c8070]"
+              data-testid="suite-players-empty"
+            >
+              No hay jugadores activos en la plantilla del equipo.
+            </p>
+          ) : (
+            <>
+              <div
+                className="flex gap-1.5 overflow-x-auto rounded-2xl border border-cream-border bg-cream-dark/60 p-2"
+                data-testid="suite-player-picker"
+              >
+                {players.map((p, i) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setPlayerIdx(i)}
+                    aria-pressed={i === playerIdx}
+                    data-testid={`suite-player-${i}`}
+                    className={`flex-none rounded-xl border px-2.5 py-1.5 text-left transition ${
+                      i === playerIdx
+                        ? "border-brand bg-brand text-cream shadow"
+                        : "border-cream-border-strong bg-cream hover:border-brand/40"
+                    }`}
+                  >
+                    <span
+                      className="block text-[11px] font-black"
+                      data-testid={`suite-player-name-${i}`}
+                    >
+                      {p.shirtNumber != null ? `${p.shirtNumber} · ` : ""}
+                      {p.name}
+                    </span>
+                    <span
+                      className={`block text-[9px] font-semibold ${
+                        i === playerIdx ? "text-cream/80" : "text-[#6c8070]"
+                      }`}
+                    >
+                      {p.hasEval ? `Media ${p.overall}/10` : "Sin evaluar"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {selectedPlayer && (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p
+                      className="text-[12px] font-bold text-brand"
+                      data-testid="suite-player-title"
+                    >
+                      {selectedPlayer.name}
+                      {selectedPlayer.position ? (
+                        <span className="ml-2 font-semibold text-[#6c8070]">
+                          {selectedPlayer.position}
+                        </span>
+                      ) : null}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="rounded-xl border border-cream-border-strong bg-cream-dark px-2.5 py-1 text-[11px] font-black text-brand"
+                        data-testid="suite-overall"
+                      >
+                        {selectedPlayer.hasEval
+                          ? `Media global ${selectedPlayer.overall}/10`
+                          : "Sin evaluación vigente"}
+                      </span>
+                      <Link
+                        href={`/dashboard/players/${selectedPlayer.id}`}
+                        data-testid={`suite-player-open-${playerIdx}`}
+                        className="rounded-lg bg-brand-600 px-2.5 py-1.5 text-[11px] font-bold text-cream shadow-sm"
+                      >
+                        Evaluación completa · Ficha de Rendimiento →
+                      </Link>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    {selectedPlayer.blocks.map((b) => (
+                      <section
+                        key={b.key}
+                        className="rounded-2xl border border-cream-border bg-cream-dark/40 p-2"
+                        data-testid={`suite-bloque-${b.key}`}
+                      >
+                        <div className="mb-1.5 flex items-center justify-between">
+                          <span
+                            className={`rounded-lg px-2 py-1 text-[11px] font-black ${b.headerClass}`}
+                          >
+                            {b.title}
+                          </span>
+                          <span
+                            className="rounded-lg border border-cream-border-strong bg-cream px-2 py-0.5 font-mono text-[11px] font-black"
+                            style={{ color: b.accent }}
+                            data-testid={`suite-avg-${b.key}`}
+                          >
+                            {b.avg ? `Avg ${b.avg}` : "Avg —"}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1">
+                          {b.metrics.map((m, mi) => (
+                            <div
+                              key={`${b.key}-${mi}`}
+                              className="flex items-center justify-between rounded-lg border border-cream-border bg-cream px-2 py-1 text-[10px]"
+                              data-testid={`suite-metric-${b.key}-${mi}`}
+                            >
+                              <span className="truncate pr-1 font-semibold">{m.label}</span>
+                              <span
+                                className={`flex-none font-mono font-black ${
+                                  m.score == null
+                                    ? "text-[#9aa89b]"
+                                    : m.score >= 8
+                                      ? "text-brand-600"
+                                      : m.score >= 6
+                                        ? "text-[#8a6206]"
+                                        : "text-[#8f1f22]"
+                                }`}
+                              >
+                                {m.score == null ? "—" : `${m.score}/10`}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    ))}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </main>
+      )}
+
+      {mode === "ABP" && (
+        <main
+          className="grid flex-1 grid-cols-1 gap-3 overflow-y-auto lg:grid-cols-3"
+          aria-label="Módulo A.B.P."
+        >
+          <section className="rounded-2xl border border-cream-border bg-cream-dark/60 p-2">
+            <span className="mb-2 block text-[10px] font-black uppercase tracking-wider text-[#6c8070]">
+              1. Acciones A.B.P.
+            </span>
+            <div className="space-y-1.5">
+              {SUITE_ABP_ACTIONS.map((a) => (
+                <div
+                  key={a.id}
+                  className="grid grid-cols-2 gap-1 rounded-xl border border-cream-border-strong bg-cream p-1"
+                  data-testid={`suite-abp-tile-${a.id}`}
+                >
+                  {a.sides.map((side, si) => {
+                    const isActive = abpAction === side;
+                    return (
+                      <button
+                        key={side}
+                        type="button"
+                        onClick={() => setAbpAction(isActive ? null : side)}
+                        aria-pressed={isActive}
+                        data-testid={`suite-abp-side-${a.id}-${si === 0 ? "favor" : "contra"}`}
+                        className={`rounded-lg px-1 py-2 text-center text-[10px] font-black leading-tight transition ${
+                          isActive
+                            ? "bg-[#e3a93c] text-[#3a2a05] shadow"
+                            : "text-[#516a58] hover:bg-cream-dark"
+                        }`}
+                      >
+                        {side}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-cream-border bg-cream-dark/60 p-2">
+            <span className="mb-2 block text-[10px] font-black uppercase tracking-wider text-[#6c8070]">
+              2. Resultado &amp; Franja Temporal
+            </span>
+            <div className="grid grid-cols-2 gap-1">
+              {SUITE_ABP_RESULTS.map((r, i) => {
+                const isActive = abpResults.includes(r);
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => toggleAbpResult(r)}
+                    aria-pressed={isActive}
+                    data-testid={`suite-abp-result-${i}`}
+                    className={`rounded-lg border px-1.5 py-2 text-[10px] font-bold transition ${
+                      isActive
+                        ? "border-brand bg-brand text-cream shadow"
+                        : "border-cream-border-strong bg-cream text-[#516a58] hover:border-brand/40"
+                    }`}
+                  >
+                    {r}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="flex flex-col rounded-2xl border border-cream-border bg-cream-dark/60 p-2">
+            <span className="mb-2 block text-[10px] font-black uppercase tracking-wider text-[#6c8070]">
+              3. Zona &amp; Protagonista
+            </span>
+            <div
+              className="flex flex-1 flex-col items-center justify-center rounded-xl border border-brand/30 bg-brand/5 p-3 text-center"
+              data-testid="suite-abp-state"
+            >
+              <span className="text-[12px] font-black text-brand">Módulo A.B.P. Activo</span>
+              <p className="mt-1 text-[10px] text-[#6c8070]">
+                Sincronizado con zonas laterales, central directa y área de portería.
+              </p>
+              {abpLabel ? (
+                <p
+                  className="mt-2 break-words rounded-lg border border-cream-border-strong bg-cream px-2 py-1 text-[11px] font-black text-brand"
+                  data-testid="suite-abp-compose"
+                >
+                  {abpLabel}
+                </p>
+              ) : (
+                <p
+                  className="mt-2 text-[10px] italic text-[#8a9a8d]"
+                  data-testid="suite-abp-compose-empty"
+                >
+                  Elige acción y resultado para componer el evento.
+                </p>
+              )}
+              <span
+                className="mt-2 font-mono text-[10px] font-bold text-[#6c8070]"
+                data-testid="suite-abp-clock"
+              >
+                Sello del crono: {formatSuiteClock(matchSeconds)}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={registerAbp}
+              disabled={!abpLabel}
+              data-testid="suite-abp-register"
+              className={`mt-2 rounded-xl px-3 py-2 text-[11px] font-black transition ${
+                abpLabel
+                  ? "bg-brand text-cream shadow hover:bg-brand-600"
+                  : "cursor-not-allowed bg-cream-border text-[#9aa89b]"
+              }`}
+            >
+              Registrar en Directo ➔
+            </button>
+            {abpFlash && (
+              <p
+                className="mt-1 text-center text-[10px] font-bold text-brand-600"
+                data-testid="suite-abp-flash"
+              >
+                ✔ Registrado en el histórico en directo
+              </p>
+            )}
+          </section>
+        </main>
+      )}
+    </div>
+  );
+}
