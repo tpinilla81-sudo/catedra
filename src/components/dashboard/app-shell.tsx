@@ -3,9 +3,9 @@
 // ============================================================================
 // APP SHELL — CATEDRA by Método
 // ----------------------------------------------------------------------------
-// Menú lateral SOLO con los nombres de las secciones (sin etiquetas de pilar):
-//   Hoy · Biblioteca · Plantilla · Partidos · Pizarra Táctica.
-//   (mock del míster: la pizarra sale de los partidos y es pestaña global)
+// Menú lateral:
+//   1. Plantilla · 2. Análisis · 3. Biblioteca · 4. Calendario ·
+//   5. Tareas · 6. Pizarra Táctica · 7. Partidos · 8. Estadísticas.
 //   La Cátedra aparece solo para PLATFORM_ADMIN (contexto de plataforma).
 // • Desktop (lg+): sidebar fijo verde corteza + contenido fijo en viewport:
 //   SIN scroll de página (cada sección compone su interior).
@@ -19,9 +19,10 @@ import { signOut } from "next-auth/react";
 import {
   BarChart3,
   BookOpen,
+  Calendar,
   CalendarDays,
+  CheckSquare,
   FileText,
-  Home,
   Landmark,
   LogOut,
   Menu,
@@ -31,13 +32,17 @@ import {
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
 export type AppShellKey =
+  | "players"
+  | "analisis"
   | "cualitativo"
   | "cuantitativo"
-  | "today"
   | "library"
-  | "players"
+  | "calendario"
+  | "tareas"
+  | "pizarra"
   | "matches"
-  | "pizarra";
+  | "estadisticas"
+  | "today";
 
 type Props = {
   active: AppShellKey;
@@ -58,17 +63,16 @@ const NAV_ITEMS: Array<{
   key: AppShellKey;
   href: string;
   label: string;
-  icon: typeof Home;
+  icon: typeof Users;
 }> = [
-  // Herramientas de análisis (mock del míster: «Análisis Cualitativo» SUSTITUYE
-  // a Suite Táctica y «Análisis Cuantitativo» entra JUSTO DEBAJO).
-  { key: "cualitativo", href: "/dashboard/analisis-cualitativo", label: "Análisis Cualitativo", icon: FileText },
-  { key: "cuantitativo", href: "/dashboard/analisis-cuantitativo", label: "Análisis Cuantitativo", icon: BarChart3 },
-  { key: "today", href: "/dashboard/today", label: "Hoy", icon: Home },
-  { key: "library", href: "/dashboard/library", label: "Biblioteca", icon: BookOpen },
   { key: "players", href: "/dashboard/players", label: "Plantilla", icon: Users },
-  { key: "matches", href: "/dashboard/matches", label: "Partidos", icon: CalendarDays },
+  { key: "analisis", href: "/dashboard/analisis-cualitativo", label: "Análisis", icon: FileText },
+  { key: "library", href: "/dashboard/library", label: "Biblioteca", icon: BookOpen },
+  { key: "calendario", href: "/dashboard/calendario", label: "Calendario", icon: Calendar },
+  { key: "tareas", href: "/dashboard/tareas", label: "Tareas", icon: CheckSquare },
   { key: "pizarra", href: "/dashboard/pizarra", label: "Pizarra Táctica", icon: Presentation },
+  { key: "matches", href: "/dashboard/matches", label: "Partidos", icon: CalendarDays },
+  { key: "estadisticas", href: "/dashboard/estadisticas", label: "Estadísticas", icon: BarChart3 },
 ];
 
 function Wordmark({ compact = false }: { compact?: boolean }) {
@@ -101,7 +105,9 @@ function NavList({ active, pendingIngest, onNavigate }: {
     <nav aria-label="Navegación principal" className="flex flex-col gap-1.5 px-3">
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
-        const isActive = item.key === active;
+        const isActive =
+          item.key === active ||
+          (item.key === "analisis" && (active === "cualitativo" || active === "cuantitativo"));
         return (
           <Link
             key={item.key}
