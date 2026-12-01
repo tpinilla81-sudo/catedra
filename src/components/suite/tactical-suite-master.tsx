@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   SUITE_EVENT_CATALOGS,
   SUITE_SECTIONS,
-  SUITE_TAXONOMY,
   SUITE_ABP_ACTIONS,
   SUITE_ABP_RESULTS,
   composeAbpLabel,
@@ -38,14 +37,43 @@ export type SuitePlayerData = {
 
 type Props = { players: SuitePlayerData[] };
 
-type AnalysisMode = "DIRECTO" | "DATOS" | "PLANTILLA" | "ABP" | "BIBLIOTECA";
-type DrawTool = "NONE" | "FREE" | "ARROW" | "CIRCLE";
-type DrawStroke = {
-  tool: Exclude<DrawTool, "NONE">;
-  color: string;
-  width: number;
-  points: Array<{ x: number; y: number }>;
+type AnalysisMode = "DIRECTO" | "DATOS" | "PLANTILLA" | "ABP";
+type DrawTool = "NONE" | "MOVE" | "PASS" | "RUN" | "ZONE" | "LINE" | "TEXT";
+
+type Point = { x: number; y: number };
+
+type DrawStroke =
+  | {
+      id: string;
+      tool: "PASS" | "RUN" | "ZONE" | "LINE";
+      color: string;
+      width: number;
+      points: Point[];
+    }
+  | {
+      id: string;
+      tool: "TEXT";
+      color: string;
+      width: number;
+      text: string;
+      pos: Point;
+    };
+
+type CustomEventSlot = {
+  id: string;
+  name: string;
+  startSec: number | null;
+  startClock: string | null;
 };
+
+type RecordedIntervalEvent = SuiteEvent & {
+  startSec?: number | null;
+  endSec?: number | null;
+  durationSec?: number | null;
+  annotations?: DrawStroke[];
+};
+
+const CUSTOM_SLOTS_STORAGE_KEY = "catedra_custom_video_events_v1";
 
 const TOP_MODES: Array<{ id: AnalysisMode; label: string; tab?: SuiteTab }> = [
   { id: "DIRECTO", label: "DIRECTO & VIDEO", tab: "DIRECTO" },
@@ -54,7 +82,83 @@ const TOP_MODES: Array<{ id: AnalysisMode; label: string; tab?: SuiteTab }> = [
   { id: "ABP", label: "MODULO A.B.P.", tab: "ABP" },
 ];
 
-const DRAW_COLORS = ["#facc15", "#ef4444", "#a8d878", "#ffffff"];
+const DRAW_COLORS = ["#facc15", "#ef4444", "#a8d878", "#38bdf8", "#ffffff"];
+
+function formatSecondsShort(sec: number): string {
+  const safe = Math.max(0, Math.floor(sec));
+  const mins = Math.floor(safe / 60);
+  const rem = safe % 60;
+  return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return `rgba(250, 204, 21, ${alpha})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function distToSegment(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.hypot(p.x - a.x, p.y - a.y);
+  let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq;
+  t = Math.max(0, Math.min(1, t));
+  const projX = a.x + t * dx;
+  const projY = a.y + t * dy;
+  return Math.hypot(p.x - projX, p.y - projY);
+}
+
+function hitTestStroke(s: DrawStroke, pt: Point): boolean {
+  if (s.tool === "TEXT") {
+    const fontSize = Math.max(12, s.width * 4 + 4);
+    const estW = Math.max(36, s.text.length * (fontSize * 0.62) + 12);
+    const estH = fontSize + 10;
+    return (
+      pt.x >= s.pos.x - 8 &&
+      pt.x <= s.pos.x + estW &&
+      pt.y >= s.pos.y - estH + 4 &&
+      pt.y <= s.pos.y + 8
+    );
+  }
+
+  if (s.points.length < 2) return false;
+
+  if (s.tool === "ZONE") {
+    const p0 = s.points[0];
+    const p1 = s.points[s.points.length - 1];
+    const rx = Math.max(8, Math.abs(p1.x - p0.x) / 2);
+    const ry = Math.max(8, Math.abs(p1.y - p0.y) / 2);
+    const cx = (p0.x + p1.x) / 2;
+    const cy = (p0.y + p1.y) / 2;
+    const norm = ((pt.x - cx) ** 2) / (rx * rx) + ((pt.y - cy) ** 2) / (ry * ry);
+    return norm <= 1.15;
+  }
+
+  const threshold = Math.max(10, s.width * 3 + 6);
+  for (let i = 0; i < s.points.length - 1; i++) {
+    if (distToSegment(pt, s.points[i], s.points[i + 1]) <= threshold) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function translateStroke(s: DrawStroke, dx: number, dy: number): DrawStroke {
+  if (s.tool === "TEXT") {
+    return {
+      ...s,
+      pos: { x: s.pos.x + dx, y: s.pos.y + dy },
+    };
+  }
+  return {
+    ...s,
+    points: s.points.map((pt) => ({ x: pt.x + dx, y: pt.y + dy })),
+  };
+}
 
 export function TacticalSuiteMaster({ players }: Props) {
   const [mode, setMode] = useState<AnalysisMode>("DIRECTO");
@@ -64,7 +168,7 @@ export function TacticalSuiteMaster({ players }: Props) {
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // ---- vídeo local + pizarra sobre el vídeo ----
+  // ---- vídeo local + pizarra táctica sobre el vídeo ----
   const [videoSrc, setVideoSrc] = useState<string | null>(null);
   const [videoFileName, setVideoFileName] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -76,12 +180,25 @@ export function TacticalSuiteMaster({ players }: Props) {
   const [drawTool, setDrawTool] = useState<DrawTool>("NONE");
   const [drawColor, setDrawColor] = useState<string>("#facc15");
   const [drawWidth, setDrawWidth] = useState<number>(3);
+  const [labelText, setLabelText] = useState<string>("2v1");
   const [strokes, setStrokes] = useState<DrawStroke[]>([]);
+  const [selectedStrokeId, setSelectedStrokeId] = useState<string | null>(null);
+
   const activeStrokeRef = useRef<DrawStroke | null>(null);
-  const isDrawingRef = useRef<boolean>(false);
+  const draggingStrokeIdRef = useRef<string | null>(null);
+  const lastDragPtRef = useRef<Point | null>(null);
+  const pointerActionRef = useRef<"DRAW" | "MOVE" | null>(null);
+
+  // ---- eventos editables con botones de INICIO y FIN ----
+  const [customEvents, setCustomEvents] = useState<CustomEventSlot[]>([
+    { id: "ev-1", name: "Evento 1", startSec: null, startClock: null },
+    { id: "ev-2", name: "Evento 2", startSec: null, startClock: null },
+    { id: "ev-3", name: "Evento 3", startSec: null, startClock: null },
+  ]);
+  const [newEventName, setNewEventName] = useState("");
 
   // ---- libreta de eventos ----
-  const [events, setEvents] = useState<SuiteEvent[]>([]);
+  const [events, setEvents] = useState<RecordedIntervalEvent[]>([]);
   const [activeSection, setActiveSection] = useState<SuiteSectionId>("OFENSIVA");
 
   // ---- módulo A.B.P. ----
@@ -94,8 +211,43 @@ export function TacticalSuiteMaster({ players }: Props) {
   const [playerIdx, setPlayerIdx] = useState(0);
 
   useEffect(() => {
-    setEvents(loadSuiteEvents());
+    setEvents(loadSuiteEvents() as RecordedIntervalEvent[]);
+    try {
+      const saved = window.localStorage.getItem(CUSTOM_SLOTS_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as CustomEventSlot[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setCustomEvents(
+            parsed.map((item, idx) => ({
+              id: item.id || `ev-${idx + 1}`,
+              name:
+                typeof item.name === "string" && item.name.trim()
+                  ? item.name
+                  : `Evento ${idx + 1}`,
+              startSec: null,
+              startClock: null,
+            })),
+          );
+        }
+      }
+    } catch {
+      // ignorar errores de localStorage
+    }
   }, []);
+
+  useEffect(() => {
+    try {
+      const toSave = customEvents.map(({ id, name }) => ({
+        id,
+        name,
+        startSec: null,
+        startClock: null,
+      }));
+      window.localStorage.setItem(CUSTOM_SLOTS_STORAGE_KEY, JSON.stringify(toSave));
+    } catch {
+      // ignorar errores de cuota
+    }
+  }, [customEvents]);
 
   useEffect(() => {
     return () => {
@@ -110,93 +262,148 @@ export function TacticalSuiteMaster({ players }: Props) {
     persistSuiteEvents(events);
   }, [events]);
 
-  // ---- renderizado de trazos sobre el <canvas> del vídeo ----
-  const renderStrokes = useCallback((list: DrawStroke[], draft: DrawStroke | null) => {
-    const canvas = canvasRef.current;
-    const stage = stageRef.current;
-    if (!canvas || !stage) return;
+  // ---- renderizado de herramientas tácticas sobre el <canvas> ----
+  const renderStrokes = useCallback(
+    (list: DrawStroke[], draft: DrawStroke | null, highlightId: string | null) => {
+      const canvas = canvasRef.current;
+      const stage = stageRef.current;
+      if (!canvas || !stage) return;
 
-    const rect = stage.getBoundingClientRect();
-    const width = Math.max(1, Math.round(rect.width));
-    const height = Math.max(1, Math.round(rect.height));
+      const rect = stage.getBoundingClientRect();
+      const width = Math.max(1, Math.round(rect.width));
+      const height = Math.max(1, Math.round(rect.height));
 
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-    }
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    const drawSingle = (s: DrawStroke) => {
-      if (s.points.length < 2) return;
-      ctx.save();
-      ctx.strokeStyle = s.color;
-      ctx.fillStyle = s.color;
-      ctx.lineWidth = s.width;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-
-      const p0 = s.points[0];
-      const p1 = s.points[s.points.length - 1];
-
-      if (s.tool === "FREE") {
-        ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        for (let i = 1; i < s.points.length; i++) {
-          ctx.lineTo(s.points[i].x, s.points[i].y);
-        }
-        ctx.stroke();
-      } else if (s.tool === "ARROW") {
-        ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.lineTo(p1.x, p1.y);
-        ctx.stroke();
-
-        const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
-        const headLen = Math.max(10, s.width * 3.6);
-        ctx.beginPath();
-        ctx.moveTo(p1.x, p1.y);
-        ctx.lineTo(
-          p1.x - headLen * Math.cos(angle - Math.PI / 6),
-          p1.y - headLen * Math.sin(angle - Math.PI / 6),
-        );
-        ctx.lineTo(
-          p1.x - headLen * Math.cos(angle + Math.PI / 6),
-          p1.y - headLen * Math.sin(angle + Math.PI / 6),
-        );
-        ctx.closePath();
-        ctx.fill();
-      } else if (s.tool === "CIRCLE") {
-        const rx = Math.abs(p1.x - p0.x) / 2;
-        const ry = Math.abs(p1.y - p0.y) / 2;
-        const cx = (p0.x + p1.x) / 2;
-        const cy = (p0.y + p1.y) / 2;
-        if (rx > 1 || ry > 1) {
-          ctx.beginPath();
-          ctx.ellipse(cx, cy, Math.max(2, rx), Math.max(2, ry), 0, 0, Math.PI * 2);
-          ctx.stroke();
-        }
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
       }
-      ctx.restore();
-    };
 
-    for (const s of list) drawSingle(s);
-    if (draft) drawSingle(draft);
-  }, []);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const drawSingle = (s: DrawStroke, isSelected: boolean) => {
+        ctx.save();
+        ctx.strokeStyle = s.color;
+        ctx.fillStyle = s.color;
+        ctx.lineWidth = s.width;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        if (s.tool === "TEXT") {
+          const fontSize = Math.max(12, s.width * 4 + 4);
+          ctx.font = `900 ${fontSize}px sans-serif`;
+          const metrics = ctx.measureText(s.text);
+          const padX = 6;
+          const padY = 4;
+          const boxW = metrics.width + padX * 2;
+          const boxH = fontSize + padY * 2;
+          ctx.fillStyle = "rgba(9, 24, 15, 0.78)";
+          ctx.fillRect(s.pos.x - padX, s.pos.y - fontSize + 1 - padY, boxW, boxH);
+          if (isSelected) {
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([4, 3]);
+            ctx.strokeRect(s.pos.x - padX, s.pos.y - fontSize + 1 - padY, boxW, boxH);
+            ctx.setLineDash([]);
+          }
+          ctx.fillStyle = s.color;
+          ctx.fillText(s.text, s.pos.x, s.pos.y);
+          ctx.restore();
+          return;
+        }
+
+        if (s.points.length < 2) {
+          ctx.restore();
+          return;
+        }
+
+        const p0 = s.points[0];
+        const p1 = s.points[s.points.length - 1];
+
+        if (s.tool === "RUN") {
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          for (let i = 1; i < s.points.length; i++) {
+            ctx.lineTo(s.points[i].x, s.points[i].y);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else if (s.tool === "LINE") {
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+        } else if (s.tool === "PASS") {
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+
+          const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+          const headLen = Math.max(11, s.width * 3.8);
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(
+            p1.x - headLen * Math.cos(angle - Math.PI / 6),
+            p1.y - headLen * Math.sin(angle - Math.PI / 6),
+          );
+          ctx.lineTo(
+            p1.x - headLen * Math.cos(angle + Math.PI / 6),
+            p1.y - headLen * Math.sin(angle + Math.PI / 6),
+          );
+          ctx.closePath();
+          ctx.fill();
+        } else if (s.tool === "ZONE") {
+          const rx = Math.abs(p1.x - p0.x) / 2;
+          const ry = Math.abs(p1.y - p0.y) / 2;
+          const cx = (p0.x + p1.x) / 2;
+          const cy = (p0.y + p1.y) / 2;
+          if (rx > 1 || ry > 1) {
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, Math.max(2, rx), Math.max(2, ry), 0, 0, Math.PI * 2);
+            // Relleno semisombreado / semitransparente para no tapar la acción
+            ctx.fillStyle = hexToRgba(s.color, 0.22);
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+
+        if (isSelected) {
+          ctx.save();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.arc(p0.x, p0.y, 5, 0, Math.PI * 2);
+          ctx.moveTo(p1.x + 5, p1.y);
+          ctx.arc(p1.x, p1.y, 5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.restore();
+      };
+
+      for (const s of list) drawSingle(s, s.id === highlightId);
+      if (draft) drawSingle(draft, true);
+    },
+    [],
+  );
 
   useEffect(() => {
-    renderStrokes(strokes, activeStrokeRef.current);
-  }, [strokes, videoSrc, mode, renderStrokes]);
+    renderStrokes(strokes, activeStrokeRef.current, selectedStrokeId);
+  }, [strokes, selectedStrokeId, videoSrc, mode, renderStrokes]);
 
   useEffect(() => {
-    const onResize = () => renderStrokes(strokes, activeStrokeRef.current);
+    const onResize = () =>
+      renderStrokes(strokes, activeStrokeRef.current, selectedStrokeId);
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, [strokes, renderStrokes]);
+  }, [strokes, selectedStrokeId, renderStrokes]);
 
-  const getCanvasPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const getCanvasPoint = (e: React.PointerEvent<HTMLCanvasElement>): Point => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
@@ -208,59 +415,136 @@ export function TacticalSuiteMaster({ players }: Props) {
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (drawTool === "NONE") return;
-    // Al empezar a dibujar, pausamos el vídeo si está reproduciendo para fijar el frame
     if (videoRef.current && !videoRef.current.paused) {
       videoRef.current.pause();
     }
-    e.currentTarget.setPointerCapture(e.pointerId);
     const pt = getCanvasPoint(e);
-    isDrawingRef.current = true;
+
+    if (drawTool === "MOVE") {
+      // Buscar de arriba hacia abajo qué elemento toca el puntero
+      for (let i = strokes.length - 1; i >= 0; i--) {
+        if (hitTestStroke(strokes[i], pt)) {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          pointerActionRef.current = "MOVE";
+          draggingStrokeIdRef.current = strokes[i].id;
+          lastDragPtRef.current = pt;
+          setSelectedStrokeId(strokes[i].id);
+          return;
+        }
+      }
+      setSelectedStrokeId(null);
+      return;
+    }
+
+    if (drawTool === "TEXT") {
+      const cleanLabel = labelText.trim() || "Marca";
+      const newId = `st-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const textStroke: DrawStroke = {
+        id: newId,
+        tool: "TEXT",
+        color: drawColor,
+        width: drawWidth,
+        text: cleanLabel,
+        pos: pt,
+      };
+      setSelectedStrokeId(newId);
+      setStrokes((prev) => [...prev, textStroke]);
+      return;
+    }
+
+    e.currentTarget.setPointerCapture(e.pointerId);
+    pointerActionRef.current = "DRAW";
     const initial: DrawStroke = {
+      id: `st-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       tool: drawTool,
       color: drawColor,
       width: drawWidth,
       points: [pt, pt],
     };
     activeStrokeRef.current = initial;
-    renderStrokes(strokes, initial);
+    setSelectedStrokeId(initial.id);
+    renderStrokes(strokes, initial, initial.id);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isDrawingRef.current || !activeStrokeRef.current) return;
     const pt = getCanvasPoint(e);
+
+    if (pointerActionRef.current === "MOVE") {
+      const targetId = draggingStrokeIdRef.current;
+      const prevPt = lastDragPtRef.current;
+      if (!targetId || !prevPt) return;
+      const dx = pt.x - prevPt.x;
+      const dy = pt.y - prevPt.y;
+      lastDragPtRef.current = pt;
+      setStrokes((prev) =>
+        prev.map((s) => (s.id === targetId ? translateStroke(s, dx, dy) : s)),
+      );
+      return;
+    }
+
+    if (pointerActionRef.current !== "DRAW" || !activeStrokeRef.current) return;
+    if (activeStrokeRef.current.tool === "TEXT") return;
+
     const current = activeStrokeRef.current;
     const updated: DrawStroke =
-      current.tool === "FREE"
+      current.tool === "RUN"
         ? { ...current, points: [...current.points, pt] }
         : { ...current, points: [current.points[0], pt] };
     activeStrokeRef.current = updated;
-    renderStrokes(strokes, updated);
+    renderStrokes(strokes, updated, updated.id);
   };
 
   const finishStroke = () => {
-    if (!isDrawingRef.current) return;
-    isDrawingRef.current = false;
+    if (pointerActionRef.current === "MOVE") {
+      pointerActionRef.current = null;
+      draggingStrokeIdRef.current = null;
+      lastDragPtRef.current = null;
+      return;
+    }
+
+    if (pointerActionRef.current !== "DRAW") return;
+    pointerActionRef.current = null;
+
     const finished = activeStrokeRef.current;
     activeStrokeRef.current = null;
-    if (finished && finished.points.length >= 2) {
+    if (finished && finished.tool !== "TEXT" && finished.points.length >= 2) {
       const p0 = finished.points[0];
       const p1 = finished.points[finished.points.length - 1];
       const dist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-      if (finished.tool === "FREE" || dist > 3) {
+      if (finished.tool === "RUN" || dist > 3) {
         setStrokes((prev) => [...prev, finished]);
         return;
       }
     }
-    renderStrokes(strokes, null);
+    renderStrokes(strokes, null, selectedStrokeId);
   };
 
   const undoStroke = () => {
-    setStrokes((prev) => prev.slice(0, -1));
+    setStrokes((prev) => {
+      const next = prev.slice(0, -1);
+      setSelectedStrokeId(next[next.length - 1]?.id ?? null);
+      return next;
+    });
   };
 
   const clearStrokes = () => {
     activeStrokeRef.current = null;
+    setSelectedStrokeId(null);
     setStrokes([]);
+  };
+
+  const restoreEventAnnotations = (ev: RecordedIntervalEvent) => {
+    if (!ev.annotations || ev.annotations.length === 0) return;
+    const cloned = ev.annotations.map((s, idx) => ({
+      ...s,
+      id: `${s.id}-restored-${idx}`,
+    })) as DrawStroke[];
+    setStrokes(cloned);
+    setSelectedStrokeId(cloned[cloned.length - 1]?.id ?? null);
+    if (videoRef.current && ev.videoOffsetSec != null) {
+      videoRef.current.pause();
+      videoRef.current.currentTime = Math.max(0, ev.videoOffsetSec);
+    }
   };
 
   const exportSnapshot = () => {
@@ -285,7 +569,7 @@ export function TacticalSuiteMaster({ players }: Props) {
     const url = out.toDataURL("image/png");
     const a = document.createElement("a");
     a.href = url;
-    a.download = `analisis-${formatSuiteClock(matchSeconds).replace(":", "-")}.png`;
+    a.download = `futbol-analisis-${formatSuiteClock(matchSeconds).replace(":", "-")}.png`;
     a.click();
   };
 
@@ -318,17 +602,18 @@ export function TacticalSuiteMaster({ players }: Props) {
     setVideoSrc(URL.createObjectURL(file));
     setVideoFileName(file.name);
     setStrokes([]);
+    setSelectedStrokeId(null);
     setDrawTool("NONE");
   };
 
   const pickVideo = () => fileInputRef.current?.click();
 
-  const playClip = useCallback((offset: number) => {
+  const playClip = useCallback((offset: number, durationSec?: number | null) => {
     const v = videoRef.current;
     if (!v) return;
     setDrawTool("NONE");
-    const start = Math.max(0, offset - 3);
-    const end = offset + 2;
+    const start = Math.max(0, offset);
+    const end = durationSec && durationSec > 0 ? start + durationSec : start + 5;
     if (clipStopRef.current) v.removeEventListener("timeupdate", clipStopRef.current);
     v.currentTime = start;
     void v.play().catch(() => {});
@@ -343,6 +628,14 @@ export function TacticalSuiteMaster({ players }: Props) {
     v.addEventListener("timeupdate", stop);
   }, []);
 
+  const getCurrentMarkSec = (): number => {
+    const v = videoRef.current;
+    if (v && videoSrc && Number.isFinite(v.currentTime)) {
+      return Math.round(v.currentTime * 10) / 10;
+    }
+    return matchSeconds;
+  };
+
   const getVideoTime = (): number | null => {
     const v = videoRef.current;
     if (!v || !videoSrc || !Number.isFinite(v.currentTime)) return null;
@@ -350,18 +643,102 @@ export function TacticalSuiteMaster({ players }: Props) {
   };
 
   const registerEvent = useCallback(
-    (eventLabel: string, section: SuiteSectionId) => {
-      const newEvent: SuiteEvent = {
+    (
+      eventLabel: string,
+      section: SuiteSectionId,
+      customRange?: {
+        startSec: number;
+        endSec: number;
+        durationSec: number;
+        stampText: string;
+      },
+    ) => {
+      const snapshotStrokes = strokes.map((s) =>
+        s.tool === "TEXT"
+          ? { ...s, pos: { ...s.pos } }
+          : { ...s, points: s.points.map((pt) => ({ ...pt })) },
+      );
+
+      const newEvent: RecordedIntervalEvent = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timestamp: formatSuiteClock(matchSeconds),
-        videoOffsetSec: getVideoTime(),
+        timestamp: customRange ? customRange.stampText : formatSuiteClock(matchSeconds),
+        videoOffsetSec: customRange ? customRange.startSec : getVideoTime(),
         section,
         eventLabel,
+        startSec: customRange?.startSec ?? null,
+        endSec: customRange?.endSec ?? null,
+        durationSec: customRange?.durationSec ?? null,
+        annotations: snapshotStrokes.length > 0 ? snapshotStrokes : undefined,
       };
       setEvents((prev) => [newEvent, ...prev]);
     },
-    [matchSeconds, videoSrc],
+    [matchSeconds, videoSrc, strokes],
   );
+
+  // ---- acciones de los eventos editables (INICIO / FIN / RENOMBRAR / AÑADIR) ----
+  const handleRenameCustomEvent = (id: string, nextName: string) => {
+    setCustomEvents((prev) =>
+      prev.map((ev) => (ev.id === id ? { ...ev, name: nextName } : ev)),
+    );
+  };
+
+  const handleAddCustomEvent = () => {
+    const trimmed = newEventName.trim();
+    const label = trimmed || `Evento ${customEvents.length + 1}`;
+    setCustomEvents((prev) => [
+      ...prev,
+      {
+        id: `ev-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        name: label,
+        startSec: null,
+        startClock: null,
+      },
+    ]);
+    setNewEventName("");
+  };
+
+  const handleRemoveCustomEvent = (id: string) => {
+    setCustomEvents((prev) => prev.filter((ev) => ev.id !== id));
+  };
+
+  const handleStartCustomEvent = (id: string) => {
+    const markSec = getCurrentMarkSec();
+    const clockLabel = formatSecondsShort(markSec);
+    setCustomEvents((prev) =>
+      prev.map((ev) =>
+        ev.id === id
+          ? { ...ev, startSec: markSec, startClock: clockLabel }
+          : ev,
+      ),
+    );
+  };
+
+  const handleFinishCustomEvent = (id: string) => {
+    const slot = customEvents.find((ev) => ev.id === id);
+    if (!slot) return;
+
+    const cleanName = slot.name.trim() || "Evento sin nombre";
+    const endSec = getCurrentMarkSec();
+    const startSec = slot.startSec != null ? Math.min(slot.startSec, endSec) : endSec;
+    const durationSec = Math.max(0.5, Math.round((endSec - startSec) * 10) / 10);
+    const stampText =
+      slot.startSec != null
+        ? `${formatSecondsShort(startSec)} - ${formatSecondsShort(endSec)} (${durationSec}s)`
+        : formatSecondsShort(endSec);
+
+    registerEvent(cleanName, activeSection, {
+      startSec,
+      endSec,
+      durationSec,
+      stampText,
+    });
+
+    setCustomEvents((prev) =>
+      prev.map((ev) =>
+        ev.id === id ? { ...ev, startSec: null, startClock: null } : ev,
+      ),
+    );
+  };
 
   const abpLabel = composeAbpLabel(abpAction, abpResults);
 
@@ -472,7 +849,7 @@ export function TacticalSuiteMaster({ players }: Props) {
           className="grid flex-1 grid-cols-1 gap-3 overflow-y-auto lg:grid-cols-12 lg:overflow-hidden"
           aria-label="Directo y vídeo"
         >
-          {/* Columna izquierda: Vídeo + Herramientas de edición/dibujo + Registro */}
+          {/* Columna izquierda: Vídeo + Herramientas de fútbol + Registro */}
           <div className="flex flex-col gap-2.5 lg:col-span-5 lg:h-full lg:overflow-hidden">
             <div className="flex-none">
               <div
@@ -496,10 +873,10 @@ export function TacticalSuiteMaster({ players }: Props) {
                       onPointerUp={finishStroke}
                       onPointerCancel={finishStroke}
                       aria-label="Lienzo táctico sobre vídeo"
-                      className={`absolute inset-x-0 top-0 h-[calc(100%-42px)] w-full touch-none ${
+                      className={`absolute inset-x-0 top-0 h-[calc(100%-44px)] w-full touch-none ${
                         drawTool === "NONE"
                           ? "pointer-events-none"
-                          : "cursor-crosshair pointer-events-auto z-20"
+                          : `${drawTool === "MOVE" ? "cursor-grab active:cursor-grabbing" : "cursor-crosshair"} pointer-events-auto z-20`
                       }`}
                     />
                   </>
@@ -532,12 +909,12 @@ export function TacticalSuiteMaster({ players }: Props) {
                 />
               </div>
 
-              {/* Barra de herramientas de dibujo sobre el vídeo */}
+              {/* Barra de herramientas de análisis de fútbol sobre el vídeo */}
               {videoSrc && (
                 <div
-                  className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-cream-border-strong bg-cream px-2 py-1.5 shadow-sm"
+                  className="mt-1.5 space-y-1.5 rounded-xl border border-cream-border-strong bg-cream p-2 shadow-sm"
                   role="toolbar"
-                  aria-label="Herramientas de dibujo en vídeo"
+                  aria-label="Herramientas tácticas de vídeo de fútbol"
                 >
                   <div className="flex flex-wrap items-center gap-1">
                     <button
@@ -554,44 +931,80 @@ export function TacticalSuiteMaster({ players }: Props) {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setDrawTool("ARROW")}
-                      aria-pressed={drawTool === "ARROW"}
+                      onClick={() => setDrawTool("MOVE")}
+                      aria-pressed={drawTool === "MOVE"}
                       className={`rounded-lg px-2 py-1 text-[10px] font-black transition ${
-                        drawTool === "ARROW"
-                          ? "bg-[#e3a93c] text-[#2b1f04]"
+                        drawTool === "MOVE"
+                          ? "bg-brand-600 text-cream"
                           : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
                       }`}
                     >
-                      ➔ Flecha
+                      ✋ Mover
                     </button>
                     <button
                       type="button"
-                      onClick={() => setDrawTool("FREE")}
-                      aria-pressed={drawTool === "FREE"}
+                      onClick={() => setDrawTool("PASS")}
+                      aria-pressed={drawTool === "PASS"}
                       className={`rounded-lg px-2 py-1 text-[10px] font-black transition ${
-                        drawTool === "FREE"
+                        drawTool === "PASS"
                           ? "bg-[#e3a93c] text-[#2b1f04]"
                           : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
                       }`}
                     >
-                      ✏️ Trazo
+                      ➔ Pase
                     </button>
                     <button
                       type="button"
-                      onClick={() => setDrawTool("CIRCLE")}
-                      aria-pressed={drawTool === "CIRCLE"}
+                      onClick={() => setDrawTool("RUN")}
+                      aria-pressed={drawTool === "RUN"}
                       className={`rounded-lg px-2 py-1 text-[10px] font-black transition ${
-                        drawTool === "CIRCLE"
+                        drawTool === "RUN"
                           ? "bg-[#e3a93c] text-[#2b1f04]"
                           : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
                       }`}
                     >
-                      ⭕ Zona
+                      ⚡ Carrera
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDrawTool("ZONE")}
+                      aria-pressed={drawTool === "ZONE"}
+                      className={`rounded-lg px-2 py-1 text-[10px] font-black transition ${
+                        drawTool === "ZONE"
+                          ? "bg-[#e3a93c] text-[#2b1f04]"
+                          : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
+                      }`}
+                    >
+                      ⭕ Zona/Marca
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDrawTool("LINE")}
+                      aria-pressed={drawTool === "LINE"}
+                      className={`rounded-lg px-2 py-1 text-[10px] font-black transition ${
+                        drawTool === "LINE"
+                          ? "bg-[#e3a93c] text-[#2b1f04]"
+                          : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
+                      }`}
+                    >
+                      📏 Línea
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDrawTool("TEXT")}
+                      aria-pressed={drawTool === "TEXT"}
+                      className={`rounded-lg px-2 py-1 text-[10px] font-black transition ${
+                        drawTool === "TEXT"
+                          ? "bg-[#e3a93c] text-[#2b1f04]"
+                          : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
+                      }`}
+                    >
+                      🏷️ Texto
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
-                    <div className="flex items-center gap-1" title="Color del trazo">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-cream-border pt-1.5">
+                    <div className="flex items-center gap-1">
                       {DRAW_COLORS.map((c) => (
                         <button
                           key={c}
@@ -606,45 +1019,58 @@ export function TacticalSuiteMaster({ players }: Props) {
                           style={{ backgroundColor: c }}
                         />
                       ))}
+
+                      <select
+                        aria-label="Grosor del trazo"
+                        value={drawWidth}
+                        onChange={(e) => setDrawWidth(Number(e.target.value))}
+                        className="ml-1 rounded-md border border-cream-border-strong bg-cream-dark/50 px-1.5 py-0.5 text-[10px] font-bold text-[#17301f]"
+                      >
+                        <option value={2}>Fino</option>
+                        <option value={3}>Medio</option>
+                        <option value={6}>Grueso</option>
+                      </select>
+
+                      {drawTool === "TEXT" && (
+                        <input
+                          type="text"
+                          value={labelText}
+                          onChange={(e) => setLabelText(e.target.value)}
+                          placeholder="Etiqueta..."
+                          aria-label="Texto de etiqueta en vídeo"
+                          className="ml-1 w-24 rounded-md border border-cream-border-strong bg-cream-dark/40 px-1.5 py-0.5 text-[10px] font-bold text-[#17301f]"
+                        />
+                      )}
                     </div>
 
-                    <select
-                      aria-label="Grosor del trazo"
-                      value={drawWidth}
-                      onChange={(e) => setDrawWidth(Number(e.target.value))}
-                      className="rounded-md border border-cream-border-strong bg-cream-dark/50 px-1.5 py-0.5 text-[10px] font-bold text-[#17301f]"
-                    >
-                      <option value={2}>Fino</option>
-                      <option value={3}>Medio</option>
-                      <option value={6}>Grueso</option>
-                    </select>
-
-                    <button
-                      type="button"
-                      onClick={undoStroke}
-                      disabled={strokes.length === 0}
-                      title="Deshacer último trazo"
-                      className="rounded-md border border-cream-border-strong bg-cream-dark/60 px-1.5 py-0.5 text-[10px] font-bold disabled:opacity-35"
-                    >
-                      ↩
-                    </button>
-                    <button
-                      type="button"
-                      onClick={clearStrokes}
-                      disabled={strokes.length === 0}
-                      title="Borrar todos los dibujos"
-                      className="rounded-md border border-cream-border-strong bg-cream-dark/60 px-1.5 py-0.5 text-[10px] font-bold disabled:opacity-35"
-                    >
-                      🗑️
-                    </button>
-                    <button
-                      type="button"
-                      onClick={exportSnapshot}
-                      title="Guardar captura PNG con dibujos"
-                      className="rounded-md bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-cream hover:bg-brand"
-                    >
-                      📸 PNG
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={undoStroke}
+                        disabled={strokes.length === 0}
+                        title="Deshacer último trazo"
+                        className="rounded-md border border-cream-border-strong bg-cream-dark/60 px-1.5 py-0.5 text-[10px] font-bold disabled:opacity-35"
+                      >
+                        ↩
+                      </button>
+                      <button
+                        type="button"
+                        onClick={clearStrokes}
+                        disabled={strokes.length === 0}
+                        title="Borrar todos los dibujos"
+                        className="rounded-md border border-cream-border-strong bg-cream-dark/60 px-1.5 py-0.5 text-[10px] font-bold disabled:opacity-35"
+                      >
+                        🗑️
+                      </button>
+                      <button
+                        type="button"
+                        onClick={exportSnapshot}
+                        title="Guardar captura PNG con dibujos"
+                        className="rounded-md bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-cream hover:bg-brand"
+                      >
+                        📸 PNG
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -680,12 +1106,13 @@ export function TacticalSuiteMaster({ players }: Props) {
                   className="py-2 text-[11px] italic text-[#8a9a8d]"
                   data-testid="suite-history-empty"
                 >
-                  Selecciona una sección y pulsa un evento para registrarlo al instante.
+                  Selecciona una sección, usa Inicio / Fin en un evento editable o registra del catálogo.
                 </p>
               ) : (
                 <ul className="space-y-1.5">
                   {events.map((ev, i) => {
                     const chip = SUITE_SECTIONS.find((s) => s.id === ev.section)!;
+                    const hasAnnotations = (ev.annotations?.length ?? 0) > 0;
                     return (
                       <li
                         key={ev.id}
@@ -711,17 +1138,37 @@ export function TacticalSuiteMaster({ players }: Props) {
                           >
                             {ev.section}
                           </span>
+                          {hasAnnotations && (
+                            <span
+                              className="rounded bg-[#fef3c7] px-1.5 py-0.5 text-[9px] font-black text-[#78350f]"
+                              title={`${ev.annotations!.length} elemento(s) dibujado(s) en este evento`}
+                            >
+                              🎨 {ev.annotations!.length}
+                            </span>
+                          )}
                         </div>
-                        {videoSrc && (
-                          <button
-                            type="button"
-                            onClick={() => playClip(ev.videoOffsetSec ?? 0)}
-                            data-testid={`suite-history-clip-${i}`}
-                            className="flex-none rounded-lg bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-cream"
-                          >
-                            ▶ Clip
-                          </button>
-                        )}
+                        <div className="flex flex-none items-center gap-1">
+                          {hasAnnotations && (
+                            <button
+                              type="button"
+                              onClick={() => restoreEventAnnotations(ev)}
+                              title="Cargar dibujos de este evento en el vídeo"
+                              className="rounded-lg border border-cream-border-strong bg-cream px-2 py-0.5 text-[10px] font-bold text-[#17301f] hover:bg-cream-dark"
+                            >
+                              🎨 Dibujos
+                            </button>
+                          )}
+                          {videoSrc && (
+                            <button
+                              type="button"
+                              onClick={() => playClip(ev.videoOffsetSec ?? 0, ev.durationSec)}
+                              data-testid={`suite-history-clip-${i}`}
+                              className="rounded-lg bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-cream"
+                            >
+                              ▶ Clip
+                            </button>
+                          )}
+                        </div>
                       </li>
                     );
                   })}
@@ -730,7 +1177,7 @@ export function TacticalSuiteMaster({ players }: Props) {
             </section>
           </div>
 
-          {/* Columna derecha: 4 secciones + Eventos de la sección */}
+          {/* Columna derecha: 4 secciones + Eventos editables (Inicio/Fin) + Catálogo */}
           <div className="flex flex-col gap-3 rounded-2xl border border-cream-border-strong bg-cream-dark/40 p-2.5 lg:col-span-7 lg:h-full lg:overflow-hidden">
             <div className="grid flex-none grid-cols-2 gap-2 sm:grid-cols-4">
               {SUITE_SECTIONS.map((s) => {
@@ -759,22 +1206,126 @@ export function TacticalSuiteMaster({ players }: Props) {
               })}
             </div>
 
+            {/* Bloque de eventos editables con botones INICIO y FIN */}
             <section
-              className="flex min-h-[240px] flex-1 flex-col gap-2 rounded-2xl border border-cream-border-strong bg-cream p-3 shadow-sm lg:min-h-0 lg:overflow-y-auto"
+              className="flex-none rounded-2xl border border-cream-border-strong bg-cream p-3 shadow-sm"
+              aria-label="Eventos editables con inicio y fin"
+            >
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-[11px] font-black uppercase tracking-wider text-brand">
+                  EVENTOS EDITABLES (BOTONES INICIO / FIN)
+                </h2>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={newEventName}
+                    onChange={(e) => setNewEventName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddCustomEvent();
+                      }
+                    }}
+                    placeholder="Nombre nuevo evento..."
+                    aria-label="Nombre del nuevo evento editable"
+                    className="w-36 rounded-lg border border-cream-border-strong bg-cream-dark/40 px-2 py-1 text-[11px] font-semibold text-[#17301f] sm:w-44"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddCustomEvent}
+                    className="rounded-lg bg-brand px-2.5 py-1 text-[11px] font-extrabold text-cream hover:bg-brand-600"
+                  >
+                    + Añadir
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                {customEvents.map((slot) => {
+                  const isRunningSlot = slot.startSec != null;
+                  return (
+                    <div
+                      key={slot.id}
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-2.5 py-2 transition ${
+                        isRunningSlot
+                          ? "border-[#e3a93c] bg-[#fef9ec]"
+                          : "border-cream-border bg-cream-dark/35"
+                      }`}
+                    >
+                      <div className="flex min-w-[180px] flex-1 items-center gap-2">
+                        <input
+                          type="text"
+                          value={slot.name}
+                          onChange={(e) => handleRenameCustomEvent(slot.id, e.target.value)}
+                          aria-label="Editar nombre del evento"
+                          className="w-full rounded-md border border-transparent bg-cream px-2 py-1 text-[12px] font-bold text-[#17301f] focus:border-brand/50 focus:outline-none"
+                        />
+                        {isRunningSlot && (
+                          <span className="flex-none rounded-md bg-[#e3a93c]/25 px-2 py-0.5 font-mono text-[10px] font-black text-[#6e4c06]">
+                            Inicio: {slot.startClock}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleStartCustomEvent(slot.id)}
+                          className={`rounded-lg px-2.5 py-1 text-[10px] font-black uppercase transition ${
+                            isRunningSlot
+                              ? "border border-brand-600/30 bg-brand-600/15 text-brand-600"
+                              : "bg-brand-600 text-cream hover:bg-brand"
+                          }`}
+                        >
+                          ▶ Inicio
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleFinishCustomEvent(slot.id)}
+                          disabled={!isRunningSlot}
+                          className={`rounded-lg px-2.5 py-1 text-[10px] font-black uppercase transition ${
+                            isRunningSlot
+                              ? "bg-[#b91c1c] text-white shadow-sm hover:bg-[#991b1b]"
+                              : "cursor-not-allowed bg-cream-border text-[#9aa89b]"
+                          }`}
+                        >
+                          ⏹ Fin
+                        </button>
+                        {customEvents.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveCustomEvent(slot.id)}
+                            aria-label={`Eliminar ${slot.name}`}
+                            title="Eliminar evento"
+                            className="rounded-lg px-1.5 py-1 text-[11px] font-bold text-[#6c8070] hover:bg-cream-dark hover:text-[#8f1f22]"
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Catálogo rápido por sección */}
+            <section
+              className="flex min-h-[160px] flex-1 flex-col gap-2 rounded-2xl border border-cream-border-strong bg-cream p-3 shadow-sm lg:min-h-0 lg:overflow-y-auto"
               data-testid="suite-catalog"
             >
               <h2
                 className="text-[11px] font-black uppercase tracking-wider text-brand-600"
                 data-testid="suite-catalog-title"
               >
-                EVENTOS DE LA SECCIÓN: [{activeSection}]
+                EVENTOS RÁPIDOS DE LA SECCIÓN: [{activeSection}]
               </h2>
 
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-1.5">
                 {currentCatalog.map((eventItem, idx) => (
                   <div
                     key={`${activeSection}-${idx}`}
-                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-cream-border bg-cream-dark/35 px-3 py-2.5 transition hover:border-brand/40 hover:bg-cream-dark/65"
+                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-cream-border bg-cream-dark/35 px-3 py-2 transition hover:border-brand/40 hover:bg-cream-dark/65"
                     data-testid={`suite-event-row-${idx}`}
                   >
                     <span className="text-[12px] font-bold text-[#17301f]">
@@ -808,7 +1359,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                 DATOS DE EVENTOS REGISTRADOS ({events.length})
               </h2>
               <p className="text-[11px] text-[#6c8070]">
-                Resumen cronológico guardado en este navegador.
+                Resumen cronológico, rangos inicio/fin y anotaciones guardadas.
               </p>
             </div>
             <button
@@ -831,11 +1382,16 @@ export function TacticalSuiteMaster({ players }: Props) {
                   key={ev.id}
                   className="flex items-center justify-between gap-2 rounded-xl border border-cream-border bg-cream-dark/40 px-3 py-2"
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-[11px] font-black text-brand-600">
                       [{ev.timestamp}]
                     </span>
                     <span className="text-[12px] font-bold">{ev.eventLabel}</span>
+                    {(ev.annotations?.length ?? 0) > 0 && (
+                      <span className="rounded bg-[#fef3c7] px-1.5 py-0.5 text-[10px] font-black text-[#78350f]">
+                        🎨 {ev.annotations!.length} trazo(s)
+                      </span>
+                    )}
                   </div>
                   <span className="rounded bg-cream px-2 py-0.5 text-[10px] font-black uppercase text-[#516a58]">
                     {ev.section}
@@ -1098,36 +1654,6 @@ export function TacticalSuiteMaster({ players }: Props) {
             )}
           </section>
         </main>
-      )}
-    </div>
-  );
-}
-
-type TaxonomyCat = (typeof SUITE_TAXONOMY)[number];
-
-function SuiteAccordion({ cat }: { cat: TaxonomyCat }) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <div className="rounded-xl border border-cream-border-strong bg-cream">
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        className="flex w-full items-center justify-between px-3 py-2 text-left text-[11px] font-black text-brand"
-      >
-        <span>{cat.title ?? cat.id}</span>
-        <span>{open ? "▲" : "▼"}</span>
-      </button>
-      {open && (
-        <div className="border-t border-cream-border px-3 py-2 text-[11px] text-[#516a58]">
-          {Array.isArray(cat.items)
-            ? cat.items.map((item, i) => (
-                <div key={i} className="py-0.5">
-                  • {typeof item === "string" ? item : JSON.stringify(item)}
-                </div>
-              ))
-            : null}
-        </div>
       )}
     </div>
   );
