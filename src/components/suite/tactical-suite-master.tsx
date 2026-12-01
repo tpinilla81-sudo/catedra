@@ -1,3 +1,4 @@
+TypeScript
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -708,7 +709,6 @@ export function TacticalSuiteMaster({ players }: Props) {
     setVideoFileName(file.name);
     setStrokes([]);
     setSelectedStrokeId(null);
-    setDrawTool("NONE");
     setDrawTool("NONE");
     setMatchSeconds(0);
     setIsTimerRunning(false);
@@ -1906,4 +1906,36 @@ export function TacticalSuiteMaster({ players }: Props) {
                 </p>
               )}
               <span
-                className="mt-2
+                className="mt-2 font-mono text-[10px] font-bold text-[#6c8070]"
+                data-testid="suite-abp-clock"
+              >
+                Sello del crono: {formatSuiteClock(matchSeconds)}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={registerAbp}
+              disabled={!abpLabel}
+              data-testid="suite-abp-register"
+              className={`mt-2 rounded-xl px-3 py-2 text-[11px] font-black transition ${
+                abpLabel
+                  ? "bg-brand text-cream shadow hover:bg-brand-600"
+                  : "cursor-not-allowed bg-cream-border text-[#9aa89b]"
+              }`}
+            >
+              Registrar en Directo ➔
+            </button>
+            {abpFlash && (
+              <p
+                className="mt-1 text-center text-[10px] font-bold text-brand-600"
+                data-testid="suite-abp-flash"
+              >
+                ✔ Registrado en el histórico en directo
+              </p>
+            )}
+          </section>
+        </main>
+      )}
+    </div>
+  );
+}
