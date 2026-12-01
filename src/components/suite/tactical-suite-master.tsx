@@ -1093,4 +1093,4 @@ export function TacticalSuiteMaster({ players }: Props) {
                           value={labelText}
                           onChange={(e) => setLabelText(e.target.value)}
                           placeholder="Etiqueta..."
-                          aria-label="Texto de etiqueta en vídeo
+                          aria-label="Texto de etiqueta en vídeo"
