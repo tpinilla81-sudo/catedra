@@ -205,6 +205,14 @@ function TreeBranch({
 
 const INTEGRATED_BLOCK = "Integradas o Globales";
 
+function normalizeName(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
 export function TasksTree({
   tasks,
   onOpenTask,
@@ -228,12 +236,43 @@ export function TasksTree({
       return next;
     });
 
+  const integratedCategories = useMemo(() => {
+    const baseCats = TASK_TAXONOMY_LEVEL3.filter(
+      (c) => c.bloque === INTEGRATED_BLOCK,
+    );
+    const hasBalonParado = baseCats.some(
+      (c) =>
+        normalizeName(c.nombre) === "balon parado" ||
+        normalizeName(c.id) === "balon-parado" ||
+        normalizeName(c.id) === "balon_parado",
+    );
+
+    if (hasBalonParado) return baseCats;
+
+    const matchingTaxonomyCat = TASK_TAXONOMY_LEVEL3.find(
+      (c) =>
+        normalizeName(c.nombre) === "balon parado" ||
+        normalizeName(c.id) === "balon-parado" ||
+        normalizeName(c.id) === "balon_parado",
+    );
+
+    return [
+      ...baseCats,
+      matchingTaxonomyCat ?? {
+        id: "balon-parado",
+        nombre: "Balón parado",
+        bloque: INTEGRATED_BLOCK,
+      },
+    ];
+  }, []);
+
   const expandAll = () =>
     setExpanded(
       new Set([
         "cls",
         "blk:integrated",
         ...TASK_TAXONOMY_LEVEL3.map((c) => `cat:${c.id}`),
+        ...integratedCategories.map((c) => `cat:${c.id}`),
         "unc",
       ]),
     );
@@ -254,11 +293,6 @@ export function TasksTree({
               ),
       })),
     [tasks],
-  );
-
-  const integratedCategories = useMemo(
-    () => TASK_TAXONOMY_LEVEL3.filter((c) => c.bloque === INTEGRATED_BLOCK),
-    [],
   );
 
   const byCat = useMemo(() => {
