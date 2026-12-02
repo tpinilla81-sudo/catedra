@@ -963,6 +963,13 @@ export function TacticalSuiteMaster({ players }: Props) {
     setEvents((prev) => prev.filter((ev) => ev.id !== eventId));
   };
 
+  const handleDeleteSavedSectionEvent = (presetLabel: string) => {
+    setSectionSavedEvents((prev) => ({
+      ...prev,
+      [activeSection]: prev[activeSection].filter((item) => item !== presetLabel),
+    }));
+  };
+
   const handleStartSectionFree = () => {
     const markSec = getSyncedSec();
     setSectionFreeStart((prev) => ({
@@ -1621,18 +1628,35 @@ export function TacticalSuiteMaster({ players }: Props) {
                         sectionFreeText[activeSection].trim().toLowerCase() ===
                         item.toLowerCase();
                       return (
-                        <button
+                        <div
                           key={item}
-                          type="button"
-                          onClick={() => handleSelectSavedSectionEvent(item)}
-                          className={`rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition ${
+                          className={`inline-flex items-center overflow-hidden rounded-xl border transition ${
                             isCurrent
                               ? "border-brand bg-brand text-cream shadow-sm"
-                              : "border-cream-border-strong bg-cream-dark/45 text-[#17301f] hover:border-brand/50 hover:bg-cream-dark/80"
+                              : "border-cream-border-strong bg-cream-dark/45 text-[#17301f] hover:border-brand/50"
                           }`}
                         >
-                          {item}
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectSavedSectionEvent(item)}
+                            className="px-2.5 py-1.5 text-[11px] font-bold hover:opacity-85"
+                          >
+                            {item}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSavedSectionEvent(item)}
+                            aria-label={`Borrar evento guardado ${item}`}
+                            title="Borrar de esta sección"
+                            className={`border-l px-2 py-1.5 text-[10px] font-black transition ${
+                              isCurrent
+                                ? "border-cream/25 text-cream/85 hover:bg-black/20 hover:text-white"
+                                : "border-cream-border-strong text-[#8f1f22] hover:bg-[#fee2e2]"
+                            }`}
+                          >
+                            ✕
+                          </button>
+                        </div>
                       );
                     })}
                   </div>
