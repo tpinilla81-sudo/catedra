@@ -79,13 +79,6 @@ type DrawStroke =
       pos: Point;
     };
 
-type CustomEventSlot = {
-  id: string;
-  name: string;
-  startSec: number | null;
-  startClock: string | null;
-};
-
 type RecordedIntervalEvent = SuiteEvent & {
   startSec?: number | null;
   endSec?: number | null;
@@ -93,7 +86,7 @@ type RecordedIntervalEvent = SuiteEvent & {
   annotations?: DrawStroke[];
 };
 
-const CUSTOM_SLOTS_STORAGE_KEY = "catedra_custom_video_events_v1";
+const SECTION_PRESETS_STORAGE_KEY = "catedra_section_saved_events_v1";
 const SPEEDS: SpeedMultiplier[] = [1, 2, 4, 8];
 
 const TOP_MODES: Array<{ id: AnalysisMode; label: string; tab?: SuiteTab }> = [
@@ -287,7 +280,7 @@ export function TacticalSuiteMaster({ players }: Props) {
   ];
   const [activeSection, setActiveSection] = useState<FreeSectionId>("OFENSIVA");
 
-  // ---- escritura libre por sección ----
+  // ---- escritura libre + eventos guardados por sección para reutilizar ----
   const [sectionFreeText, setSectionFreeText] = useState<Record<FreeSectionId, string>>({
     OFENSIVA: "",
     DEFENSIVA: "",
@@ -302,18 +295,17 @@ export function TacticalSuiteMaster({ players }: Props) {
     ABP: null,
     TRANSICIONES: null,
   });
+  const [sectionSavedEvents, setSectionSavedEvents] = useState<
+    Record<FreeSectionId, string[]>
+  >({
+    OFENSIVA: [],
+    DEFENSIVA: [],
+    ABP: [],
+    TRANSICIONES: [],
+  });
 
-  // ---- eventos editables con botones de INICIO y FIN ----
-  const [customEvents, setCustomEvents] = useState<CustomEventSlot[]>([
-    { id: "ev-1", name: "Evento 1", startSec: null, startClock: null },
-    { id: "ev-2", name: "Evento 2", startSec: null, startClock: null },
-    { id: "ev-3", name: "Evento 3", startSec: null, startClock: null },
-  ]);
-  const [newEventName, setNewEventName] = useState("");
-
-  // ---- libreta de eventos + confirmación de borrado ----
+  // ---- libreta de eventos ----
   const [events, setEvents] = useState<RecordedIntervalEvent[]>([]);
-  const [confirmClearEvents, setConfirmClearEvents] = useState(false);
 
   // ---- módulo A.B.P. ----
   const [abpAction, setAbpAction] = useState<string | null>(null);
@@ -327,22 +319,15 @@ export function TacticalSuiteMaster({ players }: Props) {
   useEffect(() => {
     setEvents(loadSuiteEvents() as RecordedIntervalEvent[]);
     try {
-      const saved = window.localStorage.getItem(CUSTOM_SLOTS_STORAGE_KEY);
+      const saved = window.localStorage.getItem(SECTION_PRESETS_STORAGE_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved) as CustomEventSlot[];
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setCustomEvents(
-            parsed.map((item, idx) => ({
-              id: item.id || `ev-${idx + 1}`,
-              name:
-                typeof item.name === "string" && item.name.trim()
-                  ? item.name
-                  : `Evento ${idx + 1}`,
-              startSec: null,
-              startClock: null,
-            })),
-          );
-        }
+        const parsed = JSON.parse(saved) as Partial<Record<FreeSectionId, string[]>>;
+        setSectionSavedEvents({
+          OFENSIVA: Array.isArray(parsed.OFENSIVA) ? parsed.OFENSIVA : [],
+          DEFENSIVA: Array.isArray(parsed.DEFENSIVA) ? parsed.DEFENSIVA : [],
+          ABP: Array.isArray(parsed.ABP) ? parsed.ABP : [],
+          TRANSICIONES: Array.isArray(parsed.TRANSICIONES) ? parsed.TRANSICIONES : [],
+        });
       }
     } catch {
       // ignorar errores de localStorage
@@ -351,17 +336,14 @@ export function TacticalSuiteMaster({ players }: Props) {
 
   useEffect(() => {
     try {
-      const toSave = customEvents.map(({ id, name }) => ({
-        id,
-        name,
-        startSec: null,
-        startClock: null,
-      }));
-      window.localStorage.setItem(CUSTOM_SLOTS_STORAGE_KEY, JSON.stringify(toSave));
+      window.localStorage.setItem(
+        SECTION_PRESETS_STORAGE_KEY,
+        JSON.stringify(sectionSavedEvents),
+      );
     } catch {
       // ignorar errores de cuota
     }
-  }, [customEvents]);
+  }, [sectionSavedEvents]);
 
   useEffect(() => {
     return () => {
@@ -917,6 +899,28 @@ export function TacticalSuiteMaster({ players }: Props) {
     [speed],
   );
 
+  const saveLabelToSection = useCallback((section: SuiteSectionId, label: string) => {
+    const clean = label.trim();
+    if (!clean) return;
+    if (
+      section === "OFENSIVA" ||
+      section === "DEFENSIVA" ||
+      section === "ABP" ||
+      section === "TRANSICIONES"
+    ) {
+      setSectionSavedEvents((prev) => {
+        const existing = prev[section];
+        if (existing.some((item) => item.toLowerCase() === clean.toLowerCase())) {
+          return prev;
+        }
+        return {
+          ...prev,
+          [section]: [clean, ...existing],
+        };
+      });
+    }
+  }, []);
+
   const registerEvent = useCallback(
     (
       eventLabel: string,
@@ -948,20 +952,15 @@ export function TacticalSuiteMaster({ players }: Props) {
         durationSec: customRange?.durationSec ?? null,
         annotations: snapshotStrokes.length > 0 ? snapshotStrokes : undefined,
       };
-      setConfirmClearEvents(false);
+
+      saveLabelToSection(section, eventLabel);
       setEvents((prev) => [newEvent, ...prev]);
     },
-    [getSyncedSec, strokes],
+    [getSyncedSec, saveLabelToSection, strokes],
   );
 
-  const handleClearAllEvents = () => {
-    if (!confirmClearEvents) {
-      setConfirmClearEvents(true);
-      return;
-    }
-    setEvents([]);
-    setConfirmClearEvents(false);
-    persistSuiteEvents([]);
+  const handleDeleteSingleEvent = (eventId: string) => {
+    setEvents((prev) => prev.filter((ev) => ev.id !== eventId));
   };
 
   const handleStartSectionFree = () => {
@@ -1001,68 +1000,11 @@ export function TacticalSuiteMaster({ players }: Props) {
     setSectionFreeStart((prev) => ({ ...prev, [activeSection]: null }));
   };
 
-  const handleRenameCustomEvent = (id: string, nextName: string) => {
-    setCustomEvents((prev) =>
-      prev.map((ev) => (ev.id === id ? { ...ev, name: nextName } : ev)),
-    );
-  };
-
-  const handleAddCustomEvent = () => {
-    const trimmed = newEventName.trim();
-    const label = trimmed || `Evento ${customEvents.length + 1}`;
-    setCustomEvents((prev) => [
+  const handleSelectSavedSectionEvent = (presetLabel: string) => {
+    setSectionFreeText((prev) => ({
       ...prev,
-      {
-        id: `ev-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-        name: label,
-        startSec: null,
-        startClock: null,
-      },
-    ]);
-    setNewEventName("");
-  };
-
-  const handleRemoveCustomEvent = (id: string) => {
-    setCustomEvents((prev) => prev.filter((ev) => ev.id !== id));
-  };
-
-  const handleStartCustomEvent = (id: string) => {
-    const markSec = getSyncedSec();
-    const clockLabel = formatSecondsShort(markSec);
-    setCustomEvents((prev) =>
-      prev.map((ev) =>
-        ev.id === id
-          ? { ...ev, startSec: markSec, startClock: clockLabel }
-          : ev,
-      ),
-    );
-  };
-
-  const handleFinishCustomEvent = (id: string) => {
-    const slot = customEvents.find((ev) => ev.id === id);
-    if (!slot) return;
-
-    const cleanName = slot.name.trim() || "Evento sin nombre";
-    const endSec = getSyncedSec();
-    const startSec = slot.startSec != null ? Math.min(slot.startSec, endSec) : endSec;
-    const durationSec = Math.max(0.5, Math.round((endSec - startSec) * 10) / 10);
-    const stampText =
-      slot.startSec != null
-        ? `${formatSecondsShort(startSec)} - ${formatSecondsShort(endSec)} (${durationSec}s)`
-        : formatSecondsShort(endSec);
-
-    registerEvent(cleanName, activeSection, {
-      startSec,
-      endSec,
-      durationSec,
-      stampText,
-    });
-
-    setCustomEvents((prev) =>
-      prev.map((ev) =>
-        ev.id === id ? { ...ev, startSec: null, startClock: null } : ev,
-      ),
-    );
+      [activeSection]: presetLabel,
+    }));
   };
 
   const abpLabel = composeAbpLabel(abpAction, abpResults);
@@ -1085,6 +1027,7 @@ export function TacticalSuiteMaster({ players }: Props) {
 
   const selectedPlayer = players[playerIdx] ?? null;
   const activeFreeStart = sectionFreeStart[activeSection];
+  const currentSectionPresets = sectionSavedEvents[activeSection];
 
   return (
     <div
@@ -1461,30 +1404,6 @@ export function TacticalSuiteMaster({ players }: Props) {
                 <h2 className="text-[10px] font-black uppercase tracking-wider text-[#6c8070]">
                   REGISTRO DE EVENTOS EN DIRECTO ({events.length})
                 </h2>
-                {events.length > 0 && (
-                  <div className="flex items-center gap-1">
-                    {confirmClearEvents && (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmClearEvents(false)}
-                        className="rounded-md border border-cream-border-strong bg-cream-dark/60 px-1.5 py-0.5 text-[10px] font-bold text-[#37513f]"
-                      >
-                        Cancelar
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={handleClearAllEvents}
-                      className={`rounded-md px-2 py-0.5 text-[10px] font-black transition ${
-                        confirmClearEvents
-                          ? "bg-[#b91c1c] text-white shadow-sm"
-                          : "border border-cream-border-strong bg-cream-dark/50 text-[#8f1f22] hover:bg-[#fee2e2]"
-                      }`}
-                    >
-                      {confirmClearEvents ? "⚠️ Confirmar borrar todo" : "🗑️ Borrar registro"}
-                    </button>
-                  </div>
-                )}
               </div>
 
               {events.length === 0 ? (
@@ -1559,6 +1478,15 @@ export function TacticalSuiteMaster({ players }: Props) {
                               ▶ Clip
                             </button>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSingleEvent(ev.id)}
+                            aria-label={`Borrar evento ${ev.eventLabel}`}
+                            title="Borrar este evento"
+                            className="rounded-lg border border-cream-border-strong bg-cream px-2 py-0.5 text-[10px] font-bold text-[#8f1f22] hover:bg-[#fee2e2]"
+                          >
+                            🗑️
+                          </button>
                         </div>
                       </li>
                     );
@@ -1597,7 +1525,7 @@ export function TacticalSuiteMaster({ players }: Props) {
             </div>
 
             <section
-              className="flex-none rounded-2xl border border-cream-border-strong bg-cream p-3 shadow-sm"
+              className="flex min-h-[220px] flex-1 flex-col rounded-2xl border border-cream-border-strong bg-cream p-3 shadow-sm lg:min-h-0 lg:overflow-y-auto"
               aria-label={`Escritura libre en ${activeSection}`}
             >
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -1677,107 +1605,38 @@ export function TacticalSuiteMaster({ players }: Props) {
                   Registrar ➔
                 </button>
               </div>
-            </section>
 
-            <section
-              className="flex min-h-[180px] flex-1 flex-col rounded-2xl border border-cream-border-strong bg-cream p-3 shadow-sm lg:min-h-0 lg:overflow-y-auto"
-              aria-label="Eventos editables con inicio y fin"
-            >
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[11px] font-black uppercase tracking-wider text-brand">
-                  EVENTOS EDITABLES (BOTONES INICIO / FIN)
-                </h2>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    value={newEventName}
-                    onChange={(e) => setNewEventName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAddCustomEvent();
-                      }
-                    }}
-                    placeholder="Nombre nuevo evento..."
-                    aria-label="Nombre del nuevo evento editable"
-                    className="w-36 rounded-lg border border-cream-border-strong bg-cream-dark/40 px-2 py-1 text-[11px] font-semibold text-[#17301f] sm:w-44"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddCustomEvent}
-                    className="rounded-lg bg-brand px-2.5 py-1 text-[11px] font-extrabold text-cream hover:bg-brand-600"
-                  >
-                    + Añadir
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                {customEvents.map((slot) => {
-                  const isRunningSlot = slot.startSec != null;
-                  return (
-                    <div
-                      key={slot.id}
-                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-2.5 py-2 transition ${
-                        isRunningSlot
-                          ? "border-[#e3a93c] bg-[#fef9ec]"
-                          : "border-cream-border bg-cream-dark/35"
-                      }`}
-                    >
-                      <div className="flex min-w-[180px] flex-1 items-center gap-2">
-                        <input
-                          type="text"
-                          value={slot.name}
-                          onChange={(e) => handleRenameCustomEvent(slot.id, e.target.value)}
-                          aria-label="Editar nombre del evento"
-                          className="w-full rounded-md border border-transparent bg-cream px-2 py-1 text-[12px] font-bold text-[#17301f] focus:border-brand/50 focus:outline-none"
-                        />
-                        {isRunningSlot && (
-                          <span className="flex-none rounded-md bg-[#e3a93c]/25 px-2 py-0.5 font-mono text-[10px] font-black text-[#6e4c06]">
-                            Inicio: {slot.startClock}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
+              <div className="mt-4 border-t border-cream-border pt-3">
+                <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-[#6c8070]">
+                  EVENTOS REGISTRADOS EN [{activeSection}] PARA ELEGIR DE NUEVO ({currentSectionPresets.length})
+                </p>
+                {currentSectionPresets.length === 0 ? (
+                  <p className="text-[11px] italic text-[#8a9a8d]">
+                    Al registrar un evento en {activeSection}, aparecerá aquí para volver a seleccionarlo.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {currentSectionPresets.map((item) => {
+                      const isCurrent =
+                        sectionFreeText[activeSection].trim().toLowerCase() ===
+                        item.toLowerCase();
+                      return (
                         <button
+                          key={item}
                           type="button"
-                          onClick={() => handleStartCustomEvent(slot.id)}
-                          className={`rounded-lg px-2.5 py-1 text-[10px] font-black uppercase transition ${
-                            isRunningSlot
-                              ? "border border-brand-600/30 bg-brand-600/15 text-brand-600"
-                              : "bg-brand-600 text-cream hover:bg-brand"
+                          onClick={() => handleSelectSavedSectionEvent(item)}
+                          className={`rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition ${
+                            isCurrent
+                              ? "border-brand bg-brand text-cream shadow-sm"
+                              : "border-cream-border-strong bg-cream-dark/45 text-[#17301f] hover:border-brand/50 hover:bg-cream-dark/80"
                           }`}
                         >
-                          ▶ Inicio
+                          {item}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleFinishCustomEvent(slot.id)}
-                          disabled={!isRunningSlot}
-                          className={`rounded-lg px-2.5 py-1 text-[10px] font-black uppercase transition ${
-                            isRunningSlot
-                              ? "bg-[#b91c1c] text-white shadow-sm hover:bg-[#991b1b]"
-                              : "cursor-not-allowed bg-cream-border text-[#9aa89b]"
-                          }`}
-                        >
-                          ⏹ Fin
-                        </button>
-                        {customEvents.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveCustomEvent(slot.id)}
-                            aria-label={`Eliminar ${slot.name}`}
-                            title="Eliminar evento"
-                            className="rounded-lg px-1.5 py-1 text-[11px] font-bold text-[#6c8070] hover:bg-cream-dark hover:text-[#8f1f22]"
-                          >
-                            ✕
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </section>
           </div>
@@ -1799,19 +1658,6 @@ export function TacticalSuiteMaster({ players }: Props) {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              {events.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleClearAllEvents}
-                  className={`rounded-lg px-3 py-1.5 text-[11px] font-bold transition ${
-                    confirmClearEvents
-                      ? "bg-[#b91c1c] text-white"
-                      : "border border-cream-border-strong bg-cream-dark/50 text-[#8f1f22]"
-                  }`}
-                >
-                  {confirmClearEvents ? "⚠️ Confirmar borrar todo" : "🗑️ Borrar registro"}
-                </button>
-              )}
               <button
                 type="button"
                 onClick={() => setMode("DIRECTO")}
@@ -1844,9 +1690,20 @@ export function TacticalSuiteMaster({ players }: Props) {
                       </span>
                     )}
                   </div>
-                  <span className="rounded bg-cream px-2 py-0.5 text-[10px] font-black uppercase text-[#516a58]">
-                    {ev.section}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded bg-cream px-2 py-0.5 text-[10px] font-black uppercase text-[#516a58]">
+                      {ev.section}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSingleEvent(ev.id)}
+                      aria-label={`Borrar evento ${ev.eventLabel}`}
+                      title="Borrar este evento"
+                      className="rounded-lg border border-cream-border-strong bg-cream px-2 py-0.5 text-[10px] font-bold text-[#8f1f22] hover:bg-[#fee2e2]"
+                    >
+                      🗑️
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
