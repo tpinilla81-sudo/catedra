@@ -3,12 +3,12 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import {
   Activity,
-  Award,
   BarChart3,
   CalendarDays,
-  Clock,
+  Crosshair,
+  Flame,
   Goal,
-  TrendingUp,
+  HeartPulse,
   Trophy,
   Users,
 } from "lucide-react";
@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 export default async function EstadisticasPage() {
   const { db, team, user } = await requireTenantContext();
 
-  const [matches, players] = await Promise.all([
+  const [matches, pulse, players] = await Promise.all([
     db.match.findMany({
       where: {
         teamId: team.id,
@@ -28,10 +28,26 @@ export default async function EstadisticasPage() {
       },
       orderBy: { kickoffAt: "desc" },
       take: 15,
+      include: {
+        report: {
+          include: {
+            events: true,
+            playerNotes: {
+              include: {
+                player: true,
+              },
+            },
+          },
+        },
+      },
+    }),
+    db.teamPulse.findFirst({
+      where: { teamId: team.id },
+      orderBy: { date: "desc" },
     }),
     db.player.findMany({
-      where: { teamId: team.id },
-      orderBy: [{ minutesPlayed: "desc" }, { name: "asc" }],
+      where: { teamId: team.id, isActive: true },
+      orderBy: [{ shirtNumber: "asc" }, { firstName: "asc" }],
     }),
   ]);
 
@@ -42,6 +58,46 @@ export default async function EstadisticasPage() {
   let goalsFor = 0;
   let goalsAgainst = 0;
 
+  let executionSum = 0;
+  let loadSum = 0;
+  let reportsCount = 0;
+
+  let ballRecoveries = 0;
+  let ballLosses = 0;
+  let shotsCount = 0;
+  let oppChances = 0;
+
+  const playerStatsMap = new Map<
+    string,
+    {
+      id: string;
+      name: string;
+      shirtNumber: number | null;
+      position: string;
+      fatigueRPE: number | null;
+      greenCount: number;
+      amberCount: number;
+      redCount: number;
+      eventsCount: number;
+      lastNote: string | null;
+    }
+  >();
+
+  for (const p of players) {
+    playerStatsMap.set(p.id, {
+      id: p.id,
+      name: `${p.firstName} ${p.lastName}`.trim(),
+      shirtNumber: p.shirtNumber,
+      position: p.primaryPosition,
+      fatigueRPE: p.fatigueRPE,
+      greenCount: 0,
+      amberCount: 0,
+      redCount: 0,
+      eventsCount: 0,
+      lastNote: null,
+    });
+  }
+
   for (const m of matches) {
     const gf = m.goalsFor ?? 0;
     const ga = m.goalsAgainst ?? 0;
@@ -50,18 +106,55 @@ export default async function EstadisticasPage() {
     if (gf > ga) wins += 1;
     else if (gf === ga) draws += 1;
     else losses += 1;
+
+    if (m.report) {
+      reportsCount += 1;
+      executionSum += m.report.tacticalExecution;
+      loadSum += m.report.perceivedLoad;
+
+      for (const ev of m.report.events) {
+        if (ev.type === "BALL_RECOVERY") ballRecoveries += 1;
+        else if (ev.type === "BALL_LOSS") ballLosses += 1;
+        else if (ev.type === "ATTEMPTED_SHOT" || ev.type === "GOAL_FOR") shotsCount += 1;
+        else if (ev.type === "OPPONENT_CHANCE" || ev.type === "GOAL_AGAINST") oppChances += 1;
+
+        if (ev.playerId && playerStatsMap.has(ev.playerId)) {
+          const entry = playerStatsMap.get(ev.playerId)!;
+          entry.eventsCount += 1;
+        }
+      }
+
+      for (const pn of m.report.playerNotes) {
+        const entry = playerStatsMap.get(pn.playerId);
+        if (entry) {
+          if (pn.flag === "GREEN") entry.greenCount += 1;
+          else if (pn.flag === "AMBER") entry.amberCount += 1;
+          else if (pn.flag === "RED") entry.redCount += 1;
+          if (pn.note && !entry.lastNote) {
+            entry.lastNote = pn.note;
+          }
+        }
+      }
+    }
   }
 
   const totalGoals = Math.max(goalsFor + goalsAgainst, 1);
   const gfPct = Math.round((goalsFor / totalGoals) * 100);
   const gaPct = 100 - gfPct;
 
-  const totalMinutes = players.reduce((acc, p) => acc + (p.minutesPlayed ?? 0), 0);
-  const totalPlayerGoals = players.reduce((acc, p) => acc + (p.goals ?? 0), 0);
-  const totalAssists = players.reduce((acc, p) => acc + (p.assists ?? 0), 0);
-  const maxMinutes = Math.max(...players.map((p) => p.minutesPlayed ?? 0), 1);
+  const avgExecution = reportsCount > 0 ? (executionSum / reportsCount).toFixed(1) : "—";
+  const avgLoad = reportsCount > 0 ? (loadSum / reportsCount).toFixed(1) : "—";
 
   const recentMatches = [...matches].reverse().slice(-6);
+  const playerRows = Array.from(playerStatsMap.values()).sort(
+    (a, b) =>
+      b.greenCount + b.eventsCount - (a.greenCount + a.eventsCount) ||
+      (a.shirtNumber ?? 999) - (b.shirtNumber ?? 999),
+  );
+  const maxActivity = Math.max(
+    ...playerRows.map((r) => r.greenCount + r.amberCount + r.redCount + r.eventsCount),
+    1,
+  );
 
   return (
     <AppShell active="stats" userName={user.name} role={user.role}>
@@ -75,7 +168,7 @@ export default async function EstadisticasPage() {
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] text-[#6c8070] leading-tight truncate">
-                  Análisis Cuantitativo · Rendimiento y Participación
+                  Análisis Cuantitativo · Rendimiento de Equipo y Plantilla
                 </p>
                 <h1 className="text-base font-black text-peel leading-tight truncate">
                   Estadísticas · {team.name}
@@ -93,7 +186,7 @@ export default async function EstadisticasPage() {
             </div>
           </header>
 
-          {/* 4 KPIs principales estilo FotMob / Bcoach */}
+          {/* 4 KPIs principales */}
           <div className="mx-auto max-w-5xl px-4 pb-2.5 grid grid-cols-2 lg:grid-cols-4 gap-1.5">
             <div className="rounded-xl bg-white border border-cream-border px-2.5 py-1.5">
               <p className="text-[9px] font-bold text-[#6c8070] uppercase tracking-wide flex items-center gap-1">
@@ -121,51 +214,80 @@ export default async function EstadisticasPage() {
 
             <div className="rounded-xl bg-white border border-cream-border px-2.5 py-1.5">
               <p className="text-[9px] font-bold text-[#6c8070] uppercase tracking-wide flex items-center gap-1">
-                <Clock className="w-3 h-3 text-[#8a6206]" aria-hidden /> Minutos plantilla
+                <Crosshair className="w-3 h-3 text-[#8a6206]" aria-hidden /> Ejecución / Carga
               </p>
               <p className="text-sm font-black text-peel leading-tight mt-0.5">
-                {totalMinutes}′
+                {avgExecution}
+                <span className="text-[10px] text-[#6c8070]">/10</span>
                 <span className="ml-1.5 text-[10px] font-semibold text-[#6c8070]">
-                  ({players.length} jug.)
+                  · Carga {avgLoad}
                 </span>
               </p>
             </div>
 
             <div className="rounded-xl bg-white border border-cream-border px-2.5 py-1.5">
               <p className="text-[9px] font-bold text-[#6c8070] uppercase tracking-wide flex items-center gap-1">
-                <Award className="w-3 h-3 text-[#6d28d9]" aria-hidden /> Producción ofensiva
+                <HeartPulse className="w-3 h-3 text-[#6d28d9]" aria-hidden /> Pulso vestuario
               </p>
               <p className="text-sm font-black text-peel leading-tight mt-0.5">
-                {totalPlayerGoals}G · {totalAssists}A
+                {pulse ? (
+                  <>
+                    Ánimo {pulse.moraleScore}/10
+                    <span className="ml-1.5 text-[10px] font-semibold text-[#6c8070]">
+                      · Fatiga {pulse.fatigueScore}/10
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-[#6c8070]">Sin pulso</span>
+                )}
               </p>
             </div>
           </div>
         </div>
 
-        {/* ================= SCROLL: comparativa, racha y plantilla ================= */}
+        {/* ================= SCROLL ================= */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
           <div className="mx-auto max-w-5xl px-4 py-3 space-y-3">
-            {/* Comparativa visual de goles + últimos resultados */}
+            {/* Goles, pizarra táctica y racha */}
             <section className="rounded-2xl border border-cream-border bg-white p-3.5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] font-black uppercase tracking-wide text-[#6c8070] flex items-center gap-1.5">
-                  <TrendingUp className="w-3.5 h-3.5 text-brand-600" aria-hidden /> Reparto de goles y racha reciente
+                  <Flame className="w-3.5 h-3.5 text-brand-600" aria-hidden /> Reparto de goles, eventing y racha
                 </p>
                 <span className="text-[11px] font-bold text-[#5d7263]">
                   {playedCount > 0
                     ? `${(goalsFor / playedCount).toFixed(1)} GF/partido · ${(goalsAgainst / playedCount).toFixed(1)} GC/partido`
-                    : "Sin partidos analizados aún"}
+                    : "Sin partidos jugados/analizados"}
                 </span>
               </div>
 
               <div className="space-y-1">
                 <div className="flex justify-between text-xs font-bold text-peel">
-                  <span>A favor: {goalsFor} ({gfPct}%)</span>
-                  <span>En contra: {goalsAgainst} ({gaPct}%)</span>
+                  <span>Goles a favor: {goalsFor} ({gfPct}%)</span>
+                  <span>Goles en contra: {goalsAgainst} ({gaPct}%)</span>
                 </div>
                 <div className="h-2.5 w-full rounded-full bg-cream-dark overflow-hidden flex">
                   <div className="h-full bg-brand-600" style={{ width: `${gfPct}%` }} />
                   <div className="h-full bg-[#c62f32]" style={{ width: `${gaPct}%` }} />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="rounded-xl bg-cream/60 border border-cream-border px-2.5 py-1.5">
+                  <p className="text-[10px] font-bold text-[#6c8070]">Recuperaciones</p>
+                  <p className="text-sm font-black text-brand-600">{ballRecoveries}</p>
+                </div>
+                <div className="rounded-xl bg-cream/60 border border-cream-border px-2.5 py-1.5">
+                  <p className="text-[10px] font-bold text-[#6c8070]">Pérdidas</p>
+                  <p className="text-sm font-black text-[#b4232a]">{ballLosses}</p>
+                </div>
+                <div className="rounded-xl bg-cream/60 border border-cream-border px-2.5 py-1.5">
+                  <p className="text-[10px] font-bold text-[#6c8070]">Remates / Goles</p>
+                  <p className="text-sm font-black text-peel">{shotsCount}</p>
+                </div>
+                <div className="rounded-xl bg-cream/60 border border-cream-border px-2.5 py-1.5">
+                  <p className="text-[10px] font-bold text-[#6c8070]">Oc. rival / GC</p>
+                  <p className="text-sm font-black text-[#8a6206]">{oppChances}</p>
                 </div>
               </div>
 
@@ -202,31 +324,31 @@ export default async function EstadisticasPage() {
                 </div>
               ) : (
                 <p className="text-xs text-[#6c8070] rounded-xl bg-cream/70 px-3 py-2.5">
-                  Aún no hay partidos jugados o analizados registrados para {team.name}. En cuanto registres marcadores en partidos aparecerá aquí la racha y evolución.
+                  Aún no hay partidos jugados o analizados registrados para {team.name}.
                 </p>
               )}
             </section>
 
-            {/* Participación y minutos de plantilla */}
+            {/* Plantilla: semáforos de partido, eventos y fatiga RPE */}
             <section className="rounded-2xl border border-cream-border bg-white p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[11px] font-black uppercase tracking-wide text-[#6c8070] flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-brand-600" aria-hidden /> Participación de plantilla ({players.length})
+                  <Users className="w-3.5 h-3.5 text-brand-600" aria-hidden /> Plantilla activa ({playerRows.length})
                 </p>
                 <span className="text-[11px] font-semibold text-[#6c8070] flex items-center gap-1">
-                  <Activity className="w-3.5 h-3.5" aria-hidden /> Ordenado por minutos
+                  <Activity className="w-3.5 h-3.5" aria-hidden /> Semáforos y eventos en ingesta
                 </span>
               </div>
 
-              {players.length === 0 ? (
+              {playerRows.length === 0 ? (
                 <p className="text-xs text-[#6c8070] rounded-xl bg-cream/70 px-3 py-2.5">
-                  No hay jugadores cargados todavía en este equipo.
+                  No hay jugadores activos registrados en {team.name}.
                 </p>
               ) : (
                 <div className="space-y-2">
-                  {players.map((p) => {
-                    const mins = p.minutesPlayed ?? 0;
-                    const widthPct = Math.round((mins / maxMinutes) * 100);
+                  {playerRows.map((p) => {
+                    const activity = p.greenCount + p.amberCount + p.redCount + p.eventsCount;
+                    const widthPct = Math.round((activity / maxActivity) * 100);
                     return (
                       <div
                         key={p.id}
@@ -235,17 +357,27 @@ export default async function EstadisticasPage() {
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0">
                             <p className="text-xs sm:text-sm font-bold text-peel truncate">
+                              {p.shirtNumber != null ? `#${p.shirtNumber} ` : ""}
                               {p.name}
                             </p>
                             <p className="text-[10px] font-semibold text-[#6c8070]">
-                              {p.position ?? "Plantilla"} · {p.matchesPlayed ?? 0} PJ
+                              {p.position}
+                              {p.fatigueRPE != null ? ` · Fatiga RPE ${p.fatigueRPE}/10` : ""}
+                              {p.lastNote ? ` · "${p.lastNote}"` : ""}
                             </p>
                           </div>
-                          <div className="flex items-center gap-2 shrink-0 text-[11px] font-black text-[#3d5844]">
-                            <span>{p.goals ?? 0}G</span>
-                            <span>{p.assists ?? 0}A</span>
-                            <span className="rounded-md bg-white border border-cream-border px-2 py-0.5 text-brand-600">
-                              {mins}′
+                          <div className="flex items-center gap-1.5 shrink-0 text-[10px] font-black">
+                            <span className="rounded-md bg-brand-600/15 text-brand-600 px-1.5 py-0.5">
+                              {p.greenCount}V
+                            </span>
+                            <span className="rounded-md bg-[#e3a93c]/20 text-[#8a6206] px-1.5 py-0.5">
+                              {p.amberCount}Á
+                            </span>
+                            <span className="rounded-md bg-[#c62f32]/15 text-[#b4232a] px-1.5 py-0.5">
+                              {p.redCount}R
+                            </span>
+                            <span className="rounded-md bg-white border border-cream-border text-[#3d5844] px-2 py-0.5">
+                              {p.eventsCount} ev.
                             </span>
                           </div>
                         </div>
