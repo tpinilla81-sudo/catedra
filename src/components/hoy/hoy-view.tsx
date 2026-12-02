@@ -1,5 +1,5 @@
 // ============================================================================
-// VISTA "HOY" — STICKY MASTER en Modo Vestuario (server component)
+// VISTA "HOY" / CALENDARIO — STICKY MASTER en Modo Vestuario (server component)
 // ----------------------------------------------------------------------------
 // Anatomía ultra-compacta a petición del míster: zona FIJA arriba (cabecera del
 // equipo + 4 cuadros pequeños: inercia / fatiga / último partido / próximo
@@ -75,14 +75,24 @@ function gaugeColor(value: number) {
   return "bg-brand-400";
 }
 
+function toMadridDayKey(date: Date | string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Madrid",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(date));
+}
+
 export async function HoyView() {
   const { db, team, clubId, user } = await requireTenantContext();
   // Semana ISO decidida por el calendario de Madrid (misma convención que el
   // motor — ver src/lib/utils/dates.ts): sin esto, un servidor UTC y un
   // usuario de Madrid pueden discrepar del lunes de la semana a primera hora.
-  const weekStart = mondayOf(new Date());
+  const now = new Date();
+  const weekStart = mondayOf(now);
 
-  const [microcycle, pulse, nextMatch, lastMatch] = await Promise.all([
+  let [microcycle, pulse, nextMatch, lastMatch] = await Promise.all([
     db.microcycle.findUnique({
       where: { teamId_weekStart: { teamId: team.id, weekStart } },
       include: {
@@ -103,7 +113,7 @@ export async function HoyView() {
       orderBy: { date: "desc" },
     }),
     db.match.findFirst({
-      where: { teamId: team.id, status: "SCHEDULED", kickoffAt: { gte: new Date() } },
+      where: { teamId: team.id, status: "SCHEDULED", kickoffAt: { gte: now } },
       orderBy: { kickoffAt: "asc" },
     }),
     db.match.findFirst({
@@ -111,6 +121,34 @@ export async function HoyView() {
       orderBy: { kickoffAt: "desc" },
     }),
   ]);
+
+  // Fallback si la semana actual no tiene microciclo todavía: mostrar el más reciente del equipo
+  if (!microcycle) {
+    microcycle = await db.microcycle.findFirst({
+      where: { teamId: team.id },
+      orderBy: { weekStart: "desc" },
+      include: {
+        issues: { orderBy: [{ severity: "desc" }], include: { subPrinciple: true } },
+        sessions: {
+          orderBy: { date: "asc" },
+          include: {
+            tasks: {
+              orderBy: { order: "asc" },
+              include: { task: true, issue: true },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  // Fallback si no hay partido programado futuro: último partido programado del equipo
+  if (!nextMatch) {
+    nextMatch = await db.match.findFirst({
+      where: { teamId: team.id, status: "SCHEDULED" },
+      orderBy: { kickoffAt: "desc" },
+    });
+  }
 
   // ---------- Auditoría del motor (transparencia del plan) ----------
   const latestRun = microcycle
@@ -125,20 +163,14 @@ export async function HoyView() {
   const runDiscarded: DiscardedCandidate[] = Array.isArray(latestRun?.discarded)
     ? (latestRun!.discarded as unknown as DiscardedCandidate[])
     : [];
-  // Fecha corta para la cabecera fija ("Hoy, martes 11") e ISO de HOY según el
-  // calendario de Madrid (misma convención @db.Date que el motor — sin rotar
-  // el día por la zona horaria del navegador).
-  const dateLabel = format(new Date(), "EEEE d", { locale: es });
-  const madridToday = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Madrid",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-  const todayIso = `${madridToday}T00:00:00.000Z`;
+
+  const dateLabel = format(now, "EEEE d", { locale: es });
+  const madridTodayKey = toMadridDayKey(now);
   const sessions = microcycle?.sessions ?? [];
-  const todaySession = sessions.find((s) => s.date.toISOString() === todayIso) ?? null;
+  const todaySession =
+    sessions.find((s) => toMadridDayKey(s.date) === madridTodayKey) ?? null;
   const otherSessions = sessions.filter((s) => s !== todaySession);
+  const activeWeekStart = microcycle?.weekStart ?? weekStart;
 
   return (
     <AppShell active="today" userName={user.name} role={user.role}>
@@ -262,7 +294,7 @@ export async function HoyView() {
               <section className="rounded-2xl border border-cream-border bg-white px-3 py-2 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[11px] font-black uppercase tracking-wide text-[#6c8070]">
-                    Microciclo · semana del {format(weekStart, "d MMM", { locale: es })}
+                    Microciclo · semana del {format(activeWeekStart, "d MMM", { locale: es })}
                   </p>
                   {latestRun && (
                     <span className="text-[10px] font-semibold text-[#8a9a8d] shrink-0">
@@ -417,7 +449,7 @@ export async function HoyView() {
               ) : (
                 sessions.length > 0 && (
                   <p className="rounded-2xl border border-dashed border-cream-border-strong bg-white/70 px-3 py-2 text-xs text-[#6c8070] text-center">
-                    Hoy no hay sesión programada — la semana sigue abajo.
+                    Hoy no hay sesión específica para esta fecha — consulta las sesiones de la semana abajo.
                   </p>
                 )
               )}
