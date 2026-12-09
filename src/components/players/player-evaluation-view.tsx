@@ -1,16 +1,5 @@
 "use client";
 
-// ============================================================================
-// PILAR 2 — FICHA DE RENDIMIENTO COMPLETA DEL JUGADOR /dashboard/players/[id]
-// (mock del míster 'PlayerProfileEvaluationView' · MÉTODO // SUITE TÁCTICA)
-// ----------------------------------------------------------------------------
-// Evaluación 1:1 con 6 bloques × 8 métricas (nota 1-10 con steppers ±),
-// media por bloque en la cabecera de cada bloque, TODAS las métricas editables
-// en nombre y puntuación (fijas + «Libre N» + dinámicas), sección de
-// comentarios editable y botones «Exportar Informe» (.txt) y
-// «Guardar Evaluación» (Server Action con upsert).
-// ============================================================================
-
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -55,11 +44,8 @@ export function PlayerEvaluationView({
   savedAt,
 }: {
   player: EvalPlayerData;
-  /** Evaluación vigente normalizada (o null → ficha nueva en blanco) */
   initialData: (PlayerEvaluationData & { comments?: string }) | null;
-  /** Guard autoritativo en el servidor; aquí solo oculta controles */
   canWrite: boolean;
-  /** Fecha ISO del último guardado (null → ficha sin guardar aún) */
   savedAt: string | null;
 }) {
   const router = useRouter();
@@ -82,7 +68,6 @@ export function PlayerEvaluationView({
     return blocksChanged || commentsChanged;
   }, [blocks, baseBlocks, comments, baseComments]);
 
-  // ---------- Steppers 1-10 ----------
   function adjustScore(blockKey: string, metricIndex: number, delta: number) {
     setBlocks((prev) =>
       prev.map((b) => {
@@ -97,7 +82,6 @@ export function PlayerEvaluationView({
     );
   }
 
-  // ---------- Editar nombre de CUALQUIER métrica ----------
   function renameMetric(blockKey: string, metricIndex: number, label: string) {
     setBlocks((prev) =>
       prev.map((b) => {
@@ -110,7 +94,6 @@ export function PlayerEvaluationView({
     );
   }
 
-  // ---------- Métrica DINÁMICA («+ Añadir») ----------
   function addMetric(blockKey: string, rawLabel: string) {
     const label = rawLabel.trim().slice(0, 60);
     if (!label) return false;
@@ -127,7 +110,6 @@ export function PlayerEvaluationView({
     return true;
   }
 
-  // ---------- Guardar (Server Action, upsert de la ficha vigente) ----------
   function save() {
     startTransition(async () => {
       const payload: EvaluationWithNotes = Object.assign([], blocks, {
@@ -146,15 +128,61 @@ export function PlayerEvaluationView({
     });
   }
 
-  // ---------- Exportar informe (.txt descargable, sin backend) ----------
   function exportReport() {
     const lines: string[] = [];
-    lines.push("MÉTODO // SUITE TÁCTICA — INFORME DE RENDIMIENTO DE JUGADOR");
+    lines.push("MÉTODO // SUITE TÁCTICA - INFORME DE RENDIMIENTO DE JUGADOR");
     lines.push("=".repeat(64));
     lines.push(
-      `Jugador : ${player.firstName}${player.lastName}${ player.shirtNumber !== null ? ` (#${player.shirtNumber})` : "" }`, ); lines.push(`Posición: ${player.primaryPosition}`);
-    lines.push(`Generado: ${new Date().toLocaleString("es-ES")}`); if (savedAt) lines.push(`Guardado: ${new Date(savedAt).toLocaleString("es-ES")}`);
-    lines.push(`MEDIA GLOBAL: ${overallAverage(blocks)} / 10`); lines.push(""); for (const b of blocks) { lines.push(`— ${b.title.toUpperCase()} — media ${blockAverage(b)}`); for (const m of b.metrics) { const bar = "●".repeat(Math.round(m.score / 2)) + "○".repeat(5 - Math.round(m.score / 2)); const metricTitle = m.label \vert{}\vert{} "Sin nombre"; lines.push( `   ${metricTitle.padEnd(34, ".")} ${String(m.score).padStart(2)} /10${bar}${ m.custom ? "  (configurable)" : "" }`, ); } lines.push(""); } if (comments.trim()) { lines.push("COMENTARIOS:"); lines.push(comments.trim()); lines.push(""); } lines.push("Notas 1-10 · ≥8 verde · ≥6 ámbar · generado por CÁTEDRA by Método");  const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" }); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `informe-${player.firstName}-${player.lastName}` .toLowerCase() .replace(/\s+/g, "-"); document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); }  const dirtyBadge = dirty ? "Cambios sin guardar" : savedAt ? `Guardada ${new Date(savedAt).toLocaleString("es-ES", {
+      `Jugador : ${player.firstName} ${player.lastName}${
+        player.shirtNumber !== null ? ` (#${player.shirtNumber})` : ""
+      }`,
+    );
+    lines.push(`Posición: ${player.primaryPosition}`);
+    lines.push(`Generado: ${new Date().toLocaleString("es-ES")}`);
+    if (savedAt) lines.push(`Guardado: ${new Date(savedAt).toLocaleString("es-ES")}`);
+    lines.push(`MEDIA GLOBAL: ${overallAverage(blocks)} / 10`);
+    lines.push("");
+
+    for (const b of blocks) {
+      lines.push(`- ${b.title.toUpperCase()} - media ${blockAverage(b)}`);
+      for (const m of b.metrics) {
+        const filled = Math.round(m.score / 2);
+        const bar = "●".repeat(filled) + "○".repeat(5 - filled);
+        const metricTitle = m.label || "Sin nombre";
+        lines.push(
+          `   ${metricTitle.padEnd(34, ".")} ${String(m.score).padStart(2)} /10  ${bar}${
+            m.custom ? "  (configurable)" : ""
+          }`,
+        );
+      }
+      lines.push("");
+    }
+
+    if (comments.trim()) {
+      lines.push("COMENTARIOS:");
+      lines.push(comments.trim());
+      lines.push("");
+    }
+
+    lines.push("Notas 1-10 · >=8 verde · >=6 ámbar · generado por CÁTEDRA by Método");
+
+    const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `informe-${player.firstName}-${player.lastName}`
+      .toLowerCase()
+      .replace(/\s+/g, "-");
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  const dirtyBadge = dirty
+    ? "Cambios sin guardar"
+    : savedAt
+      ? `Guardada ${new Date(savedAt).toLocaleString("es-ES", {
           day: "numeric",
           month: "short",
           hour: "2-digit",
@@ -164,7 +192,6 @@ export function PlayerEvaluationView({
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
-      {/* ================= ZONA FIJA: cabecera del jugador ================= */}
       <div className="flex-none border-b border-cream-border bg-white/85 backdrop-blur z-10">
         <header className="mx-auto max-w-5xl px-4 py-2.5">
           <div className="flex items-center justify-between gap-3">
@@ -243,7 +270,6 @@ export function PlayerEvaluationView({
         </header>
       </div>
 
-      {/* ================= SCROLL: 6 bloques × 8 métricas + comentarios ================= */}
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
         <div className="mx-auto max-w-5xl px-4 py-3 space-y-3">
           <div
@@ -263,7 +289,6 @@ export function PlayerEvaluationView({
             ))}
           </div>
 
-          {/* Resumen global */}
           <div
             className="rounded-2xl border border-cream-border bg-white px-4 py-3 flex items-center justify-between"
             data-testid="eval-global"
@@ -278,7 +303,6 @@ export function PlayerEvaluationView({
             </p>
           </div>
 
-          {/* Comentarios editables de la ficha */}
           <section
             className="rounded-2xl border border-cream-border bg-white p-4 space-y-2"
             data-testid="eval-comments-section"
@@ -305,10 +329,6 @@ export function PlayerEvaluationView({
   );
 }
 
-// ============================================================================
-// BLOQUE DE EVALUACIÓN
-// ============================================================================
-
 function Block({
   block,
   index,
@@ -327,7 +347,12 @@ function Block({
   return (
     <section
       className="rounded-2xl border border-cream-border bg-white overflow-hidden"
-      data-testid={`eval-block-${block.key}`} > <div className="px-3 py-2 flex items-center justify-between" style={{ backgroundColor: `${block.accent}14`,
+      data-testid={`eval-block-${block.key}`}
+    >
+      <div
+        className="px-3 py-2 flex items-center justify-between"
+        style={{
+          backgroundColor: `${block.accent}14`,
           borderBottom: `1px solid ${block.accent}30`,
         }}
       >
@@ -339,7 +364,8 @@ function Block({
         </h2>
         <span
           className="text-[10px] font-black rounded-lg px-1.5 py-0.5 font-mono"
-          style={{ backgroundColor: `${block.accent}1f`, color: block.accent }} data-testid={`eval-avg-${block.key}`}
+          style={{ backgroundColor: `${block.accent}1f`, color: block.accent }}
+          data-testid={`eval-avg-${block.key}`}
         >
           Avg: {blockAverage(block)}
         </span>
@@ -394,14 +420,16 @@ function AddMetricRow({
         }}
         placeholder="Añadir nueva métrica..."
         maxLength={60}
-        aria-label={`Nombre de la nueva métrica del bloque ${blockKey}`} data-testid={`eval-addinput-${blockKey}`}
+        aria-label={`Nombre de la nueva métrica del bloque ${blockKey}`}
+        data-testid={`eval-addinput-${blockKey}`}
         className="flex-1 min-w-0 min-h-[40px] rounded-xl border border-dashed border-cream-border-strong bg-cream/50 px-2.5 text-[12px] font-semibold text-[#3d5844] placeholder:text-[#8a9a8d] focus:outline-none focus:border-solid focus:border-brand-500"
       />
       <button
         type="button"
         onClick={submit}
         disabled={!value.trim()}
-        aria-label={`Añadir métrica al bloque ${blockKey}`} data-testid={`eval-addbtn-${blockKey}`}
+        aria-label={`Añadir métrica al bloque ${blockKey}`}
+        data-testid={`eval-addbtn-${blockKey}`}
         className="shrink-0 min-h-[40px] px-3 rounded-xl bg-brand-600 text-white text-[12px] font-black hover:bg-brand disabled:opacity-40 transition inline-flex items-center gap-1"
       >
         <Plus className="w-3.5 h-3.5" aria-hidden />
@@ -432,7 +460,19 @@ function MetricRow({
 
   return (
     <div
-      className={`flex items-center justify-between gap-1.5 rounded-xl border px-2 py-1.5 transition ${ metric.custom ? "border-dashed border-cream-border-strong bg-cream/50" : "border-cream-border bg-cream" }`} data-testid={`eval-metric-${blockKey}-${index}`} > <span className="min-w-0 flex items-center gap-1.5 flex-1"> <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: metric.custom ? "transparent" : accent, boxShadow: metric.custom ? `inset 0 0 0 1.5px ${accent}66` : undefined,
+      className={`flex items-center justify-between gap-1.5 rounded-xl border px-2 py-1.5 transition ${
+        metric.custom
+          ? "border-dashed border-cream-border-strong bg-cream/50"
+          : "border-cream-border bg-cream"
+      }`}
+      data-testid={`eval-metric-${blockKey}-${index}`}
+    >
+      <span className="min-w-0 flex items-center gap-1.5 flex-1">
+        <span
+          className="w-1.5 h-1.5 rounded-full shrink-0"
+          style={{
+            backgroundColor: metric.custom ? "transparent" : accent,
+            boxShadow: metric.custom ? `inset 0 0 0 1.5px ${accent}66` : undefined,
           }}
           aria-hidden
         />
@@ -474,7 +514,6 @@ function MetricRow({
         )}
       </span>
 
-      {/* Stepper 1-10 */}
       <span className="shrink-0 flex items-center gap-0.5 rounded-lg border border-cream-border-strong bg-white px-1 py-0.5">
         <button
           type="button"
@@ -496,4 +535,13 @@ function MetricRow({
           type="button"
           onClick={() => onAdjust(blockKey, index, +1)}
           disabled={!canWrite || metric.score >= EVAL_SCORE_MAX}
-          aria-label={`Sub
+          aria-label={`Subir nota de ${metric.label}`}
+          data-testid={`eval-plus-${blockKey}-${index}`}
+          className="w-8 h-8 rounded-md flex items-center justify-center text-[#6c8070] hover:bg-cream disabled:opacity-30 disabled:hover:bg-transparent font-black text-sm transition"
+        >
+          +
+        </button>
+      </span>
+    </div>
+  );
+}
