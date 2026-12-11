@@ -177,6 +177,7 @@ model Club {
   matchSessions   MatchSession[] /// Sesiones en directo (Pilar 3)
   telemetryEvents MatchTelemetryEvent[] /// Telemetría en directo (Pilar 3)
   videoBookmarks  VideoBookmark[] /// Marcadores de vídeo (Pilar 3)
+  statActions     StatAction[] /// Pizarra de estadística: registro de acciones
 }
 
 /// Usuario autenticado (email + contraseña, sesión JWT con NextAuth).
@@ -245,6 +246,7 @@ model Team {
   matchSessions   MatchSession[] /// Sesiones en directo (Pilar 3)
   telemetryEvents MatchTelemetryEvent[] /// Telemetría en directo (Pilar 3)
   videoBookmarks  VideoBookmark[] /// Marcadores de vídeo (Pilar 3)
+  statActions     StatAction[] /// Pizarra de estadística: registro de acciones
   openByUsers     User[]           @relation("UserLastTeam")
 
   @@unique([seasonId, name])
@@ -371,6 +373,7 @@ model Match {
   liveEvaluations   LiveMatchEvaluation[] /// Evaluación en directo de cada jugador
   liveSession       MatchSession? /// Sesión en directo (cronómetro + vídeo, 1:1)
   telemetryEvents   MatchTelemetryEvent[] /// Telemetría en directo (Pilar 3)
+  statActions       StatAction[] /// Pizarra de estadística: registro de acciones
 
   @@index([teamId, kickoffAt])
   @@index([clubId, status])
@@ -906,4 +909,40 @@ model VideoBookmark {
   telemetryEvent MatchTelemetryEvent @relation(fields: [telemetryEventId], references: [id], onDelete: Cascade)
 
   @@index([clubId])
+}
+
+// ============================================================================
+// PIZARRA DE ESTADÍSTICA — registro de acciones del partido (1 clic = 1 fila)
+// ----------------------------------------------------------------------------
+// Indicaciones del míster (doc ESTADISTICA + captura del mock de registro):
+//   · Acciones PUNTUALES sin tiempo de inicio/fin: el primer botón registra.
+//   · Una acción puede llevar DOS O MÁS botones: «Pérdida - Error de decisión
+//     - Zona 6». El resto de botones COMPLETAN la misma fila (extras).
+//   · Zonas del campo NUMERADAS (1-12) para no estorbar la vista de acciones.
+//   · Jugador = número LIBRE que escribe el entrenador (botones amarillos):
+//     NO es FK a Player a propósito — el dorsal se teclea, no se elige.
+//   · Con el registro filtrado (p. ej. todas las recuperaciones): HEAT MAP
+//     (matices de color por zona) y GRÁFICOS del partido se alimentan de aquí.
+// ============================================================================
+model StatAction {
+  id        String   @id @default(cuid())
+  clubId    String
+  teamId    String
+  matchId   String
+  equipo    String? /// "A" = ataque propio (amarillo) · "R" = ataque rival (rojo)
+  accion    String /// Acción principal: DUELOS, TIROS, BALON_AEREO, CENTROS, ATAQUES, PERDIDAS, RECUPERACIONES, GOLES... (o un complemento registrado suelto)
+  extras    Json /// Complementos acumulados: ["GANADOS","IZQUIERDA"] (array de strings)
+  zona      Int? /// Zona numerada del campo (1-12)
+  jugador   Int? /// Número libre del botón amarillo (dorsal tecleado por el míster)
+  periodo   String? /// "0-15","16-30","31-45","46-60","61-75","76-90","D1","D2"
+  minuto    Int? /// Minuto del crono al registrar (null = reloj sin arrancar)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  club  Club  @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  team  Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@index([matchId, accion]) /// Heat map y gráficos por tipo de acción
+  @@index([clubId, teamId])
 }

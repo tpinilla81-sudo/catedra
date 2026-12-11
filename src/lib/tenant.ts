@@ -53,6 +53,7 @@ const CLUB_SCOPED = new Set([
   "MatchSession", /// Telemetría en directo (P3): clubId propio para escrituras de alta frecuencia sin joins
   "MatchTelemetryEvent", /// Eventos 1-toque (P3)
   "VideoBookmark", /// Marcadores de vídeo (P3)
+  "StatAction", /// Pizarra de estadística: registro de acciones (P3/estadística)
 ]);
 
 /** Modelos de la Biblioteca de Sabiduría: propios del club + Cátedra global (clubId = null) */
@@ -337,6 +338,7 @@ const FK = {
   matchSession: clubOwned("matchSession", "matchSession"),
   telemetryEvent: clubOwned("matchTelemetryEvent", "telemetryEvent"),
   videoBookmark: clubOwned("videoBookmark", "videoBookmark"),
+  statAction: clubOwned("statAction", "statAction"),
 };
 
 /** FKs escalares → check (nota: clubId se rechaza directamente en el walker) */
@@ -419,6 +421,7 @@ const RELATION_FIELDS: Record<string, FkCheck> = {
   telemetryEvents: FK.telemetryEvent,
   bookmark: FK.videoBookmark,
   videoBookmarks: FK.videoBookmark,
+  statActions: FK.statAction,
 };
 
 function isNestedWrite(v: Row): boolean {

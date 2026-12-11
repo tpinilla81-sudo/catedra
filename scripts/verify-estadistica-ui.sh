@@ -1,0 +1,280 @@
+#!/bin/bash
+# E2E UI LOCAL — PIZARRA DE ESTADÍSTICA (/dashboard/estadisticas)
+#   Mock del míster + doc ESTADISTICA: registro de acciones de partido
+# · CAMPO con zonas NUMERADAS 1-12 (3×4, ataque arriba) · clic = zona de la acción
+# · CRONO 00:00:00 · INICIAR/PAUSAR/reinicio · TRAMO automático (0 A 15 … 76 A 90)
+#   · DESCUENTO 1/2 a mano · A (amarillo · propio) / R (rojo · rival)
+# · JUGADORES: 24 botones amarillos LIBRES (dorsales tecleados) + Plantilla
+# · ACCIONES grises (primer clic REGISTRA la fila) + COMPLEMENTOS blancos
+#   (completan la FILA ABIERTA, toggleables) — «Duelos - Ganados - Zona 4 -
+#   Jugador 5» y «Pérdidas - Error decisión - Zona 6 - Jugador 8» EXACTOS
+# · HEAT MAP: matices de color por zona sobre el registro filtrado (solo lectura)
+# · GRÁFICOS: paneles recharts del registro filtrado
+# · filtros compartidos (tipo de acción + A/R) · ✕ por fila · auto-limpieza BD
+set -uo pipefail
+cd /home/z/my-project
+
+bash scripts/dev-ensure.sh >/dev/null 2>&1
+
+BASE="${1:-http://localhost:3000}"
+DBURL="postgresql://postgres:postgres@localhost:5432/metodo"
+RIVAL="EQUIPO-BATERIA-EST"
+
+PASS=0; FAIL=0
+ok()   { PASS=$((PASS+1)); echo "  ✓ $1"; }
+bad()  { FAIL=$((FAIL+1)); echo "  ✗ FALLO: $1"; }
+check() { if [ "$2" = "1" ] || [ "$2" = "true" ]; then ok "$1"; else bad "$1"; fi }
+
+ev() {
+  agent-browser eval "$1" 2>/dev/null | python3 -c '
+import sys, json
+try:
+    v = json.loads(sys.stdin.read().strip())
+    if isinstance(v, bool):
+        print("true" if v else "false")
+    else:
+        print(v)
+except Exception:
+    print("")'
+}
+
+AB="agent-browser"
+$AB close >/dev/null 2>&1 || true
+
+waitfor() {
+  for i in $(seq 1 "${2:-15}"); do
+    [ "$(ev "!!($1)")" = "true" ] && return 0
+    sleep 1
+  done
+  return 1
+}
+
+click() { $AB eval "(()=>{const b=document.querySelector('$1');if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1; }
+
+lineas() { ev "document.querySelectorAll('[data-testid^=estadistica-linea-]').length"; }
+
+pick_partido() {
+  $AB eval "(()=>{const sel=document.querySelector('[data-testid=estadistica-partido]');if(!sel)return 'nosel';const opt=Array.from(sel.options).find(o=>o.textContent.includes('$RIVAL'));if(!opt)return 'noopt';const st=Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype,'value').set;st.call(sel,opt.value);sel.dispatchEvent(new Event('change',{bubbles:true}));return 'ok'})()" 2>/dev/null | tr -d '"'
+}
+
+LINEA_CON() { ev "(()=>{const ls=Array.from(document.querySelectorAll('[data-testid^=estadistica-linea-]'));return ls.some(l=>l.textContent.toLowerCase().includes('$1'))})()"; }
+
+# ---------- partido efímero de la batería (se borra al final, cascada) ----------
+export DATABASE_URL="$DBURL"; node -e "
+const{PrismaClient}=require('@prisma/client');const p=new PrismaClient();
+(async()=>{
+  const team=await p.team.findFirst({orderBy:{createdAt:'asc'}});
+  if(!team){console.log('NOTEAM');process.exit(1);}
+  await p.match.deleteMany({where:{opponent:'$RIVAL'}});
+  await p.match.create({data:{clubId:team.clubId,teamId:team.id,opponent:'$RIVAL',isHome:true,kickoffAt:new Date(),status:'SCHEDULED'}});
+  console.log('OK');
+  await p.\$disconnect();
+})().catch(e=>{console.error(e.message);process.exit(1)})" >/dev/null 2>&1 || true
+
+echo "=== 1 · login demo (móvil 414×896) ==="
+$AB set viewport 414 896 >/dev/null 2>&1
+$AB open "$BASE" >/dev/null 2>&1
+$AB wait --load networkidle >/dev/null 2>&1
+sleep 1
+if [ "$(ev "!!document.querySelector('input[type=email]')")" = "true" ]; then
+  $AB find first "input[type=email]" fill "mister@cfmetodo.es" >/dev/null 2>&1
+  $AB find first "input[type=password]" fill "metodo2025" >/dev/null 2>&1
+  $AB find first "button[type=submit]" click >/dev/null 2>&1
+fi
+L=""
+for i in $(seq 1 30); do
+  L=$(ev "!document.querySelector('input[type=email]')")
+  [ "$L" = "true" ] && break
+  sleep 1
+done
+check "login completado" "$([ "$L" = "true" ] && echo 1)"
+
+echo "=== 2 · la pizarra monta con TODO el mock ==="
+$AB open "$BASE/dashboard/estadisticas" >/dev/null 2>&1
+waitfor "document.querySelector('[data-testid=estadistica-root]')" 25
+sleep 1.5
+check "estadistica-root monta" "$(ev "!!document.querySelector('[data-testid=estadistica-root]')")"
+check "selector de partido con el partido de la batería" "$([ "$(pick_partido)" = "ok" ] && echo 1)"
+sleep 1
+check "campo con zonas numeradas presente" "$(ev "!!document.querySelector('[data-testid=estadistica-pitch]')")"
+check "las 12 zonas del campo presentes y numeradas (1-12)" "$(ev "(()=>{for(let n=1;n<=12;n++){const z=document.querySelector('[data-testid=estadistica-zona-'+n+']');if(!z||!z.textContent.includes(String(n)))return false}return true})()")"
+check "24 botones amarillos de jugador" "$(ev "(()=>{let c=0;for(let i=1;i<=24;i++){if(document.querySelector('[data-testid=estadistica-jugador-slot-'+i+']'))c++}return c===24})()")"
+check "CRONO a 00:00:00" "$(ev "(document.querySelector('[data-testid=estadistica-crono]')||{textContent:''}).textContent.includes('00:00:00')")"
+check "TRAMO sin definir al inicio («—»)" "$(ev "(document.querySelector('[data-testid=estadistica-tramo]')||{textContent:''}).textContent.includes('—')")"
+check "botones A (amarillo) y R (rojo)" "$(ev "!!document.querySelector('[data-testid=estadistica-equipo-a]')&&!!document.querySelector('[data-testid=estadistica-equipo-r]')")"
+check "los 17 botones de acción/complemento presentes" "$(ev "(()=>{const c=['DUELOS','TIROS','BALON_AEREO','CENTROS','ATAQUES','PERDIDAS','RECUPERACIONES','GOLES'].every(x=>!!document.querySelector('[data-testid=estadistica-accion-'+x+']'));const d=['GANADOS','PERDIDOS','FAVOR','CONTRA','IZQUIERDA','DERECHA','CENTRO','ERROR_EJECUCION','ERROR_DECISION'].every(x=>!!document.querySelector('[data-testid=estadistica-comp-'+x+']'));return c&&d})()")"
+check "8 tramos de partido (0 A 15 … DESCUENTO 2)" "$(ev "(()=>{const c=['0-15','16-30','31-45','46-60','61-75','76-90','D1','D2'];return c.every(x=>!!document.querySelector('[data-testid=estadistica-periodo-'+x+']'))})()")"
+check "registro vacío al empezar" "$([ "$(lineas)" = "0" ] && echo 1)"
+
+echo "=== 3 · dorsales LIBRES: slots garantizados 1..24 para la batería ==="
+click "[data-testid=estadistica-jugadores-editar]"
+sleep 0.4
+$AB eval "(()=>{const s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;let ok=0;for(let i=1;i<=24;i++){const inp=document.querySelector('[data-testid=estadistica-jugador-slot-'+i+']');if(inp){s.call(inp,String(i));inp.dispatchEvent(new Event('input',{bubbles:true}));ok++}}return ok})()" >/dev/null 2>&1
+click "[data-testid=estadistica-jugadores-editar]"
+sleep 0.4
+check "slot 5 muestra el dorsal 5 (editable, guardado)" "$(ev "(document.querySelector('[data-testid=estadistica-jugador-slot-5]')||{textContent:''}).textContent.trim()==='5'")"
+check "slot 8 muestra el dorsal 8" "$(ev "(document.querySelector('[data-testid=estadistica-jugador-slot-8]')||{textContent:''}).textContent.trim()==='8'")"
+
+echo "=== 4 · PRIMERA ACCIÓN DEL MOCK: Duelos - Ganados - Zona 4 - Jugador 5 ==="
+click "[data-testid=estadistica-jugador-slot-5]"
+sleep 0.3
+click "[data-testid=estadistica-zona-4]"
+sleep 0.3
+check "zona 4 queda activa" "$(ev "(document.querySelector('[data-testid=estadistica-zona-activa]')||{textContent:''}).textContent.includes('Zona 4')")"
+click "[data-testid=estadistica-accion-DUELOS]"
+waitfor "document.querySelectorAll('[data-testid^=estadistica-linea-]').length >= 1" 10
+sleep 0.6
+click "[data-testid=estadistica-comp-GANADOS]"
+sleep 0.8
+check "línea EXACTA del mock: «Duelos - Ganados - Zona 4 - Jugador 5»" "$(LINEA_CON "duelos - ganados - zona 4 - jugador 5")"
+check "fila abierta marcada (hint + completar)" "$(ev "!!document.querySelector('[data-testid=estadistica-abierta-hint]')")"
+
+echo "=== 5 · PERSISTENCIA: la fila sobrevive a la recarga (API + BD) ==="
+$AB open "$BASE/dashboard/estadisticas" >/dev/null 2>&1
+waitfor "document.querySelector('[data-testid=estadistica-root]')" 25
+sleep 1
+pick_partido >/dev/null 2>&1
+waitfor "document.querySelectorAll('[data-testid^=estadistica-linea-]').length >= 1" 10
+sleep 0.5
+check "la fila del mock sigue en el registro tras recargar" "$(LINEA_CON "duelos - ganados - zona 4 - jugador 5")"
+
+echo "=== 6 · COMPLEMENTOS toggleables sobre la fila reabierta ==="
+click "[data-testid^=estadistica-linea-]"
+sleep 0.4
+check "fila reabierta (hint visible)" "$(ev "!!document.querySelector('[data-testid=estadistica-abierta-hint]')")"
+click "[data-testid=estadistica-comp-GANADOS]"
+sleep 0.8
+check "repetir GANADOS lo QUITA (corrección al toque): «Duelos - Zona 4 - Jugador 5»" "$(LINEA_CON "duelos - zona 4 - jugador 5")"
+click "[data-testid=estadistica-comp-GANADOS]"
+sleep 0.8
+check "repetir GANADOS lo VUELVE A PONER" "$(LINEA_CON "duelos - ganados - zona 4 - jugador 5")"
+
+echo "=== 7 · SEGUNDA ACCIÓN DEL MOCK: Pérdidas - Error decisión - Zona 6 - Jugador 8 ==="
+click "[data-testid=estadistica-accion-PERDIDAS]"
+waitfor "document.querySelectorAll('[data-testid^=estadistica-linea-]').length >= 2" 10
+sleep 0.6
+click "[data-testid=estadistica-comp-ERROR_DECISION]"
+sleep 0.6
+click "[data-testid=estadistica-zona-6]"
+sleep 0.6
+click "[data-testid=estadistica-jugador-slot-8]"
+sleep 0.8
+check "línea EXACTA del mock: «Pérdidas - Error decisión - Zona 6 - Jugador 8»" "$(LINEA_CON "pérdidas - error decisión - zona 6 - jugador 8")"
+
+echo "=== 8 · EQUIPO A/R + FILTROS compartidos ==="
+click "[data-testid=estadistica-equipo-a]"
+sleep 0.3
+click "[data-testid=estadistica-accion-RECUPERACIONES]"
+waitfor "document.querySelectorAll('[data-testid^=estadistica-linea-]').length >= 3" 10
+sleep 0.8
+check "RECUPERACIONES registrada con punto AMARILLO (equipo A)" "$(ev "(()=>{const ls=Array.from(document.querySelectorAll('[data-testid^=estadistica-linea-]'));const l=ls.find(x=>x.textContent.toLowerCase().includes('recuperaciones'));if(!l)return false;const dot=l.querySelector('span');return !!dot&&dot.getAttribute('style').includes('rgb(247, 227, 77)')})()")"
+click "[data-testid=estadistica-filtro-equipo-R]"
+sleep 0.6
+check "filtro R: el registro filtra (0 de 3)" "$(ev "(()=>{const c=document.querySelector('[data-testid=estadistica-registro] p, [data-testid=estadistica-registro] span');const ls=document.querySelectorAll('[data-testid^=estadistica-linea-]').length;return ls===0})()")"
+click "[data-testid=estadistica-filtro-equipo-TODOS]"
+sleep 0.6
+click "[data-testid=estadistica-filtro-RECUPERACIONES]"
+sleep 0.6
+check "filtro por tipo: solo la recuperaciones (1 de 3)" "$([ "$(lineas)" = "1" ] && echo 1)"
+click "[data-testid=estadistica-filtro-todas]"
+sleep 0.6
+check "filtro Todas: 3 líneas" "$([ "$(lineas)" = "3" ] && echo 1)"
+
+echo "=== 9 · CRONO: INICIAR/PAUSAR/reinicio + TRAMO automático ==="
+click "[data-testid=estadistica-iniciar]"
+sleep 3
+CRONO=$(ev "(document.querySelector('[data-testid=estadistica-crono]')||{textContent:'x'}).textContent")
+check "crono corre (≠ 00:00:00): $CRONO" "$([ "$CRONO" != "x" ] && ! echo "$CRONO" | rg -q "00:00:00" && echo 1)"
+check "TRAMO automático 0 A 15 con el crono corriendo" "$(ev "(document.querySelector('[data-testid=estadistica-tramo]')||{textContent:''}).textContent.includes('0 A 15')")"
+click "[data-testid=estadistica-iniciar]"
+click "[data-testid=estadistica-crono-reset]"
+sleep 0.8
+check "reinicio: crono a 00:00:00 y tramo «—»" "$(ev "(document.querySelector('[data-testid=estadistica-crono]')||{textContent:''}).textContent.includes('00:00:00')&&(document.querySelector('[data-testid=estadistica-tramo]')||{textContent:''}).textContent.includes('—')")"
+click "[data-testid=estadistica-periodo-D1]"
+sleep 0.4
+check "DESCUENTO 1 fijable a mano" "$(ev "(document.querySelector('[data-testid=estadistica-tramo]')||{textContent:''}).textContent.includes('DESCUENTO 1')")"
+click "[data-testid=estadistica-periodo-D1]"
+sleep 0.4
+
+echo "=== 10 · HEAT MAP: matices de color por zona (solo lectura) ==="
+click "[data-testid=estadistica-heat]"
+sleep 0.8
+check "heat-zona-4 con su contador (1 duelo)" "$(ev "(document.querySelector('[data-testid=estadistica-heat-zona-4]')||{textContent:'x'}).textContent.trim()==='1'")"
+check "matiz rojo en la zona caliente" "$(ev "(()=>{const z=document.querySelector('[data-testid=estadistica-zona-4]');return !!z&&!!z.getAttribute('style')&&z.getAttribute('style').includes('rgba(198, 47, 50')})()")"
+click "[data-testid=estadistica-zona-9]"
+sleep 0.4
+check "en heat map el campo NO registra (solo lectura)" "$(ev "!document.querySelector('[data-testid=estadistica-heat-zona-9]')")"
+click "[data-testid=estadistica-heat]"
+sleep 0.6
+
+echo "=== 11 · GRÁFICOS: paneles del registro filtrado ==="
+click "[data-testid=estadistica-graficos]"
+waitfor "document.querySelectorAll('[data-testid=estadistica-graficos-panel] svg').length >= 2" 15
+check "panel de gráficos montado" "$(ev "!!document.querySelector('[data-testid=estadistica-graficos-panel]')")"
+check "gráficos recharts dibujados (≥2 svg)" "$(ev "document.querySelectorAll('[data-testid=estadistica-graficos-panel] svg').length >= 2")"
+check "los 4 títulos de paneles presentes" "$(ev "(()=>{const p=document.querySelector('[data-testid=estadistica-graficos-panel]');if(!p)return false;const t=p.textContent;return t.includes('Acciones por tipo')&&t.includes('Ganados vs perdidos')&&t.includes('Por tramo de partido')&&t.includes('Por jugador')})()")"
+click "[data-testid=estadistica-graficos]"
+sleep 0.5
+
+echo "=== 12 · PLANTILLA: rellena los botones con los dorsales del equipo ==="
+click "[data-testid=estadistica-jugadores-plantilla]"
+sleep 0.6
+check "plantilla cargada: al menos 1 botón con dorsal real" "$(ev "(()=>{const slots=Array.from(document.querySelectorAll('[data-testid^=estadistica-jugador-slot-]'));return slots.some(s=>s.tagName==='INPUT'?(s.value.trim()!==''&&s.value.trim()!=='—'):(s.textContent.trim()!=='—'&&s.textContent.trim()!==''))})()")"
+click "[data-testid=estadistica-jugadores-editar]"
+sleep 0.4
+check "dorsales de plantilla visibles tras salir del modo edición" "$(ev "(()=>{const slots=Array.from(document.querySelectorAll('[data-testid^=estadistica-jugador-slot-]'));return slots.some(s=>s.textContent.trim()!=='—'&&s.textContent.trim()!=='')})()")"
+
+echo "=== 13 · ✕ por fila + auto-limpieza (BD como estaba) ==="
+for i in $(seq 1 12); do
+  N=$(lineas)
+  [ "$N" = "0" ] && break
+  $AB eval "(()=>{const b=document.querySelector('[data-testid^=estadistica-borrar-]');if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1
+  sleep 0.7
+done
+check "todas las filas borradas desde el registro" "$([ "$(lineas)" = "0" ] && echo 1)"
+export DATABASE_URL="$DBURL"; node -e "
+const{PrismaClient}=require('@prisma/client');const p=new PrismaClient();
+(async()=>{
+  const del=await p.match.deleteMany({where:{opponent:'$RIVAL'}});
+  const resto=await p.statAction.count();
+  console.log('partidos de prueba eliminados:', del.count, '· statAction restantes:', resto);
+  await p.\$disconnect();
+})().catch(e=>{console.error(e.message);process.exit(1)})" 2>&1 | tail -1
+STATREST=$(export DATABASE_URL="$DBURL"; node -e "
+const{PrismaClient}=require('@prisma/client');const p=new PrismaClient();
+p.statAction.count().then(c=>{console.log(c);p.\$disconnect()})" 2>/dev/null)
+check "BD limpia (0 filas statAction)" "$([ "$STATREST" = "0" ] && echo 1)"
+$AB eval "(()=>{try{localStorage.removeItem('estadistica-jugadores-')}catch(e){};return 'ok'})()" >/dev/null 2>&1
+
+echo "=== 14 · capturas (móvil + desktop) ==="
+sleep 0.5
+$AB screenshot /tmp/estadistica-movil.png >/dev/null 2>&1 && ok "captura móvil (pizarra completa)"
+$AB set viewport 1440 900 >/dev/null 2>&1
+sleep 1
+$AB screenshot /tmp/estadistica-desktop.png >/dev/null 2>&1 && ok "captura desktop (pizarra + KPIs)"
+python3 - <<'EOF'
+from PIL import Image
+bad = []
+for p in ["/tmp/estadistica-movil.png", "/tmp/estadistica-desktop.png"]:
+    try:
+        im = Image.open(p).convert("L")
+        px = list(im.getdata())
+        ratio = sum(1 for v in px if v < 245) / len(px)
+        if ratio < 0.02:
+            bad.append(p)
+        else:
+            print(f"  · {p}: no-blanco {ratio:.1%}")
+    except Exception:
+        bad.append(p)
+if bad:
+    print("FALLO capturas: " + ", ".join(bad))
+    raise SystemExit(1)
+EOF
+[ $? = 0 ] && ok "las 2 capturas tienen contenido" || bad "captura en blanco"
+
+$AB close >/dev/null 2>&1 || true
+echo ""
+echo "=============================="
+echo "RESULTADO: PASS=$PASS FAIL=$FAIL  ($BASE)"
+[ "$FAIL" = "0" ] && echo "PIZARRA DE ESTADÍSTICA VERDE ✓" || echo "PIZARRA DE ESTADÍSTICA CON FALLOS"
+exit "$FAIL"

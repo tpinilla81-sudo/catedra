@@ -14,13 +14,18 @@ import {
 } from "lucide-react";
 import { requireTenantContext } from "@/lib/session";
 import { AppShell } from "@/components/dashboard/app-shell";
+import {
+  EstadisticaBoard,
+  type MatchLite,
+  type PlayerLite,
+} from "@/components/dashboard/estadistica-board";
 
 export const dynamic = "force-dynamic";
 
 export default async function EstadisticasPage() {
   const { db, team, user } = await requireTenantContext();
 
-  const [matches, pulse, players] = await Promise.all([
+  const [matches, pulse, players, boardMatchesRaw] = await Promise.all([
     db.match.findMany({
       where: {
         teamId: team.id,
@@ -49,7 +54,35 @@ export default async function EstadisticasPage() {
       where: { teamId: team.id, isActive: true },
       orderBy: [{ shirtNumber: "asc" }, { firstName: "asc" }],
     }),
+    // Pizarra de estadística: TODOS los partidos del equipo (también los
+    // programados, para marcar acciones antes/durante el encuentro)
+    db.match.findMany({
+      where: { teamId: team.id },
+      orderBy: { kickoffAt: "desc" },
+      take: 20,
+      select: {
+        id: true,
+        opponent: true,
+        kickoffAt: true,
+        isHome: true,
+        status: true,
+      },
+    }),
   ]);
+
+  const boardMatches: MatchLite[] = boardMatchesRaw.map((m) => ({
+    id: m.id,
+    opponent: m.opponent,
+    kickoffAt: m.kickoffAt.toISOString(),
+    isHome: m.isHome,
+    status: m.status,
+  }));
+  const boardPlayers: PlayerLite[] = players.map((p) => ({
+    id: p.id,
+    firstName: p.firstName,
+    lastName: p.lastName,
+    shirtNumber: p.shirtNumber,
+  }));
 
   const playedCount = matches.length;
   let wins = 0;
@@ -157,7 +190,7 @@ export default async function EstadisticasPage() {
   );
 
   return (
-    <AppShell active="stats" userName={user.name} role={user.role}>
+    <AppShell active="estadisticas" userName={user.name} role={user.role}>
       <main className="h-full flex flex-col overflow-hidden bg-cream">
         {/* ================= ZONA FIJA (Sticky Master) ================= */}
         <div className="flex-none border-b border-cream-border bg-white/85 backdrop-blur z-10">
@@ -248,6 +281,13 @@ export default async function EstadisticasPage() {
         {/* ================= SCROLL ================= */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
           <div className="mx-auto max-w-5xl px-4 py-3 space-y-3">
+            {/* ================= PIZARRA DE ESTADÍSTICA =================
+                Registro de acciones del partido (mock del míster + doc
+                ESTADISTICA): zonas numeradas, crono, A/R, botones grises
+                (acciones) y blancos (complementos), jugadores libres,
+                heat map y gráficos. El panel de KPIs de abajo NO se toca. */}
+            <EstadisticaBoard teamId={team.id} matches={boardMatches} players={boardPlayers} />
+
             {/* Goles, pizarra táctica y racha */}
             <section className="rounded-2xl border border-cream-border bg-white p-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
