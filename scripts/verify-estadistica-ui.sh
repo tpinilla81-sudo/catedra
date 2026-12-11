@@ -5,9 +5,15 @@
 # · CRONO 00:00:00 · INICIAR/PAUSAR/reinicio · TRAMO automático (0 A 15 … 76 A 90)
 #   · DESCUENTO 1/2 a mano · A (amarillo · propio) / R (rojo · rival)
 # · JUGADORES: 24 botones amarillos LIBRES (dorsales tecleados) + Plantilla
-# · ACCIONES grises (primer clic REGISTRA la fila) + COMPLEMENTOS blancos
-#   (completan la FILA ABIERTA, toggleables) — «Duelos - Ganados - Zona 4 -
-#   Jugador 5» y «Pérdidas - Error decisión - Zona 6 - Jugador 8» EXACTOS
+# · ACCIONES grises (primer clic REGISTRA la fila; GOLES al frente) +
+#   COMPLEMENTOS blancos (completan la FILA ABIERTA, toggleables; errores
+#   ejecución/decisión SIN gris, petición del míster) — «Duelos - Ganados -
+#   Zona 4 - Jugador 5» y «Pérdidas - Error decisión - Zona 6 - Jugador 8»
+#   EXACTOS al mock
+# · ZONAS del campo: 12 CUADRADOS IGUALES (campo 3:4, petición del míster)
+# · la página queda SOLO con la pizarra: sin KPIs del encabezado (balance/
+#   goles/ejecución/pulso vestuario) ni paneles antiguos (reparto de goles/
+#   eventing/racha y plantilla), petición del míster
 # · HEAT MAP: matices de color por zona sobre el registro filtrado (solo lectura)
 # · GRÁFICOS: paneles recharts del registro filtrado
 # · filtros compartidos (tipo de acción + A/R) · ✕ por fila · auto-limpieza BD
@@ -103,6 +109,10 @@ check "CRONO a 00:00:00" "$(ev "(document.querySelector('[data-testid=estadistic
 check "TRAMO sin definir al inicio («—»)" "$(ev "(document.querySelector('[data-testid=estadistica-tramo]')||{textContent:''}).textContent.includes('—')")"
 check "botones A (amarillo) y R (rojo)" "$(ev "!!document.querySelector('[data-testid=estadistica-equipo-a]')&&!!document.querySelector('[data-testid=estadistica-equipo-r]')")"
 check "los 17 botones de acción/complemento presentes" "$(ev "(()=>{const c=['DUELOS','TIROS','BALON_AEREO','CENTROS','ATAQUES','PERDIDAS','RECUPERACIONES','GOLES'].every(x=>!!document.querySelector('[data-testid=estadistica-accion-'+x+']'));const d=['GANADOS','PERDIDOS','FAVOR','CONTRA','IZQUIERDA','DERECHA','CENTRO','ERROR_EJECUCION','ERROR_DECISION'].every(x=>!!document.querySelector('[data-testid=estadistica-comp-'+x+']'));return c&&d})()")"
+check "GOLES encabeza los grises (el otro extremo de donde estaba)" "$(ev "(()=>{const col=document.querySelector('[data-testid=estadistica-col-acciones]');if(!col)return false;const b=col.querySelectorAll('button')[0];return !!b&&b.getAttribute('data-testid')==='estadistica-accion-GOLES'})()")"
+check "errores ejecución/decisión en BLANCO (sin gris)" "$(ev "(()=>{const e=document.querySelector('[data-testid=estadistica-comp-ERROR_EJECUCION]');const d=document.querySelector('[data-testid=estadistica-comp-ERROR_DECISION]');if(!e||!d)return false;return getComputedStyle(e).backgroundColor==='rgb(255, 255, 255)'&&getComputedStyle(d).backgroundColor==='rgb(255, 255, 255)'})()")"
+check "las 12 zonas del campo son cuadrados IGUALES" "$(ev "(()=>{const zs=Array.from(document.querySelectorAll('[data-testid=estadistica-pitch] [data-testid^=estadistica-zona-]'));if(zs.length!==12)return false;const r0=zs[0].getBoundingClientRect();return zs.every(z=>{const r=z.getBoundingClientRect();return Math.abs(r.width-r0.width)<1.5&&Math.abs(r.height-r0.height)<1.5&&Math.abs(r.width-r.height)<2})})()")"
+check "la página queda SOLO con la pizarra (sin KPIs ni paneles antiguos)" "$(ev "(()=>{const t=document.body.textContent||'';return !t.includes('Balance (V-E-D)')&&!t.includes('Reparto de goles')&&!t.includes('Plantilla activa')&&!t.includes('Pulso vestuario')&&!t.includes('Ejecución / Carga')})()")"
 check "8 tramos de partido (0 A 15 … DESCUENTO 2)" "$(ev "(()=>{const c=['0-15','16-30','31-45','46-60','61-75','76-90','D1','D2'];return c.every(x=>!!document.querySelector('[data-testid=estadistica-periodo-'+x+']'))})()")"
 check "registro vacío al empezar" "$([ "$(lineas)" = "0" ] && echo 1)"
 
@@ -251,7 +261,7 @@ sleep 0.5
 $AB screenshot /tmp/estadistica-movil.png >/dev/null 2>&1 && ok "captura móvil (pizarra completa)"
 $AB set viewport 1440 900 >/dev/null 2>&1
 sleep 1
-$AB screenshot /tmp/estadistica-desktop.png >/dev/null 2>&1 && ok "captura desktop (pizarra + KPIs)"
+$AB screenshot /tmp/estadistica-desktop.png >/dev/null 2>&1 && ok "captura desktop (pizarra a ancho completo)"
 python3 - <<'EOF'
 from PIL import Image
 bad = []

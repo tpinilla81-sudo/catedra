@@ -7,8 +7,9 @@
 //   · Panel a la derecha: CRONO (00:00:00 · INICIAR/PAUSAR/reinicio), A
 //     (amarillo · propio) / R (rojo · rival), HEAT MAP, GRÁFICOS, tramos
 //     (0 A 15 … 76 A 90 · DESCUENTO 1/2), JUGADORES amarillos LIBRES (el
-//     míster teclea los dorsales) y botones: GRISES = acciones principales,
-//     blancos = complementos.
+//     míster teclea los dorsales) y botones: GRISES = acciones principales
+//     (GOLES al frente, al otro extremo de los grises) y blancos =
+//     complementos INCLUIDOS los dos errores (sin gris, petición del míster).
 //   · REGISTRO DE ACCIONES abajo: «Duelos - Ganados - Zona 4 - Jugador 5».
 //     El PRIMER clic registra (sin tiempos); los demás botones COMPLETAN la
 //     fila abierta (complementos toggleables, zona y jugador editables).
@@ -512,12 +513,15 @@ export function EstadisticaBoard({
           </div>
           <div
             data-testid="estadistica-pitch"
-            className={`relative w-full aspect-[450/640] rounded-xl overflow-hidden border-2 border-white/80 shadow-inner ${
+            className={`relative w-full aspect-[3/4] rounded-xl overflow-hidden border-2 border-white/80 shadow-inner ${
               heatOn ? "cursor-default" : "cursor-pointer"
             }`}
             style={{
-              background:
-                "repeating-linear-gradient(180deg, #43a047 0px, #43a047 44px, #3e9843 44px, #3e9843 88px)",
+              // Proporción 3:4 → las 12 zonas (3×4) son CUADRADOS EXACTOS e
+              // IGUALES entre sí (petición del míster). Las franjas del césped
+              // se alinean con las zonas: cada franja = media zona (12.5%).
+              backgroundImage: "linear-gradient(180deg, #43a047 0 50%, #3e9843 50% 100%)",
+              backgroundSize: "100% 12.5%",
             }}
           >
             {/* marcas del campo */}
@@ -778,29 +782,29 @@ export function EstadisticaBoard({
           </div>
 
           {/* ACCIONES (grises) + COMPLEMENTOS (blancos) */}
+          {/* GOLES encabeza la columna de grises (el otro extremo de donde
+              estaba, petición del míster); los errores van BLANCOS. */}
           <div className="grid gap-2 sm:grid-cols-3">
-            <div className="space-y-1.5">
+            <div className="space-y-1.5" data-testid="estadistica-col-acciones">
               <p className="text-[10px] font-bold uppercase tracking-widest text-[#6c8070] text-center">
                 Acciones
               </p>
-              {ACCIONES_PRINCIPALES.slice(0, 5).map((a) => botonAccion(a.code, true))}
+              {["GOLES", "DUELOS", "TIROS", "BALON_AEREO", "CENTROS", "ATAQUES"].map((code) =>
+                botonAccion(code, true),
+              )}
             </div>
             <div className="space-y-1.5">
               <p className="text-[10px] font-bold uppercase tracking-widest text-[#6c8070] text-center">
                 Completar
               </p>
-              {COMPLEMENTOS.filter((c) => !c.gris).map((c) => botonComplemento(c.code, false))}
+              {COMPLEMENTOS.filter((c) => !c.causa).map((c) => botonComplemento(c.code, false))}
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-1.5" data-testid="estadistica-col-causa">
               <p className="text-[10px] font-bold uppercase tracking-widest text-[#6c8070] text-center">
                 Más acciones · causa
               </p>
-              {["PERDIDAS", "RECUPERACIONES", "ERROR_EJECUCION", "ERROR_DECISION", "GOLES"].map(
-                (code) =>
-                  code === "ERROR_EJECUCION" || code === "ERROR_DECISION"
-                    ? botonComplemento(code, true)
-                    : botonAccion(code, true),
-              )}
+              {["PERDIDAS", "RECUPERACIONES"].map((code) => botonAccion(code, true))}
+              {["ERROR_EJECUCION", "ERROR_DECISION"].map((code) => botonComplemento(code, false))}
             </div>
           </div>
         </div>

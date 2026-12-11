@@ -29,20 +29,22 @@ export const ACCIONES_PRINCIPALES = [
 /**
  * Complementos (botones BLANCOS del mock, columna 2, más los dos errores que
  * el propio doc del míster usa como «Pérdida - Error de decisión»). Los
- * errores van pintados en gris como en el mock, pero FUNCIONAN como
- * complementos: adjuntan la causa a la fila abierta. Si no hay fila abierta,
- * registran una fila propia (también son hechos de juego).
+ * errores marcan `causa: true` → van en la columna «Más acciones · causa»
+ * pero pintados BLANCOS como los demás complementos (el míster pidió
+ * quitarles el gris). Todos FUNCIONAN como complementos: adjuntan la causa a
+ * la fila abierta. Si no hay fila abierta, registran una fila propia
+ * (también son hechos de juego).
  */
 export const COMPLEMENTOS = [
-  { code: "GANADOS", label: "Ganados", gris: false },
-  { code: "PERDIDOS", label: "Perdidos", gris: false },
-  { code: "FAVOR", label: "Favor", gris: false },
-  { code: "CONTRA", label: "Contra", gris: false },
-  { code: "IZQUIERDA", label: "Izquierda", gris: false },
-  { code: "DERECHA", label: "Derecha", gris: false },
-  { code: "CENTRO", label: "Centro", gris: false },
-  { code: "ERROR_EJECUCION", label: "Error ejecución", gris: true },
-  { code: "ERROR_DECISION", label: "Error decisión", gris: true },
+  { code: "GANADOS", label: "Ganados", causa: false },
+  { code: "PERDIDOS", label: "Perdidos", causa: false },
+  { code: "FAVOR", label: "Favor", causa: false },
+  { code: "CONTRA", label: "Contra", causa: false },
+  { code: "IZQUIERDA", label: "Izquierda", causa: false },
+  { code: "DERECHA", label: "Derecha", causa: false },
+  { code: "CENTRO", label: "Centro", causa: false },
+  { code: "ERROR_EJECUCION", label: "Error ejecución", causa: true },
+  { code: "ERROR_DECISION", label: "Error decisión", causa: true },
 ] as const;
 
 /** Tramos de partido del mock (los descuentos se marcan a mano) */
