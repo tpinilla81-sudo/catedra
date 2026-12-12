@@ -81,7 +81,7 @@ waitfor "document.querySelector('[data-testid=suite-root]')" 30
 check "suite-root monta en producción" "$(ev "!!document.querySelector('[data-testid=suite-root]')")"
 TITLE=$(ev "(document.querySelector('[data-testid=suite-title]')||{}).textContent||''")
 echo "$TITLE" | rg -qi "Tactical Suite Master" && ok "cabecera maestra ($TITLE)" || bad "título ('$TITLE')"
-NTABS=$(ev "['directo','biblioteca','plantilla','abp'].filter(t=>!!document.querySelector('[data-testid=suite-tab-'+t+']')).length")
+NTABS=$(ev "['directo','estadisticas','plantilla','abp'].filter(t=>!!document.querySelector('[data-testid=suite-tab-'+t+']')).length")
 check "4 pestañas de la nav maestra" "$([ "$NTABS" = "4" ] && echo 1)"
 NAV_OK=$(ev "Array.from(document.querySelectorAll('nav a')).some(a=>a.textContent.includes('Suite Táctica')&&a.getAttribute('href')==='/dashboard/suite')")
 check "sidebar: entrada «Suite Táctica»" "$NAV_OK"

@@ -36,7 +36,7 @@ export type SuitePlayerData = {
 
 type Props = { players: SuitePlayerData[] };
 
-type AnalysisMode = "DIRECTO" | "DATOS" | "PLANTILLA" | "ABP";
+type AnalysisMode = "DIRECTO" | "PLANTILLA" | "ABP";
 type FreeSectionId = Extract<
   SuiteSectionId,
   "OFENSIVA" | "DEFENSIVA" | "ABP" | "TRANSICIONES"
@@ -89,9 +89,15 @@ type RecordedIntervalEvent = SuiteEvent & {
 const SECTION_PRESETS_STORAGE_KEY = "catedra_section_saved_events_v1";
 const SPEEDS: SpeedMultiplier[] = [1, 2, 4, 8];
 
-const TOP_MODES: Array<{ id: AnalysisMode; label: string; tab?: SuiteTab }> = [
+// La pestaña que era «DATOS» ahora es «ESTADÍSTICAS»: al pulsarla se navega
+// a la Pizarra de Estadística (petición del míster). El resto cambia de modo
+// interno.
+const TOP_MODES: Array<
+  | { id: AnalysisMode; label: string; tab?: SuiteTab }
+  | { id: "ESTADISTICAS"; label: string; href: string }
+> = [
   { id: "DIRECTO", label: "DIRECTO & VIDEO", tab: "DIRECTO" },
-  { id: "DATOS", label: "DATOS", tab: "DIRECTO" },
+  { id: "ESTADISTICAS", label: "ESTADÍSTICAS", href: "/dashboard/estadisticas" },
   { id: "PLANTILLA", label: "PLANTILLA & CAP", tab: "PLANTILLA" },
   { id: "ABP", label: "MODULO A.B.P.", tab: "ABP" },
 ];
@@ -1058,25 +1064,33 @@ export function TacticalSuiteMaster({ players }: Props) {
               aria-label="Modos de análisis"
               className="flex flex-wrap items-center gap-1 rounded-xl border border-cream-border-strong bg-cream p-1"
             >
-              {TOP_MODES.map((m) => {
-                const isActive = mode === m.id;
-                return (
+              {TOP_MODES.map((m) =>
+                "href" in m ? (
+                  <Link
+                    key={m.id}
+                    href={m.href}
+                    data-testid={`suite-tab-${m.id.toLowerCase()}`}
+                    className="flex items-center rounded-lg px-3 py-1.5 text-[11px] font-black uppercase tracking-wide transition text-[#37513f] hover:bg-cream-dark hover:text-brand"
+                  >
+                    {m.label}
+                  </Link>
+                ) : (
                   <button
                     key={m.id}
                     type="button"
                     onClick={() => setMode(m.id)}
-                    aria-pressed={isActive}
+                    aria-pressed={mode === m.id}
                     data-testid={`suite-tab-${m.id.toLowerCase()}`}
                     className={`rounded-lg px-3 py-1.5 text-[11px] font-black uppercase tracking-wide transition ${
-                      isActive
+                      mode === m.id
                         ? "bg-[#e3a93c] text-[#2b1f04] shadow-sm"
                         : "text-[#37513f] hover:bg-cream-dark hover:text-brand"
                     }`}
                   >
                     {m.label}
                   </button>
-                );
-              })}
+                ),
+              )}
             </nav>
           </div>
 
@@ -1664,74 +1678,6 @@ export function TacticalSuiteMaster({ players }: Props) {
               </div>
             </section>
           </div>
-        </main>
-      )}
-
-      {mode === "DATOS" && (
-        <main
-          className="flex-1 space-y-3 overflow-y-auto rounded-2xl border border-cream-border-strong bg-cream p-3 shadow-sm"
-          aria-label="Datos y registro de eventos"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cream-border pb-2">
-            <div>
-              <h2 className="text-[12px] font-black uppercase tracking-wider text-brand">
-                DATOS DE EVENTOS REGISTRADOS ({events.length})
-              </h2>
-              <p className="text-[11px] text-[#6c8070]">
-                Resumen cronológico, rangos inicio/fin y anotaciones guardadas.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setMode("DIRECTO")}
-                className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-bold text-cream"
-              >
-                Volver a Directo &amp; Video
-              </button>
-            </div>
-          </div>
-
-          {events.length === 0 ? (
-            <p className="py-6 text-center text-[12px] italic text-[#8a9a8d]">
-              Aún no hay eventos registrados. Ve a Directo &amp; Video para registrar el primero.
-            </p>
-          ) : (
-            <div className="space-y-1.5">
-              {events.map((ev) => (
-                <div
-                  key={ev.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-cream-border bg-cream-dark/40 px-3 py-2"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[11px] font-black text-brand-600">
-                      [{ev.timestamp}]
-                    </span>
-                    <span className="text-[12px] font-bold">{ev.eventLabel}</span>
-                    {(ev.annotations?.length ?? 0) > 0 && (
-                      <span className="rounded bg-[#fef3c7] px-1.5 py-0.5 text-[10px] font-black text-[#78350f]">
-                        🎨 {ev.annotations!.length} trazo(s)
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="rounded bg-cream px-2 py-0.5 text-[10px] font-black uppercase text-[#516a58]">
-                      {ev.section}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteSingleEvent(ev.id)}
-                      aria-label={`Borrar evento ${ev.eventLabel}`}
-                      title="Borrar este evento"
-                      className="rounded-lg border border-cream-border-strong bg-cream px-2 py-0.5 text-[10px] font-bold text-[#8f1f22] hover:bg-[#fee2e2]"
-                    >
-                      🗑️
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
         </main>
       )}
 

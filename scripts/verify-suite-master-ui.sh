@@ -81,13 +81,15 @@ $AB open http://localhost:3000/dashboard/suite >/dev/null 2>&1
 waitfor "document.querySelector('[data-testid=suite-root]')" 25
 check "suite-root monta" "$(ev "!!document.querySelector('[data-testid=suite-root]')")"
 TITLE=$(ev "(document.querySelector('[data-testid=suite-title]')||{}).textContent||''")
-echo "$TITLE" | rg -qi "Tactical Suite Master" && ok "cabecera maestra ($TITLE)" || bad "título ('$TITLE')"
-NTABS=$(ev "['directo','biblioteca','plantilla','abp'].filter(t=>!!document.querySelector('[data-testid=suite-tab-'+t+']')).length")
+echo "$TITLE" | rg -qi "Tactic Suite Master" && ok "cabecera maestra ($TITLE)" || bad "título ('$TITLE')"
+NTABS=$(ev "['directo','estadisticas','plantilla','abp'].filter(t=>!!document.querySelector('[data-testid=suite-tab-'+t+']')).length")
 check "4 pestañas de la nav maestra" "$([ "$NTABS" = "4" ] && echo 1)"
 check "pestaña Directo activa por defecto (aria-pressed)" \
   "$(ev "document.querySelector('[data-testid=suite-tab-directo]')?.getAttribute('aria-pressed')==='true'")"
-NAV_OK=$(ev "Array.from(document.querySelectorAll('nav a')).some(a=>a.textContent.includes('Análisis Cualitativo')&&a.getAttribute('href')==='/dashboard/analisis-cualitativo')")
-check "sidebar: entrada «Análisis Cualitativo» (renombre del mock)" "$NAV_OK"
+check "pestaña ESTADÍSTICAS (antes DATOS) enlaza a la Pizarra de Estadística" \
+  "$(ev "document.querySelector('[data-testid=suite-tab-estadisticas]')?.getAttribute('href')==='/dashboard/estadisticas'&&(document.querySelector('[data-testid=suite-tab-estadisticas]')?.textContent||'').includes('ESTADÍSTICAS')")"
+NAV_OK=$(ev "Array.from(document.querySelectorAll('nav a')).some(a=>a.textContent.includes('Análisis')&&a.getAttribute('href')==='/dashboard/analisis-cualitativo')")
+check "sidebar: entrada «Análisis» (renombre del índice)" "$NAV_OK"
 
 echo "=== 3 · estado vacío de la libreta ==="
 check "mensaje de historial vacío" "$(ev "!!document.querySelector('[data-testid=suite-history-empty]')")"
