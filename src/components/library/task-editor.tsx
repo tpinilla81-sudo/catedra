@@ -289,6 +289,11 @@ function GearPicker({
           ? `Material de la tarea: ${equipmentChips(items).join(" · ")}`
           : "Toca + para marcar lo que necesita la tarea: conos, vallas, balones, picas, escaleras…"}
       </p>
+      <p className="mt-1 text-[10px] text-[#6c8070]" data-testid="editor-gear-videohint">
+        {items.length
+          ? "El material sale DIBUJADO sobre el campo en el vídeo de la tarea (pizarra en movimiento)."
+          : "Lo que marques aquí sale dibujado sobre el campo en el vídeo de la tarea."}
+      </p>
     </div>
   );
 }

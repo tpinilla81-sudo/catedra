@@ -24,6 +24,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Gauge, Pause, Play, RotateCcw } from "lucide-react";
 import { msDe, type Animacion, type FichaAnim, type Fotograma } from "@/lib/animaciones-ejercicio";
+import { colocarMaterial, type MaterialAnim } from "@/lib/gear-placement";
+import { equipmentChips, type TaskEquipment } from "@/lib/training-gear";
 
 const HOLD_MS = 420; // pausa al llegar a cada fotograma (legibilidad del patrón)
 const EASING = "cubic-bezier(.45,.05,.35,1)";
@@ -134,18 +136,108 @@ function FichaView({
   );
 }
 
+// ---------- Material del entrenamiento (conos, vallas, picas…) ----------
+
+// Los glifos son estilizados (no a escala): los jugadores ya se dibujan más
+// grandes que su tamaño real para que se lean en el vídeo. El material hace
+// lo mismo: escala 1.6 en detalle y 1.25 en la tarjeta mini.
+function GearGlyph({ item, mini }: { item: MaterialAnim; mini: boolean }) {
+  const escala = mini ? 1.25 : 1.6;
+  const wrap = (children: React.ReactNode) => (
+    <g
+      transform={`translate(${item.x} ${item.y}) rotate(${item.rot}) scale(${escala})`}
+      data-material-code={item.code}
+    >
+      {children}
+    </g>
+  );
+
+  switch (item.code) {
+    case "CONOS":
+      return wrap(
+        <path d="M0,-0.9 L0.75,0.7 L-0.75,0.7 Z" fill="#fb923c" stroke="#9a3412" strokeWidth=".18" />,
+      );
+    case "VALLAS":
+      return wrap(
+        <>
+          <line x1="-1.4" y1="-0.55" x2="1.4" y2="-0.55" stroke="#fbbf24" strokeWidth=".42" strokeLinecap="round" />
+          <line x1="-1.05" y1="-0.55" x2="-1.05" y2="0.6" stroke="#fbbf24" strokeWidth=".3" />
+          <line x1="1.05" y1="-0.55" x2="1.05" y2="0.6" stroke="#fbbf24" strokeWidth=".3" />
+        </>,
+      );
+    case "PICAS":
+      return wrap(
+        <>
+          <circle r="0.42" fill="#e7e5e4" stroke="#a8a29e" strokeWidth=".12" />
+          <line x1="0" y1="0" x2="0" y2="-1.9" stroke="#e7e5e4" strokeWidth=".3" strokeLinecap="round" />
+        </>,
+      );
+    case "ESCALERA":
+      return wrap(
+        <g stroke="#f5f5f4" strokeWidth=".26" opacity="0.85">
+          <line x1="-5" y1="-2" x2="5" y2="-2" />
+          <line x1="-5" y1="2" x2="5" y2="2" />
+          <line x1="-3" y1="-2" x2="-3" y2="2" />
+          <line x1="-1" y1="-2" x2="-1" y2="2" />
+          <line x1="1" y1="-2" x2="1" y2="2" />
+          <line x1="3" y1="-2" x2="3" y2="2" />
+        </g>,
+      );
+    case "BALONES":
+      return wrap(<circle r="0.6" fill="#fff" stroke="#1d1d1b" strokeWidth=".18" />);
+    case "AROS":
+      return wrap(<circle r="1.15" fill="none" stroke="#fb923c" strokeWidth=".28" />);
+    case "PETOS":
+      return wrap(<rect x="-0.6" y="-0.6" width="1.2" height="1.2" rx="0.25" fill="#38bdf8" opacity="0.9" />);
+    case "BALIZAS":
+      return wrap(
+        <path d="M-1.6,0.9 L-1.6,-0.9 L1.6,-0.9 L1.6,0.9" fill="none" stroke="#fff" strokeWidth=".3" strokeLinecap="round" />,
+      );
+    case "PORTERIAS":
+      return wrap(
+        <path d="M-2.6,1.4 L-2.6,-1.4 L2.6,-1.4 L2.6,1.4" fill="none" stroke="#fff" strokeWidth=".4" strokeLinecap="round" />,
+      );
+    case "MANIQUIES":
+      return wrap(
+        <>
+          <line x1="0" y1="1" x2="0" y2="-1.2" stroke="#f87171" strokeWidth=".36" strokeLinecap="round" />
+          <circle cy="-1.5" r="0.38" fill="#f87171" />
+        </>,
+      );
+    case "CUERDAS":
+      return wrap(<circle r="0.85" fill="none" stroke="#d6d3d1" strokeWidth=".3" strokeDasharray=".7 .4" />);
+    case "COLCHONETAS":
+      return wrap(<rect x="-1.7" y="-0.9" width="3.4" height="1.8" rx="0.4" fill="#a3e635" opacity="0.8" />);
+    default:
+      return wrap(<circle r="0.6" fill="#fff" stroke="#1d1d1b" strokeWidth=".15" />);
+  }
+}
+
 // ---------- Componente principal ----------
 
 export function PizarraAnimada({
   animacion,
   variante = "mini",
+  equipment,
+  taskId,
+  zoneLabel,
 }: {
   animacion: Animacion;
   /** mini: tarjeta de tarea (bucle automático) · detalle: ficha (con mandos) */
   variante?: "mini" | "detalle";
+  /** Herramientas de la tarea → se dibujan sobre el campo (el vídeo). */
+  equipment?: TaskEquipment[];
+  /** Id de la tarea: semilla determinista de la colocación del material. */
+  taskId?: string;
+  /** Zona del campo (FIELD_ZONES) que encuadra el material. */
+  zoneLabel?: string | null;
 }) {
   const mini = variante === "mini";
   const frames = useMemo(() => animacion.fotogramas, [animacion]);
+  const material = useMemo(
+    () => (taskId && equipment && equipment.length > 0 ? colocarMaterial(taskId, equipment, zoneLabel) : []),
+    [taskId, equipment, zoneLabel],
+  );
 
   const contenedorRef = useRef<HTMLDivElement>(null);
   const [beat, setBeat] = useState(0);
@@ -254,6 +346,21 @@ export function PizarraAnimada({
       >
         <CampoSVG />
 
+        {/* Material del entrenamiento: conos, vallas, picas… capa estática */}
+        {material.length > 0 && (
+          <svg
+            viewBox="0 0 105 68"
+            preserveAspectRatio="none"
+            className="absolute inset-0 z-[5] h-full w-full"
+            data-testid="pizarra-material"
+            aria-hidden
+          >
+            {material.map((m) => (
+              <GearGlyph key={m.id} item={m} mini={mini} />
+            ))}
+          </svg>
+        )}
+
         {/* Carril de pase / tiro del beat actual */}
         <svg
           viewBox="0 0 105 68"
@@ -311,6 +418,17 @@ export function PizarraAnimada({
           </span>
         )}
       </div>
+
+      {/* Material de la tarea en texto (solo variante detalle) */}
+      {!mini && equipment && equipment.length > 0 && (
+        <p
+          data-testid="pizarra-material-chips"
+          className="mt-2 rounded-xl border border-cream-border bg-white px-3 py-1.5 text-[10px] font-bold text-[#3d5844]"
+        >
+          <span className="text-[#6c8070]">Material sobre el campo: </span>
+          {equipmentChips(equipment).join(" · ")}
+        </p>
+      )}
 
       {/* ---------- Mandos y subtítulo (solo variante detalle) ---------- */}
       {!mini && (

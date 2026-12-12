@@ -479,7 +479,13 @@ export function TaskDetailSheet({
               </p>
               {anim && (
                 <div className="mx-auto max-w-md">
-                  <PizarraAnimada animacion={anim} variante="detalle" />
+                  <PizarraAnimada
+                    animacion={anim}
+                    variante="detalle"
+                    equipment={task.equipment}
+                    taskId={task.id}
+                    zoneLabel={task.fieldZoneLabel}
+                  />
                 </div>
               )}
             </div>

@@ -83,7 +83,13 @@ export function TaskCardItem({
       </p>
 
       <div className="mt-2.5">
-        <PizarraAnimada animacion={anim} variante="mini" />
+        <PizarraAnimada
+          animacion={anim}
+          variante="mini"
+          equipment={task.equipment}
+          taskId={task.id}
+          zoneLabel={task.fieldZoneLabel}
+        />
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
