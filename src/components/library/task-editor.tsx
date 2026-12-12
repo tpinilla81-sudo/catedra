@@ -7,8 +7,9 @@
 //   • Dimensiones del espacio (largo/ancho en m + nota)
 //   • Zona del campo donde se hace: 11 píldoras y el mini-campo DIBUJA la
 //     zona activa (sombreado + etiqueta) — «real», petición del míster —
-//     y pin exacto opcional (coordenadas 0-100). «Campo en blanco» deja el
-//     dibujo SIN pintar (petición del míster).
+//     y pin exacto opcional (coordenadas 0-100). «Campo en blanco» = el
+//     dibujo SIN marcas de fútbol: sin porterías/áreas y sin línea y círculo
+//     de medio campo (definición del míster).
 //   • Jugadores mín/máx, duración, repeticiones, intensidad
 //   • Reglas de provocación / puntos de co-achéo / materiales (listas rápidas)
 //   • Fases del juego (multi-selección)
@@ -639,11 +640,34 @@ export function TaskEditor({
             style={{ touchAction: "manipulation" }}
             className="relative mt-2.5 aspect-[16/10] w-full cursor-crosshair overflow-hidden rounded-xl border-2 border-[#4c7a55] bg-[#e8f1e2]"
           >
-            <div className="pointer-events-none absolute inset-2 rounded-lg border border-[#4c7a55]/50" />
-            <div className="pointer-events-none absolute left-1/2 top-1/2 h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#4c7a55]/50" />
-            <div className="pointer-events-none absolute left-1/2 top-2 bottom-2 w-px bg-[#4c7a55]/50" />
-            <div className="pointer-events-none absolute left-2 top-1/2 h-12 w-7 -translate-y-1/2 border-y border-r border-[#4c7a55]/50" />
-            <div className="pointer-events-none absolute right-2 top-1/2 h-12 w-7 -translate-y-1/2 border-y border-l border-[#4c7a55]/50" />
+            {/* Marcas del campo: el perímetro se conserva SIEMPRE; las marcas
+                de fútbol (porterías/áreas, línea y círculo de medio campo)
+                DESAPARECEN con «Campo en blanco» — definición del míster:
+                campo en blanco = sin porterías y sin líneas de medio campo. */}
+            <div
+              data-testid="editor-campo-perimetro"
+              className="pointer-events-none absolute inset-2 rounded-lg border border-[#4c7a55]/50"
+            />
+            {draft.fieldZoneLabel !== "CAMPO_EN_BLANCO" && (
+              <>
+                <div
+                  data-testid="editor-campo-circulo"
+                  className="pointer-events-none absolute left-1/2 top-1/2 h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#4c7a55]/50"
+                />
+                <div
+                  data-testid="editor-campo-medio"
+                  className="pointer-events-none absolute left-1/2 top-2 bottom-2 w-px bg-[#4c7a55]/50"
+                />
+                <div
+                  data-testid="editor-campo-area-izq"
+                  className="pointer-events-none absolute left-2 top-1/2 h-12 w-7 -translate-y-1/2 border-y border-r border-[#4c7a55]/50"
+                />
+                <div
+                  data-testid="editor-campo-area-der"
+                  className="pointer-events-none absolute right-2 top-1/2 h-12 w-7 -translate-y-1/2 border-y border-l border-[#4c7a55]/50"
+                />
+              </>
+            )}
             {/* El dibujo responde al botón de zona activo: sombreado + etiqueta.
                 pointer-events-none para que el pin siga funcionando encima. */}
             {(() => {
@@ -691,7 +715,7 @@ export function TaskEditor({
           <div className="mt-1 flex items-center justify-between gap-2">
             <p className="text-[10px] text-[#6c8070]" data-testid="editor-zona-ayuda">
               {draft.fieldZoneLabel === "CAMPO_EN_BLANCO"
-                ? "Campo en blanco: sin zona sombreada · toca el mini-campo para fijar el punto exacto (opcional)."
+                ? "Campo en blanco: sin porterías ni líneas de medio campo · toca el mini-campo para fijar el punto exacto (opcional)."
                 : "La zona sombreada es la marcada arriba · toca el mini-campo para fijar el punto exacto (opcional)."}
             </p>
             {draft.fieldZoneX && (

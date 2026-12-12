@@ -11,8 +11,9 @@
 #   la parte de arriba); tres cuartos = entre medio campo y área rival
 # · el pin exacto SIGUE funcionando con el overlay puesto (pointer-events-none)
 # · cambiar de zona NO borra el pin
-# · CAMPO EN BLANCO: el dibujo queda SIN pintar, el pin sigue funcionando y
-#   volver a una zona vuelve a pintar — petición del míster
+# · CAMPO EN BLANCO (definición del míster): sin porterías/áreas y sin línea
+#   y círculo de medio campo — el perímetro se conserva; el pin sigue
+#   funcionando y volver a una zona restituye las marcas y pinta de nuevo
 # · SOLO-LECTURA: se abre el editor, se marca y se cierra SIN guardar — sello
 #   final: el recuento de tareas de la BD no cambia
 set -uo pipefail
@@ -88,6 +89,7 @@ check "overlay del dibujo presente por defecto" "$(ev "!!document.querySelector(
 check "zona por defecto = TODO_EL_CAMPO" "$(ev "(document.querySelector('[data-testid=editor-zona-overlay]')||{getAttribute:()=>''}).getAttribute('data-zona')==='TODO_EL_CAMPO'")"
 R="$(zona_geo 0 0 100 100)"; check "por defecto el dibujo cubre TODO el campo" "$([ "${R%%|*}" = "1" ] && echo 1)"; echo "    · overlay: ${R#*|}%"
 check "etiqueta del dibujo = «Todo el campo»" "$(ev "(document.querySelector('[data-testid=editor-zona-overlay]')||{textContent:''}).textContent.includes('Todo el campo')")"
+check "marcas del campo presentes por defecto (perímetro, círculo, línea y porterías)" "$(ev "['editor-campo-perimetro','editor-campo-circulo','editor-campo-medio','editor-campo-area-izq','editor-campo-area-der'].every(x=>!!document.querySelector('[data-testid='+x+']'))")"
 
 echo "=== 4 · Pulsar CARRIL_CENTRAL → el campo DIBUJA el carril ==="
 click '[data-testid=editor-zona-CARRIL_CENTRAL]'
@@ -123,17 +125,20 @@ check "pin colocado al 30% / 60% del campo" "$(ev "(()=>{const p=document.queryS
 click '[data-testid=editor-zona-CARRIL_CENTRAL]'; sleep 0.4
 check "cambiar de zona NO borra el pin" "$(ev "!!document.querySelector('[data-testid=editor-zona-pin]')")"
 
-echo "=== 7 · CAMPO EN BLANCO: el dibujo queda SIN pintar (petición del míster) ==="
+echo "=== 7 · CAMPO EN BLANCO: sin porterías ni líneas de medio campo (definición del míster) ==="
 click '[data-testid=editor-zona-CAMPO_EN_BLANCO]'; sleep 0.4
 check "overlay del dibujo AUSENTE (campo en blanco real)" "$(ev "!document.querySelector('[data-testid=editor-zona-overlay]')")"
+check "SIN porterías/áreas ni línea ni círculo de medio campo" "$(ev "!document.querySelector('[data-testid=editor-campo-circulo]')&&!document.querySelector('[data-testid=editor-campo-medio]')&&!document.querySelector('[data-testid=editor-campo-area-izq]')&&!document.querySelector('[data-testid=editor-campo-area-der]')")"
+check "el perímetro del campo se conserva" "$(ev "!!document.querySelector('[data-testid=editor-campo-perimetro]')")"
 check "píldora «Campo en blanco» activa (bg-brand-600)" "$(ev "(()=>{const b=document.querySelector('[data-testid=editor-zona-CAMPO_EN_BLANCO]');return !!b&&b.className.includes('bg-brand-600')&&b.className.includes('text-white')})()")"
-check "ayuda cambia a «Campo en blanco: sin zona sombreada…»" "$(ev "(document.querySelector('[data-testid=editor-zona-ayuda]')||{textContent:''}).textContent.toLowerCase().includes('campo en blanco')")"
+check "ayuda cambia a «Campo en blanco: sin porterías ni líneas de medio campo…»" "$(ev "(document.querySelector('[data-testid=editor-zona-ayuda]')||{textContent:''}).textContent.toLowerCase().includes('sin porterías')")"
 check "cambiar a campo en blanco NO borra el pin" "$(ev "!!document.querySelector('[data-testid=editor-zona-pin]')")"
 ev "(()=>{const el=document.querySelector('[data-testid=editor-mini-campo]');if(!el)return 'no';const r=el.getBoundingClientRect();const x=r.left+r.width*0.7,y=r.top+r.height*0.3;el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,clientX:x,clientY:y}));return 'ok'})()" >/dev/null 2>&1
 sleep 0.5
 check "pin SIGUE colocándose sobre el campo en blanco (70%/30%)" "$(ev "(()=>{const p=document.querySelector('[data-testid=editor-mini-campo]');const d=document.querySelector('[data-testid=editor-zona-pin]');if(!p||!d)return '0';const pr=p.getBoundingClientRect();const dr=d.getBoundingClientRect();const L=((dr.left+dr.width/2)-pr.left)/pr.width*100;const T=((dr.top+dr.height/2)-pr.top)/pr.height*100;return (Math.abs(L-70)<=2.5&&Math.abs(T-30)<=2.5)+'|'+L.toFixed(1)+','+T.toFixed(1)})()" | python3 -c 'import sys;print(sys.stdin.read().split("|")[0])')"
 click '[data-testid=editor-zona-AREA_RIVAL]'; sleep 0.4
 check "volver a una zona vuelve a PINTAR el overlay (ÁREA_RIVAL)" "$(ev "(document.querySelector('[data-testid=editor-zona-overlay]')||{getAttribute:()=>''}).getAttribute('data-zona')==='AREA_RIVAL'")"
+check "las marcas del campo VUELVEN con una zona normal (círculo, línea y porterías)" "$(ev "['editor-campo-circulo','editor-campo-medio','editor-campo-area-izq','editor-campo-area-der'].every(x=>!!document.querySelector('[data-testid='+x+']'))")"
 
 echo "=== 8 · Cerrar SIN guardar · sello solo-lectura ==="
 $AB key Escape >/dev/null 2>&1

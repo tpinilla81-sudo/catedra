@@ -17,7 +17,7 @@ export const FIELD_ZONES = [
   { value: "BANDA_IZQUIERDA", label: "Banda izquierda", hint: "Carril izquierdo" },
   { value: "BANDA_DERECHA", label: "Banda derecha", hint: "Carril derecho" },
   { value: "CARRIL_CENTRAL", label: "Carril central", hint: "Por dentro" },
-  { value: "CAMPO_EN_BLANCO", label: "Campo en blanco", hint: "Sin zona sombreada" },
+  { value: "CAMPO_EN_BLANCO", label: "Campo en blanco", hint: "Sin porterías ni líneas de medio campo" },
 ] as const;
 
 export type FieldZoneValue = (typeof FIELD_ZONES)[number]["value"];
