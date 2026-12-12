@@ -17,6 +17,7 @@ export const FIELD_ZONES = [
   { value: "BANDA_IZQUIERDA", label: "Banda izquierda", hint: "Carril izquierdo" },
   { value: "BANDA_DERECHA", label: "Banda derecha", hint: "Carril derecho" },
   { value: "CARRIL_CENTRAL", label: "Carril central", hint: "Por dentro" },
+  { value: "CAMPO_EN_BLANCO", label: "Campo en blanco", hint: "Sin zona sombreada" },
 ] as const;
 
 export type FieldZoneValue = (typeof FIELD_ZONES)[number]["value"];
@@ -45,10 +46,15 @@ export const FIELD_ZONE_RECTS: Record<FieldZoneValue, FieldZoneRect> = {
   BANDA_IZQUIERDA: { left: 0, top: 0, width: 100, height: 32 },
   BANDA_DERECHA: { left: 0, top: 68, width: 100, height: 32 },
   CARRIL_CENTRAL: { left: 0, top: 32, width: 100, height: 36 },
+  // CAMPO EN BLANCO: el mini-campo NO dibuja nada (fieldZoneRect devuelve null).
+  // El rectángulo 0×0 solo existe para mantener el Record exhaustivo.
+  CAMPO_EN_BLANCO: { left: 0, top: 0, width: 0, height: 0 },
 };
 
-/** Región del dibujo para una zona guardada (valores históricos raros → todo). */
-export function fieldZoneRect(value: string | null | undefined): FieldZoneRect {
+/** Región del dibujo para una zona guardada (valores históricos raros → todo).
+ *  Devuelve null SOLO para CAMPO_EN_BLANCO → el editor no pinta overlay. */
+export function fieldZoneRect(value: string | null | undefined): FieldZoneRect | null {
+  if (value === "CAMPO_EN_BLANCO") return null;
   return FIELD_ZONE_RECTS[(value ?? "") as FieldZoneValue] ?? FIELD_ZONE_RECTS.TODO_EL_CAMPO;
 }
 

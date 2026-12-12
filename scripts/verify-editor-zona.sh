@@ -2,7 +2,8 @@
 # E2E UI LOCAL — EDITOR DE TAREA · ZONA DEL CAMPO DONDE SE HACE (Biblioteca)
 #   «que cuando pulse cualquier botón de los marcados, sea real y que el
 #    campo del dibujo sea lo que indica el botón» — petición del míster
-# · las 10 píldoras (TODO_EL_CAMPO…CARRIL_CENTRAL) con testids editor-zona-*
+# · las 11 píldoras (TODO_EL_CAMPO…CARRIL_CENTRAL + CAMPO_EN_BLANCO) con
+#   testids editor-zona-*
 # · el mini-campo DIBUJA la zona activa: overlay sombreado + etiqueta
 #   (geometría exacta en % del dibujo, FIELD_ZONE_RECTS)
 # · convención del dibujo: campo propio a la IZQUIERDA, ataque a la derecha;
@@ -10,6 +11,8 @@
 #   la parte de arriba); tres cuartos = entre medio campo y área rival
 # · el pin exacto SIGUE funcionando con el overlay puesto (pointer-events-none)
 # · cambiar de zona NO borra el pin
+# · CAMPO EN BLANCO: el dibujo queda SIN pintar, el pin sigue funcionando y
+#   volver a una zona vuelve a pintar — petición del míster
 # · SOLO-LECTURA: se abre el editor, se marca y se cierra SIN guardar — sello
 #   final: el recuento de tareas de la BD no cambia
 set -uo pipefail
@@ -77,9 +80,9 @@ ev "(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent
 sleep 2
 check "editor abierto" "$(ev "!!document.querySelector('[data-testid=editor-definicion-trabajo]')")"
 
-echo "=== 3 · Sección ZONA DEL CAMPO: 10 píldoras + mini-campo ==="
+echo "=== 3 · Sección ZONA DEL CAMPO: 11 píldoras + mini-campo ==="
 check "sección «Zona del campo donde se hace» presente" "$(ev "!!document.querySelector('[data-testid=editor-zona-seccion]')")"
-check "las 10 píldoras de zona presentes (testids editor-zona-*)" "$(ev "(()=>{const c=['TODO_EL_CAMPO','MEDIO_CAMPO','CAMPO_PROPIO','CAMPO_RIVAL','TRES_CUARTOS','AREA_PROPIA','AREA_RIVAL','BANDA_IZQUIERDA','BANDA_DERECHA','CARRIL_CENTRAL'];return c.every(x=>!!document.querySelector('[data-testid=editor-zona-'+x+']'))})()")"
+check "las 11 píldoras de zona presentes (testids editor-zona-*)" "$(ev "(()=>{const c=['TODO_EL_CAMPO','MEDIO_CAMPO','CAMPO_PROPIO','CAMPO_RIVAL','TRES_CUARTOS','AREA_PROPIA','AREA_RIVAL','BANDA_IZQUIERDA','BANDA_DERECHA','CARRIL_CENTRAL','CAMPO_EN_BLANCO'];return c.every(x=>!!document.querySelector('[data-testid=editor-zona-'+x+']'))})()")"
 check "mini-campo presente" "$(ev "!!document.querySelector('[data-testid=editor-mini-campo]')")"
 check "overlay del dibujo presente por defecto" "$(ev "!!document.querySelector('[data-testid=editor-zona-overlay]')")"
 check "zona por defecto = TODO_EL_CAMPO" "$(ev "(document.querySelector('[data-testid=editor-zona-overlay]')||{getAttribute:()=>''}).getAttribute('data-zona')==='TODO_EL_CAMPO'")"
@@ -120,7 +123,19 @@ check "pin colocado al 30% / 60% del campo" "$(ev "(()=>{const p=document.queryS
 click '[data-testid=editor-zona-CARRIL_CENTRAL]'; sleep 0.4
 check "cambiar de zona NO borra el pin" "$(ev "!!document.querySelector('[data-testid=editor-zona-pin]')")"
 
-echo "=== 7 · Cerrar SIN guardar · sello solo-lectura ==="
+echo "=== 7 · CAMPO EN BLANCO: el dibujo queda SIN pintar (petición del míster) ==="
+click '[data-testid=editor-zona-CAMPO_EN_BLANCO]'; sleep 0.4
+check "overlay del dibujo AUSENTE (campo en blanco real)" "$(ev "!document.querySelector('[data-testid=editor-zona-overlay]')")"
+check "píldora «Campo en blanco» activa (bg-brand-600)" "$(ev "(()=>{const b=document.querySelector('[data-testid=editor-zona-CAMPO_EN_BLANCO]');return !!b&&b.className.includes('bg-brand-600')&&b.className.includes('text-white')})()")"
+check "ayuda cambia a «Campo en blanco: sin zona sombreada…»" "$(ev "(document.querySelector('[data-testid=editor-zona-ayuda]')||{textContent:''}).textContent.toLowerCase().includes('campo en blanco')")"
+check "cambiar a campo en blanco NO borra el pin" "$(ev "!!document.querySelector('[data-testid=editor-zona-pin]')")"
+ev "(()=>{const el=document.querySelector('[data-testid=editor-mini-campo]');if(!el)return 'no';const r=el.getBoundingClientRect();const x=r.left+r.width*0.7,y=r.top+r.height*0.3;el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,clientX:x,clientY:y}));return 'ok'})()" >/dev/null 2>&1
+sleep 0.5
+check "pin SIGUE colocándose sobre el campo en blanco (70%/30%)" "$(ev "(()=>{const p=document.querySelector('[data-testid=editor-mini-campo]');const d=document.querySelector('[data-testid=editor-zona-pin]');if(!p||!d)return '0';const pr=p.getBoundingClientRect();const dr=d.getBoundingClientRect();const L=((dr.left+dr.width/2)-pr.left)/pr.width*100;const T=((dr.top+dr.height/2)-pr.top)/pr.height*100;return (Math.abs(L-70)<=2.5&&Math.abs(T-30)<=2.5)+'|'+L.toFixed(1)+','+T.toFixed(1)})()" | python3 -c 'import sys;print(sys.stdin.read().split("|")[0])')"
+click '[data-testid=editor-zona-AREA_RIVAL]'; sleep 0.4
+check "volver a una zona vuelve a PINTAR el overlay (ÁREA_RIVAL)" "$(ev "(document.querySelector('[data-testid=editor-zona-overlay]')||{getAttribute:()=>''}).getAttribute('data-zona')==='AREA_RIVAL'")"
+
+echo "=== 8 · Cerrar SIN guardar · sello solo-lectura ==="
 $AB key Escape >/dev/null 2>&1
 sleep 1
 if [ "$(ev "!!document.querySelector('[data-testid=editor-definicion-trabajo]')")" = "true" ]; then

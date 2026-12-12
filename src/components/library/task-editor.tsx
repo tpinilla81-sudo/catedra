@@ -5,9 +5,10 @@
 // ----------------------------------------------------------------------------
 // Ficha profesional completa con todos los metadatos de ingeniería:
 //   • Dimensiones del espacio (largo/ancho en m + nota)
-//   • Zona del campo donde se hace: 10 píldoras y el mini-campo DIBUJA la
+//   • Zona del campo donde se hace: 11 píldoras y el mini-campo DIBUJA la
 //     zona activa (sombreado + etiqueta) — «real», petición del míster —
-//     y pin exacto opcional (coordenadas 0-100)
+//     y pin exacto opcional (coordenadas 0-100). «Campo en blanco» deja el
+//     dibujo SIN pintar (petición del míster).
 //   • Jugadores mín/máx, duración, repeticiones, intensidad
 //   • Reglas de provocación / puntos de co-achéo / materiales (listas rápidas)
 //   • Fases del juego (multi-selección)
@@ -647,6 +648,9 @@ export function TaskEditor({
                 pointer-events-none para que el pin siga funcionando encima. */}
             {(() => {
               const r = fieldZoneRect(draft.fieldZoneLabel);
+              // CAMPO EN BLANCO: el dibujo queda SIN overlay (petición del
+              // míster) — el pin exacto sigue funcionando encima.
+              if (!r) return null;
               const zona = FIELD_ZONES.find((zz) => zz.value === draft.fieldZoneLabel);
               const estrecha = r.width < 30; // áreas: etiqueta anclada, no centrada
               return (
@@ -685,8 +689,10 @@ export function TaskEditor({
             )}
           </div>
           <div className="mt-1 flex items-center justify-between gap-2">
-            <p className="text-[10px] text-[#6c8070]">
-              La zona sombreada es la marcada arriba · toca el mini-campo para fijar el punto exacto (opcional).
+            <p className="text-[10px] text-[#6c8070]" data-testid="editor-zona-ayuda">
+              {draft.fieldZoneLabel === "CAMPO_EN_BLANCO"
+                ? "Campo en blanco: sin zona sombreada · toca el mini-campo para fijar el punto exacto (opcional)."
+                : "La zona sombreada es la marcada arriba · toca el mini-campo para fijar el punto exacto (opcional)."}
             </p>
             {draft.fieldZoneX && (
               <button
