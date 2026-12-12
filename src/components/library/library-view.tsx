@@ -83,6 +83,7 @@ export function LibraryView({
             canWrite={false}
             platform={platform}
             onOpenTask={(t) => setTaskDetail(t)}
+            onNewTask={() => setTaskEditor({ task: null })}
           />
         </div>
       </div>

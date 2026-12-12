@@ -25,6 +25,33 @@ export const FIELD_ZONE_VALUES: string[] = FIELD_ZONES.map((z) => z.value);
 
 export const FIELD_ZONE_DEFAULT: FieldZoneValue = "TODO_EL_CAMPO";
 
+/** Región que DIBUJA el mini-campo del editor para cada zona (porcentajes
+ *  left/top/width/height del dibujo).
+ *  Vista del mini-campo: campo PROPIO a la IZQUIERDA y ataque hacia la
+ *  derecha (misma convención que la pizarra de preparación del partido) —
+ *  parado en tu propia portería mirando al rival, tu izquierda es la banda
+ *  superior del dibujo. El "tres cuartos" es la zona de creación entre el
+ *  medio campo y el área rival. */
+export type FieldZoneRect = { left: number; top: number; width: number; height: number };
+
+export const FIELD_ZONE_RECTS: Record<FieldZoneValue, FieldZoneRect> = {
+  TODO_EL_CAMPO: { left: 0, top: 0, width: 100, height: 100 },
+  MEDIO_CAMPO: { left: 30, top: 0, width: 40, height: 100 },
+  CAMPO_PROPIO: { left: 0, top: 0, width: 50, height: 100 },
+  CAMPO_RIVAL: { left: 50, top: 0, width: 50, height: 100 },
+  TRES_CUARTOS: { left: 50, top: 0, width: 34, height: 100 },
+  AREA_PROPIA: { left: 0, top: 25, width: 16, height: 50 },
+  AREA_RIVAL: { left: 84, top: 25, width: 16, height: 50 },
+  BANDA_IZQUIERDA: { left: 0, top: 0, width: 100, height: 32 },
+  BANDA_DERECHA: { left: 0, top: 68, width: 100, height: 32 },
+  CARRIL_CENTRAL: { left: 0, top: 32, width: 100, height: 36 },
+};
+
+/** Región del dibujo para una zona guardada (valores históricos raros → todo). */
+export function fieldZoneRect(value: string | null | undefined): FieldZoneRect {
+  return FIELD_ZONE_RECTS[(value ?? "") as FieldZoneValue] ?? FIELD_ZONE_RECTS.TODO_EL_CAMPO;
+}
+
 /** Etiqueta legible de una zona guardada (soporta valores históricos raros). */
 export function fieldZoneLabel(value: string | null | undefined): string {
   if (!value) return "Sin zona";

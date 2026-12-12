@@ -17,7 +17,7 @@ export default async function TareasPage() {
   } as unknown as Parameters<typeof TareasFactoryView>[0]["data"];
 
   return (
-    <AppShell active="tasks" userName={user.name} role={user.role}>
+    <AppShell active="tareas" userName={user.name} role={user.role}>
       <TareasFactoryView data={data} role={user.role} />
     </AppShell>
   );

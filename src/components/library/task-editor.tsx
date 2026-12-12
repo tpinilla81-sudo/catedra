@@ -5,6 +5,9 @@
 // ----------------------------------------------------------------------------
 // Ficha profesional completa con todos los metadatos de ingeniería:
 //   • Dimensiones del espacio (largo/ancho en m + nota)
+//   • Zona del campo donde se hace: 10 píldoras y el mini-campo DIBUJA la
+//     zona activa (sombreado + etiqueta) — «real», petición del míster —
+//     y pin exacto opcional (coordenadas 0-100)
 //   • Jugadores mín/máx, duración, repeticiones, intensidad
 //   • Reglas de provocación / puntos de co-achéo / materiales (listas rápidas)
 //   • Fases del juego (multi-selección)
@@ -41,7 +44,7 @@ import type { SPNode, TaskCard } from "@/components/library/types";
 import type { Animacion } from "@/lib/animaciones-ejercicio";
 import { TacticalAnimationBuilder } from "@/components/library/tactical-animation-builder";
 import { useToast } from "@/hooks/use-toast";
-import { FIELD_ZONES } from "@/lib/field-zone";
+import { FIELD_ZONES, fieldZoneRect } from "@/lib/field-zone";
 import {
   ETAPAS_FORMACION,
   LEVEL3_BLOQUES,
@@ -601,7 +604,7 @@ export function TaskEditor({
         />
 
         {/* ---------- Zona del campo donde se hace (petición del míster) ---------- */}
-        <div className="mt-3 rounded-2xl bg-cream-dark/70 px-3 py-2.5">
+        <div className="mt-3 rounded-2xl bg-cream-dark/70 px-3 py-2.5" data-testid="editor-zona-seccion">
           <p className="text-[10px] font-bold text-[#6c8070] uppercase tracking-widest">
             Zona del campo donde se hace
           </p>
@@ -612,6 +615,7 @@ export function TaskEditor({
                 <button
                   key={z.value}
                   type="button"
+                  data-testid={`editor-zona-${z.value}`}
                   title={z.hint}
                   onClick={() => set("fieldZoneLabel", z.value)}
                   className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
@@ -626,9 +630,11 @@ export function TaskEditor({
             })}
           </div>
 
-          {/* Mini-campo: pin exacto (opcional) */}
+          {/* Mini-campo: DIBUJA la zona activa (real, petición del míster)
+              y encima acepta el pin exacto opcional */}
           <div
             onClick={handlePinField}
+            data-testid="editor-mini-campo"
             style={{ touchAction: "manipulation" }}
             className="relative mt-2.5 aspect-[16/10] w-full cursor-crosshair overflow-hidden rounded-xl border-2 border-[#4c7a55] bg-[#e8f1e2]"
           >
@@ -637,8 +643,42 @@ export function TaskEditor({
             <div className="pointer-events-none absolute left-1/2 top-2 bottom-2 w-px bg-[#4c7a55]/50" />
             <div className="pointer-events-none absolute left-2 top-1/2 h-12 w-7 -translate-y-1/2 border-y border-r border-[#4c7a55]/50" />
             <div className="pointer-events-none absolute right-2 top-1/2 h-12 w-7 -translate-y-1/2 border-y border-l border-[#4c7a55]/50" />
+            {/* El dibujo responde al botón de zona activo: sombreado + etiqueta.
+                pointer-events-none para que el pin siga funcionando encima. */}
+            {(() => {
+              const r = fieldZoneRect(draft.fieldZoneLabel);
+              const zona = FIELD_ZONES.find((zz) => zz.value === draft.fieldZoneLabel);
+              const estrecha = r.width < 30; // áreas: etiqueta anclada, no centrada
+              return (
+                <div
+                  data-testid="editor-zona-overlay"
+                  data-zona={draft.fieldZoneLabel}
+                  aria-hidden
+                  className="pointer-events-none absolute rounded-lg border-2 border-brand-600/80 bg-brand-600/25 shadow-inner transition-all duration-200"
+                  style={{
+                    left: `${r.left}%`,
+                    top: `${r.top}%`,
+                    width: `${r.width}%`,
+                    height: `${r.height}%`,
+                  }}
+                >
+                  <span
+                    className={`absolute whitespace-nowrap rounded-full bg-white/95 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-brand-600 shadow ${
+                      estrecha
+                        ? r.left < 50
+                          ? "left-0.5 top-1/2 -translate-y-1/2"
+                          : "right-0.5 top-1/2 -translate-y-1/2"
+                        : "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+                    }`}
+                  >
+                    {zona?.label ?? "Todo el campo"}
+                  </span>
+                </div>
+              );
+            })()}
             {draft.fieldZoneX && draft.fieldZoneY && (
               <div
+                data-testid="editor-zona-pin"
                 className="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-brand-600 shadow"
                 style={{ left: `${draft.fieldZoneX}%`, top: `${draft.fieldZoneY}%` }}
               />
@@ -646,7 +686,7 @@ export function TaskEditor({
           </div>
           <div className="mt-1 flex items-center justify-between gap-2">
             <p className="text-[10px] text-[#6c8070]">
-              Toca el mini-campo para marcar el punto exacto (opcional).
+              La zona sombreada es la marcada arriba · toca el mini-campo para fijar el punto exacto (opcional).
             </p>
             {draft.fieldZoneX && (
               <button
