@@ -13,6 +13,7 @@ import { LibraryView } from "@/components/library/library-view";
 import type { LibraryData, RecipeLink, SPNode, TaskCard } from "@/components/library/types";
 import { requireTenantContext } from "@/lib/session";
 import { parseAnimacionGuardada } from "@/lib/animacion-guardada";
+import { normalizeEquipment } from "@/lib/training-gear";
 import { deriveLevel3Ids } from "@/lib/task-taxonomy";
 
 export const dynamic = "force-dynamic";
@@ -114,6 +115,7 @@ export default async function LibraryPage() {
     rulesOfProvocation: t.rulesOfProvocation,
     coachingPoints: t.coachingPoints,
     materials: t.materials,
+    equipment: normalizeEquipment(t.equipment) ?? [],
     diagramUrl: t.diagramUrl,
     // Pizarra personalizada: se valida UNA vez aquí (RSC); si el JSON no es
     // recuperable, la tarjeta cae a la plantilla determinista sin romper nada.

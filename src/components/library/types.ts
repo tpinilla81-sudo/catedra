@@ -8,6 +8,7 @@
 // ============================================================================
 
 import type { Animacion } from "@/lib/animaciones-ejercicio";
+import type { TaskEquipment } from "@/lib/training-gear";
 
 export type RecipeLink = {
   subPrincipleId: string;
@@ -54,6 +55,8 @@ export type TaskCard = {
   rulesOfProvocation: string[];
   coachingPoints: string[];
   materials: string[];
+  /** Herramientas del entrenamiento (catálogo TRAINING_GEAR con cantidades) */
+  equipment: TaskEquipment[];
   diagramUrl: string | null;
   /** Familia de la TAXONOMÍA OFICIAL (src/lib/task-taxonomy.ts) · null = sin clasificar */
   family: string | null;

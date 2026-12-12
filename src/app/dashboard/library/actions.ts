@@ -27,6 +27,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { GamePhase, User } from "@prisma/client";
 import { FIELD_ZONE_DEFAULT, FIELD_ZONE_VALUES } from "@/lib/field-zone";
+import { normalizeEquipment, type TaskEquipment } from "@/lib/training-gear";
 import { getSessionUser } from "@/lib/session";
 import { createTenantClient } from "@/lib/tenant";
 import { db } from "@/lib/db";
@@ -96,6 +97,8 @@ export type TaskInput = {
   rulesOfProvocation: string[];
   coachingPoints: string[];
   materials: string[];
+  /** Herramientas del entrenamiento (catálogo TRAINING_GEAR con cantidades) */
+  equipment: TaskEquipment[];
   diagramUrl: string | null;
   /** Pizarra animada diseñada por el míster (Animacion del builder) · null = sin pizarra propia */
   animationData?: unknown;
@@ -337,6 +340,9 @@ export async function saveTask(input: TaskInput): Promise<ActionResult> {
     return fail("La URL del vídeo debe empezar por http:// o https://");
   if (!rules || !points || !materials)
     return fail("Las listas de reglas, puntos y materiales no son válidas.");
+  const equipment = normalizeEquipment(input.equipment);
+  if (equipment === null)
+    return fail("Las herramientas no son válidas (código del catálogo + cantidad 1-99).");
 
   // ---------- Recetas: validar visibilidad, deduplicar y acotar ----------
   const rawRecipes = Array.isArray(input.recipes) ? input.recipes.slice(0, 12) : [];
@@ -402,6 +408,7 @@ export async function saveTask(input: TaskInput): Promise<ActionResult> {
     rulesOfProvocation: rules as never,
     coachingPoints: points as never,
     materials: materials as never,
+    equipment: equipment as never,
     diagramUrl,
     animationData: animationData as never,
   };
@@ -516,6 +523,7 @@ export async function duplicateTaskToClub(id: string): Promise<ActionResult> {
       rulesOfProvocation: row.rulesOfProvocation,
       coachingPoints: row.coachingPoints,
       materials: row.materials,
+      equipment: row.equipment ?? undefined,
       diagramUrl: row.diagramUrl,
       animationData: row.animationData ?? undefined,
       createdById: user.id,

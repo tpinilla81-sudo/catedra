@@ -17,6 +17,7 @@
 // ============================================================================
 
 import { fieldZoneLabel } from "@/lib/field-zone";
+import { gearLabel } from "@/lib/training-gear";
 import { INTENSITY_META, PHASE_META, normalizeName } from "@/lib/taxonomy";
 import { taskLevel3Meta } from "@/lib/task-taxonomy";
 import type { TaskCard } from "@/components/library/types";
@@ -33,6 +34,7 @@ export function taskHaystack(t: TaskCard): string {
     ...t.rulesOfProvocation,
     ...t.coachingPoints,
     ...t.materials,
+    ...t.equipment.map((e) => `${gearLabel(e.code)} ×${e.qty}`),
   ];
   for (const id of t.nivel3Ids) {
     const m = taskLevel3Meta(id);

@@ -31,6 +31,7 @@ import {
 } from "@/lib/library-access";
 import { ANIM_LIMITES, parseAnimacionGuardada } from "@/lib/animacion-guardada";
 import { FIELD_ZONE_DEFAULT, FIELD_ZONE_VALUES } from "@/lib/field-zone";
+import { normalizeEquipment } from "@/lib/training-gear";
 import { ETAPAS_FORMACION, TASK_TAXONOMY_LEVEL3, deriveLevel3Ids } from "@/lib/task-taxonomy";
 
 type DbT = ReturnType<typeof createTenantClient>;
@@ -268,6 +269,18 @@ export function normalizeTaskPayload(
     if (!materials) return { error: json400("La lista de materiales no es válida.") };
     data.materials = materials;
   }
+
+  // ---------- Herramientas del entrenamiento (petición del míster: conos,
+  // vallas, balones, picas, escaleras… catálogo TRAINING_GEAR con cantidades) ----------
+  if (!partial || has("equipment")) {
+    const gear = normalizeEquipment(has("equipment") ? body.equipment : []);
+    if (gear === null) {
+      return {
+        error: json400("Las herramientas no son válidas (código del catálogo + cantidad 1-99)."),
+      };
+    }
+    data.equipment = gear;
+  }
   if (!partial || has("diagramUrl")) {
     const diagramUrl = optStr(body.diagramUrl, 300);
     if (diagramUrl && !/^https?:\/\//i.test(diagramUrl)) {
@@ -387,6 +400,7 @@ export function taskJSON(row: TaskWithRecipes) {
     rulesOfProvocation: row.rulesOfProvocation,
     coachingPoints: row.coachingPoints,
     materials: row.materials,
+    equipment: normalizeEquipment(row.equipment) ?? [],
     diagramUrl: row.diagramUrl,
     animationData: row.animationData ?? null,
     subPrinciples: row.subPrinciples?.map((r) => ({

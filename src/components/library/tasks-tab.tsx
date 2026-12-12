@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { fieldZoneLabel } from "@/lib/field-zone";
+import { equipmentChips } from "@/lib/training-gear";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -570,6 +571,9 @@ export function TaskDetailSheet({
             <div className="space-y-4 mt-5 rounded-3xl bg-cream-dark/40 border border-cream-border p-4">
               <ChipList title="Reglas de provocación" items={task.rulesOfProvocation} numbered />
               <ChipList title="Puntos de co-achéo" items={task.coachingPoints} />
+              {task.equipment.length > 0 && (
+                <ChipList title="Herramientas del entrenamiento" items={equipmentChips(task.equipment)} />
+              )}
               <ChipList title="Materiales" items={task.materials} />
               {task.diagramUrl && (
                 <p className="text-xs">

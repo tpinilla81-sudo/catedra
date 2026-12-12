@@ -12,6 +12,7 @@ import { LibraryView } from "@/components/library/library-view";
 import type { LibraryData, RecipeLink, SPNode, TaskCard } from "@/components/library/types";
 import { requirePlatformContext } from "@/lib/session";
 import { parseAnimacionGuardada } from "@/lib/animacion-guardada";
+import { normalizeEquipment } from "@/lib/training-gear";
 
 export const dynamic = "force-dynamic";
 
@@ -97,6 +98,7 @@ export default async function CatedraPage() {
     rulesOfProvocation: t.rulesOfProvocation,
     coachingPoints: t.coachingPoints,
     materials: t.materials,
+    equipment: normalizeEquipment(t.equipment) ?? [],
     diagramUrl: t.diagramUrl,
     animationData: parseAnimacionGuardada(t.animationData),
     createdByName: t.createdBy?.name ?? null,

@@ -47,6 +47,7 @@ import type { Animacion } from "@/lib/animaciones-ejercicio";
 import { TacticalAnimationBuilder } from "@/components/library/tactical-animation-builder";
 import { useToast } from "@/hooks/use-toast";
 import { FIELD_ZONES, fieldZoneRect } from "@/lib/field-zone";
+import { TRAINING_GEAR, equipmentChips, type TaskEquipment } from "@/lib/training-gear";
 import {
   ETAPAS_FORMACION,
   LEVEL3_BLOQUES,
@@ -87,6 +88,8 @@ type Draft = {
   rules: string[];
   points: string[];
   materials: string[];
+  /** Herramientas del entrenamiento: catálogo TRAINING_GEAR con cantidades */
+  equipment: TaskEquipment[];
   diagramUrl: string;
   /** Pizarra animada personalizada (null = sin pizarra propia) */
   animationData: Animacion | null;
@@ -120,6 +123,7 @@ function initialDraft(task: TaskCard | null): Draft {
     rules: task ? [...task.rulesOfProvocation] : [],
     points: task ? [...task.coachingPoints] : [],
     materials: task ? [...task.materials] : [],
+    equipment: task?.equipment ? [...task.equipment] : [],
     diagramUrl: task?.diagramUrl ?? "",
     animationData: task?.animationData ?? null,
     recipes: task
@@ -204,6 +208,87 @@ function ListEditor({
           <Plus className="w-5 h-5" aria-hidden />
         </Button>
       </div>
+    </div>
+  );
+}
+
+// ---------- HERRAMIENTAS DEL ENTRENAMIENTO (petición del míster) ----------
+// Paleta con cantidades del catálogo TRAINING_GEAR: conos, vallas, balones,
+// picas, escaleras… «todo lo necesario para configurar una tarea». Cada
+// herramienta lleva + / − (cantidad 1-99); 0 la quita de la tarea.
+
+function GearPicker({
+  items,
+  onChange,
+}: {
+  items: TaskEquipment[];
+  onChange: (items: TaskEquipment[]) => void;
+}) {
+  const qtyOf = (code: string) => items.find((e) => e.code === code)?.qty ?? 0;
+
+  function bump(code: string, delta: number) {
+    const cur = qtyOf(code);
+    const next = Math.min(99, Math.max(0, cur + delta));
+    if (next === cur) return;
+    const rest = items.filter((e) => e.code !== code);
+    // Orden del catálogo SIEMPRE: la paleta nunca se desordena.
+    const ordered = TRAINING_GEAR.filter(
+      (g) => g.value === code || rest.some((e) => e.code === g.value),
+    ).map((g) => ({ code: g.value, qty: g.value === code ? next : (qtyOf(g.value) || 0) }));
+    onChange(ordered.filter((e) => e.qty > 0));
+  }
+
+  return (
+    <div className="rounded-2xl bg-cream-dark/60 p-3" data-testid="editor-gear-seccion">
+      <div className="flex flex-wrap gap-1.5">
+        {TRAINING_GEAR.map((g) => {
+          const qty = qtyOf(g.value);
+          const active = qty > 0;
+          return (
+            <span
+              key={g.value}
+              data-testid={`editor-gear-${g.value}`}
+              className={`inline-flex items-center gap-0.5 rounded-full border pl-1 pr-2 py-0.5 text-xs font-bold transition ${
+                active
+                  ? "border-brand-600 bg-brand-600 text-white"
+                  : "border-cream-border-strong bg-cream text-[#3d5844]"
+              }`}
+            >
+              <button
+                type="button"
+                data-testid={`editor-gear-${g.value}-menos`}
+                onClick={() => bump(g.value, -1)}
+                aria-label={`Quitar una unidad de ${g.label}`}
+                className={`h-7 w-7 rounded-full flex items-center justify-center text-base leading-none ${
+                  active ? "hover:bg-white/20" : "text-[#8a9a8d] hover:bg-brand-600/10 hover:text-brand-600"
+                }`}
+              >
+                −
+              </button>
+              <span className="min-w-[28px] text-center whitespace-nowrap">
+                {g.label}
+                {active ? ` ×${qty}` : ""}
+              </span>
+              <button
+                type="button"
+                data-testid={`editor-gear-${g.value}-mas`}
+                onClick={() => bump(g.value, 1)}
+                aria-label={`Añadir una unidad de ${g.label}`}
+                className={`h-7 w-7 rounded-full flex items-center justify-center text-base leading-none ${
+                  active ? "hover:bg-white/20" : "text-brand-600 hover:bg-brand-600/10"
+                }`}
+              >
+                +
+              </button>
+            </span>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-[10px] text-[#6c8070]" data-testid="editor-gear-resumen">
+        {items.length
+          ? `Material de la tarea: ${equipmentChips(items).join(" · ")}`
+          : "Toca + para marcar lo que necesita la tarea: conos, vallas, balones, picas, escaleras…"}
+      </p>
     </div>
   );
 }
@@ -352,6 +437,7 @@ export function TaskEditor({
       rulesOfProvocation: draft.rules,
       coachingPoints: draft.points,
       materials: draft.materials,
+      equipment: draft.equipment,
       diagramUrl: draft.diagramUrl,
       // La pizarra viaja con la ficha: guardar la tarea guarda la animación
       animationData: draft.animationData,
@@ -871,6 +957,9 @@ export function TaskEditor({
           items={draft.points}
           onChange={(items) => set("points", items)}
         />
+
+        <SectionTitle>Herramientas del entrenamiento</SectionTitle>
+        <GearPicker items={draft.equipment} onChange={(items) => set("equipment", items)} />
 
         <SectionTitle>Materiales</SectionTitle>
         <ListEditor
