@@ -7,26 +7,26 @@ import type { Role } from "@/types/auth";
 import { canWriteCatedra, canWriteClubContent } from "@/utils/permissions";
 import type { LibraryData, TaskCard } from "@/components/library/types";
 import { TaskEditor } from "@/components/library/task-editor";
-import { TASK_TAXONOMY, TASK_FAMILY_IDS, TASK_FAMILY_COUNT } from "@/lib/task-taxonomy";
+import { TASK_TAXONOMY, TASK_FAMILY_COUNT, canonicalFamilyId } from "@/lib/task-taxonomy";
 
 // ============================================================================
-// TALLER DE TAREAS — LANZADOR A GOLPE DE VISTA
+// TALLER DE TAREAS — LANZADOR A GOLPE DE VISTA, CLASIFICACIÓN PRINCIPAL = FORMAS
 // ----------------------------------------------------------------------------
-// Petición del míster (captura del Taller): «me parece muy complicada y
-// extensa. debe ser más sencilla, a golpe de vista, ya que son accesos a la
-// creación de la tarea pero ya desde su clasificación». La clasificación pasa
-// de página explicativa a LANZADOR: fuera el banner «Fabricación de tareas»,
-// fuera los textos largos, fuera las tarjetas grandes con descriptor y botón
-// «Generar en esta familia». Ahora: 5 filas compactas (Físicas · Técnicas ·
-// Tácticas · Psicológicas · Integradas o Globales — los mismos nombres de
-// bloque que el árbol de la Biblioteca) y un chip pequeño por familia oficial.
+// Petición del míster (mapa de su método): «la clasificación principal es la
+// integrada globales. las demás están dentro de cada una de estas». El
+// lanzador sigue siendo compacto (a golpe de vista, accesos directos a la
+// creación) pero AHORA ORDENA COMO EL MÉTODO: 7 filas = las 7 FORMAS
+// INTEGRADAS O GLOBALES (Juegos de posición · Conservación · Rondos ·
+// Reducidos · Condicionados · Situaciones reales · Balón parado — el mismo
+// orden que el mapa y que el árbol de la Biblioteca) y DENTRO de cada fila
+// sus 4 chips de dimensión (Físicas · Técnicas · Tácticas · Psicológicas).
 // EL CHIP ENTERO ES EL BOTÓN: un clic abre el editor YA clasificado
-// (presetFamily con id oficial). El descriptor de cada familia pasa al
-// tooltip (hover), el contador de tareas REAL viaja dentro del chip.
-// Las tareas aún sin familia quedan en UN único chip rojo arriba que
-// despliega sus títulos a un clic para clasificarlas (abre el editor de esa
-// tarea — se clasifica al editarla); no hay puerta de creación sin familia.
-// Los botones sueltos «Nueva tarea» / «Fabricar tarea» siguen sin existir.
+// (presetFamily <FORMA>_<DIM>). El descriptor va al tooltip (hover) y el
+// contador de tareas REAL viaja dentro del chip. Las tareas aún sin familia
+// (o con familia legacy sin lugar inequívoco) quedan en UN único chip rojo
+// arriba que despliega sus títulos a un clic para clasificarlas (abre el
+// editor de esa tarea — se clasifica al editarla). Los botones sueltos
+// «Nueva tarea» / «Fabricar tarea» siguen sin existir.
 // ============================================================================
 
 export function TareasFactoryView({
@@ -47,17 +47,20 @@ export function TareasFactoryView({
 
   // Conteo REAL de tareas por familia oficial (los mismos números que pinta
   // el árbol de la Biblioteca: propia + Cátedra, según el tenant guard).
-  const { map, fuera, sinFamilia } = useMemo(() => {
+  // Las familias legacy se canonicalizan EN LECTURA (canonicalFamilyId) para
+  // que una tarea guardada con id antiguo cuente en su lugar nuevo.
+  const { map, sinFamilia } = useMemo(() => {
     const m = new Map<string, number>();
     const sin: TaskCard[] = [];
     for (const t of data.tasks) {
-      if (t.family && TASK_FAMILY_IDS.has(t.family)) {
-        m.set(t.family, (m.get(t.family) ?? 0) + 1);
+      const fam = canonicalFamilyId(t.family);
+      if (fam) {
+        m.set(fam, (m.get(fam) ?? 0) + 1);
       } else {
         sin.push(t);
       }
     }
-    return { map: m, fuera: sin.length, sinFamilia: sin };
+    return { map: m, sinFamilia: sin };
   }, [data.tasks]);
 
   const openCreate = (presetFamily?: string) => {
@@ -115,20 +118,21 @@ export function TareasFactoryView({
               {/* Línea única: sin banners ni textos largos */}
               <div className="flex items-center justify-between gap-2 flex-wrap px-1">
                 <p className="text-[10px] font-black uppercase tracking-widest text-[#6c8070] inline-flex items-center gap-1.5">
-                  <ListTree className="w-3.5 h-3.5" aria-hidden /> Crea desde tu familia
+                  <ListTree className="w-3.5 h-3.5" aria-hidden /> Crea desde la clasificación
                 </p>
                 <p
                   className="text-[11px] font-semibold text-[#6c8070]"
                   data-testid="factory-clasificacion-sub"
                 >
-                  La misma clasificación que la Biblioteca · {TASK_TAXONOMY.length} categorías ·{" "}
-                  {TASK_FAMILY_COUNT} familias oficiales · toca una familia y el editor se abre
-                  ya clasificado
+                  La misma clasificación que la Biblioteca ·{" "}
+                  {TASK_TAXONOMY.length} formas integradas o globales · {TASK_FAMILY_COUNT} familias
+                  (las 4 dimensiones dentro de cada forma) · toca una familia y el editor se abre ya
+                  clasificado
                 </p>
               </div>
 
               {/* ---------- Sin familia: UN chip rojo, lista a un clic ---------- */}
-              {fuera > 0 && (
+              {sinFamilia.length > 0 && (
                 <div>
                   <button
                     type="button"
@@ -138,7 +142,7 @@ export function TareasFactoryView({
                     data-testid="factory-sin-familia"
                     className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-500/20 transition"
                   >
-                    Sin familia · {fuera}
+                    Sin familia · {sinFamilia.length}
                     <ChevronDown
                       className={`w-3.5 h-3.5 transition ${sinFamiliaAbierto ? "rotate-180" : ""}`}
                       aria-hidden
@@ -165,15 +169,15 @@ export function TareasFactoryView({
                 </div>
               )}
 
-              {/* ---------- Clasificación oficial: 5 filas compactas ---------- */}
+              {/* ---------- Clasificación principal: 7 formas, dimensiones dentro ---------- */}
               {TASK_TAXONOMY.map((cat) => (
                 <div
                   key={cat.id}
                   className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5"
                   data-testid={`factory-cat-${cat.id}`}
                 >
-                  <p className="w-full sm:w-auto sm:min-w-[11rem] text-[11px] font-black uppercase tracking-widest text-[#3d5844] inline-flex items-center gap-1.5 px-1">
-                    <span aria-hidden>{cat.emoji}</span> {cat.label.replace(/^Tareas /, "")}
+                  <p className="w-full sm:w-auto sm:min-w-[13rem] text-[11px] font-black uppercase tracking-widest text-[#3d5844] inline-flex items-center gap-1.5 px-1">
+                    <span aria-hidden>{cat.emoji}</span> {cat.label}
                   </p>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {cat.families.map((fam) => {
@@ -182,7 +186,7 @@ export function TareasFactoryView({
                         <button
                           key={fam.id}
                           type="button"
-                          title={`${fam.name} — ${fam.descriptor}`}
+                          title={`${cat.label} · ${fam.name} — ${fam.descriptor}`}
                           onClick={() => openCreate(fam.id)}
                           data-testid={`factory-familia-${fam.id}`}
                           className="inline-flex items-center gap-1.5 rounded-full border border-cream-border bg-white px-3 py-1.5 text-xs font-bold text-[#3d5844] hover:border-brand-600 hover:bg-brand-600/5 hover:text-brand-700 transition"

@@ -32,7 +32,7 @@ import {
 import { ANIM_LIMITES, parseAnimacionGuardada } from "@/lib/animacion-guardada";
 import { FIELD_ZONE_DEFAULT, FIELD_ZONE_VALUES } from "@/lib/field-zone";
 import { normalizeEquipment } from "@/lib/training-gear";
-import { ETAPAS_FORMACION, TASK_TAXONOMY_LEVEL3, deriveLevel3Ids } from "@/lib/task-taxonomy";
+import { ETAPAS_FORMACION, TASK_TAXONOMY_LEVEL3, canonicalFamilyId, deriveLevel3Ids } from "@/lib/task-taxonomy";
 
 type DbT = ReturnType<typeof createTenantClient>;
 
@@ -376,8 +376,9 @@ export function taskJSON(row: TaskWithRecipes) {
     id: row.id,
     clubId: row.clubId,
     title: row.title,
-    // Familia oficial Nivel 2 (TASK_TAXONOMY): null si aún está sin clasificar
-    family: row.family,
+    // Familia oficial vigente (7 formas × 4 dimensiones): los ids legacy se
+    // canonicalizan EN LECTURA; null si aún está sin clasificar
+    family: canonicalFamilyId(row.family),
     objective: row.objective,
     description: row.objective, // alias API (entrada y salida simétricas)
     phases: row.phases,

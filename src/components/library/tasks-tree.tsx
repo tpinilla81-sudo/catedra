@@ -16,9 +16,8 @@ import {
   RELEVANCE_META,
 } from "@/lib/taxonomy";
 import {
-  LEVEL3_BLOQUES,
-  TASK_TAXONOMY_LEVEL3,
-  deriveLevel3Ids,
+  TASK_TAXONOMY,
+  canonicalFamilyId,
 } from "@/lib/task-taxonomy";
 import type { TaskCard } from "@/components/library/types";
 import { highlightRanges } from "@/lib/task-search";
@@ -210,24 +209,11 @@ function TreeBranch({
   );
 }
 
-const INTEGRATED_BLOCK = "Integradas o Globales";
-
-// Emojis de los 5 bloques del árbol — los mismos de TASK_TAXONOMY (Biblioteca)
-const BLOQUE_EMOJI: Record<string, string> = {
-  "Físicas": "⚡",
-  "Técnicas": "⚽",
-  "Tácticas": "🛡️",
-  "Psicológicas": "🧠",
-  "Integradas o Globales": "🔥",
-};
-
-function normalizeName(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-}
+// Clasificación PRINCIPAL (mapa del método): las 7 FORMAS integradas o
+// globales son el primer nivel y las 4 dimensiones (Físicas · Técnicas ·
+// Tácticas · Psicológicas) viven DENTRO de cada forma — el árbol ya no
+// organiza por los 5 bloques antiguos sino por Task.family canonicalizada
+// (la misma clasificación que el lanzador de Tareas y que el editor).
 
 export function TasksTree({
   tasks,
@@ -240,9 +226,21 @@ export function TasksTree({
   filtersActive: boolean;
   tokens?: string[];
 }) {
-  const [expanded, setExpanded] = useState<Set<string>>(
-    () => new Set(["cls", `blk:${INTEGRATED_BLOCK}`]),
-  );
+  const [expanded, setExpanded] = useState<Set<string>>(() => {
+    const init = new Set<string>(["cls"]);
+    // Se abren por defecto SOLO las formas con tareas (a golpe de vista:
+    // 7 filas compactas con conteo; el interior se abre al tocarlas).
+    for (const cat of TASK_TAXONOMY) {
+      if (
+        tasks.some((t) => {
+          const fam = canonicalFamilyId(t.family);
+          return !!fam && cat.families.some((f) => f.id === fam);
+        })
+      )
+        init.add(`forma:${cat.id}`);
+    }
+    return init;
+  });
 
   const toggle = (id: string) =>
     setExpanded((prev) => {
@@ -252,106 +250,41 @@ export function TasksTree({
       return next;
     });
 
-  const integratedCategories = useMemo(() => {
-    const baseCats = TASK_TAXONOMY_LEVEL3.filter(
-      (c) => c.bloque === INTEGRATED_BLOCK,
-    );
-    const hasBalonParado = baseCats.some(
-      (c) =>
-        normalizeName(c.nombre) === "balon parado" ||
-        normalizeName(c.id) === "balon-parado" ||
-        normalizeName(c.id) === "balon_parado",
-    );
-
-    if (hasBalonParado) return baseCats;
-
-    const matchingTaxonomyCat = TASK_TAXONOMY_LEVEL3.find(
-      (c) =>
-        normalizeName(c.nombre) === "balon parado" ||
-        normalizeName(c.id) === "balon-parado" ||
-        normalizeName(c.id) === "balon_parado",
-    );
-
-    return [
-      ...baseCats,
-      matchingTaxonomyCat ?? {
-        id: "balon-parado",
-        nombre: "Balón parado",
-        bloque: INTEGRATED_BLOCK,
-      },
-    ];
-  }, []);
-
   const expandAll = () =>
     setExpanded(
       new Set([
         "cls",
-        ...LEVEL3_BLOQUES.map((b) => `blk:${b}`),
-        ...TASK_TAXONOMY_LEVEL3.map((c) => `cat:${c.id}`),
-        ...integratedCategories.map((c) => `cat:${c.id}`),
+        ...TASK_TAXONOMY.map((c) => `forma:${c.id}`),
+        ...TASK_TAXONOMY.flatMap((c) => c.families.map((f) => `cat:${f.id}`)),
         "unc",
       ]),
     );
 
   const collapseAll = () => setExpanded(new Set(["cls"]));
 
-  const classified = useMemo(
-    () =>
-      tasks.map((t) => ({
-        task: t,
-        ids:
-          t.nivel3Ids.length > 0
-            ? t.nivel3Ids
-            : deriveLevel3Ids(
-                t.nivel3Ids,
-                t.family,
-                `${t.title} ${t.objective}`,
-              ),
-      })),
-    [tasks],
-  );
-
-  const byCat = useMemo(() => {
+  // Cada tarea cae en UNA familia oficial (forma × dimensión) vía su
+  // Task.family canonicalizada — sin familia reconocible → «Sin clasificar».
+  const byFam = useMemo(() => {
     const map = new Map<string, TaskCard[]>();
     const unclassified: TaskCard[] = [];
-    for (const { task, ids } of classified) {
-      if (ids.length === 0) {
-        unclassified.push(task);
+    for (const t of tasks) {
+      const fam = canonicalFamilyId(t.family);
+      if (!fam) {
+        unclassified.push(t);
         continue;
       }
-      for (const id of ids) {
-        const list = map.get(id);
-        if (list) list.push(task);
-        else map.set(id, [task]);
-      }
+      const list = map.get(fam);
+      if (list) list.push(t);
+      else map.set(fam, [t]);
     }
     return { map, unclassified };
-  }, [classified]);
+  }, [tasks]);
 
   const open = (id: string) => filtersActive || expanded.has(id);
-  const allOpen = LEVEL3_BLOQUES.every((b) => expanded.has(`blk:${b}`));
-  const catCount = (id: string) => byCat.map.get(id)?.length ?? 0;
+  const allOpen = TASK_TAXONOMY.every((c) => expanded.has(`forma:${c.id}`));
+  const famCount = (id: string) => byFam.map.get(id)?.length ?? 0;
 
-  // Los 5 BLOQUES oficiales de la clasificación (la misma que Biblioteca):
-  // Físicas · Técnicas · Tácticas · Psicológicas · Integradas o Globales.
-  // Antes el árbol SOLO pintaba Integradas — las tareas de las otras familias
-  // (Pase y Control, Fuerza, ABP…) eran INVISIBLES en el árbol.
-  const catsOfBloque = (bloque: string) =>
-    bloque === INTEGRATED_BLOCK
-      ? integratedCategories
-      : TASK_TAXONOMY_LEVEL3.filter((c) => c.bloque === bloque);
-
-  const blockCount = (bloque: string) => {
-    const uniqueIds = new Set<string>();
-    for (const cat of catsOfBloque(bloque)) {
-      for (const t of byCat.map.get(cat.id) ?? []) {
-        uniqueIds.add(t.id);
-      }
-    }
-    return uniqueIds.size;
-  };
-
-  const showUnclassified = byCat.unclassified.length > 0;
+  const showUnclassified = byFam.unclassified.length > 0;
   const hideEmpty = filtersActive;
 
   return (
@@ -389,7 +322,8 @@ export function TasksTree({
               Tareas de entrenamiento en fútbol
             </p>
             <p className="text-[11px] font-semibold text-[#6c8070]">
-              {classified.length} tarea{classified.length === 1 ? "" : "s"} en el catálogo · organización oficial por clasificación general
+              {tasks.length} tarea{tasks.length === 1 ? "" : "s"} en el catálogo · clasificación oficial:{" "}
+              {TASK_TAXONOMY.length} formas integradas o globales → dimensión dentro de cada forma
             </p>
           </div>
         </div>
@@ -399,66 +333,70 @@ export function TasksTree({
           depth={0}
           row={{
             label: "1. CLASIFICACIÓN GENERAL",
-            count: classified.length,
+            count: tasks.length,
             open: open("cls"),
             onToggle: () => toggle("cls"),
             children: (
               <div className="space-y-1.5 pt-1.5">
-                {LEVEL3_BLOQUES.map((bloque) => {
-                  const blockN = blockCount(bloque);
-                  const cats = hideEmpty
-                    ? catsOfBloque(bloque).filter((c) => catCount(c.id) > 0)
-                    : catsOfBloque(bloque);
-                  if (hideEmpty && blockN === 0) return null;
+                {TASK_TAXONOMY.map((cat) => {
+                  const formaN = cat.families.reduce(
+                    (n, f) => n + famCount(f.id),
+                    0,
+                  );
+                  const fams = hideEmpty
+                    ? cat.families.filter((f) => famCount(f.id) > 0)
+                    : cat.families;
+                  if (hideEmpty && formaN === 0) return null;
                   return (
-                    <TreeBranch
-                      key={bloque}
-                      depth={1}
-                      row={{
-                        label: `${BLOQUE_EMOJI[bloque] ?? "·"} ${bloque.toUpperCase()}`,
-                        count: blockN,
-                        open: open(`blk:${bloque}`),
-                        onToggle: () => toggle(`blk:${bloque}`),
-                        children: (
-                          <div className="space-y-1.5 pt-1.5">
-                            {cats.map((cat) => {
-                              const tareas = byCat.map.get(cat.id) ?? [];
-                              const catOpen = open(`cat:${cat.id}`);
-                              return (
-                                <div key={cat.id} data-cat={cat.id} data-testid="tree-cat">
-                                  <TreeBranch
-                                    depth={2}
-                                    row={{
-                                      label: cat.nombre,
-                                      count: tareas.length,
-                                      open: catOpen,
-                                      onToggle: () => toggle(`cat:${cat.id}`),
-                                      children:
-                                        tareas.length > 0 ? (
-                                          <div className="grid grid-cols-1 gap-2.5 pt-1.5 pb-1 lg:grid-cols-2 xl:grid-cols-3">
-                                            {tareas.map((t) => (
-                                              <TaskCardItem
-                                                key={`${cat.id}:${t.id}`}
-                                                task={t}
-                                                onOpen={onOpenTask}
-                                                tokens={tokens}
-                                              />
-                                            ))}
-                                          </div>
-                                        ) : (
-                                          <p className="px-2 py-1.5 text-[11px] font-semibold text-[#8a9a8d]">
-                                            Sin tareas todavía — clasifica una desde el editor
-                                          </p>
-                                        ),
-                                    }}
-                                  />
-                                </div>
-                              );
-                            })}
-                          </div>
-                        ),
-                      }}
-                    />
+                    <div key={cat.id} data-forma={cat.id} data-testid="tree-forma">
+                      <TreeBranch
+                        depth={1}
+                        row={{
+                          label: `${cat.emoji} ${cat.label.toUpperCase()}`,
+                          count: formaN,
+                          open: open(`forma:${cat.id}`),
+                          onToggle: () => toggle(`forma:${cat.id}`),
+                          children: (
+                            <div className="space-y-1.5 pt-1.5">
+                              {fams.map((fam) => {
+                                const tareas = byFam.map.get(fam.id) ?? [];
+                                const catOpen = open(`cat:${fam.id}`);
+                                return (
+                                  <div key={fam.id} data-cat={fam.id} data-testid="tree-cat">
+                                    <TreeBranch
+                                      depth={2}
+                                      row={{
+                                        label: fam.name,
+                                        count: tareas.length,
+                                        open: catOpen,
+                                        onToggle: () => toggle(`cat:${fam.id}`),
+                                        children:
+                                          tareas.length > 0 ? (
+                                            <div className="grid grid-cols-1 gap-2.5 pt-1.5 pb-1 lg:grid-cols-2 xl:grid-cols-3">
+                                              {tareas.map((t) => (
+                                                <TaskCardItem
+                                                  key={`${fam.id}:${t.id}`}
+                                                  task={t}
+                                                  onOpen={onOpenTask}
+                                                  tokens={tokens}
+                                                />
+                                              ))}
+                                            </div>
+                                          ) : (
+                                            <p className="px-2 py-1.5 text-[11px] font-semibold text-[#8a9a8d]">
+                                              Sin tareas todavía — clasifica una desde el editor
+                                            </p>
+                                          ),
+                                      }}
+                                    />
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ),
+                        }}
+                      />
+                    </div>
                   );
                 })}
 
@@ -467,12 +405,12 @@ export function TasksTree({
                     depth={1}
                     row={{
                       label: "SIN CLASIFICAR",
-                      count: byCat.unclassified.length,
+                      count: byFam.unclassified.length,
                       open: open("unc"),
                       onToggle: () => toggle("unc"),
                       children: (
                         <div className="grid grid-cols-1 gap-2.5 pt-1.5 pb-1 lg:grid-cols-2 xl:grid-cols-3">
-                          {byCat.unclassified.map((t) => (
+                          {byFam.unclassified.map((t) => (
                             <TaskCardItem
                               key={t.id}
                               task={t}
@@ -486,7 +424,7 @@ export function TasksTree({
                   />
                 )}
 
-                {classified.length === 0 && (
+                {tasks.length === 0 && (
                   <p className="px-2 py-6 text-center text-sm font-semibold text-[#6c8070]">
                     No hay tareas con estos filtros.
                   </p>

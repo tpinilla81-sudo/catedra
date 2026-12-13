@@ -19,17 +19,23 @@
 import { fieldZoneLabel } from "@/lib/field-zone";
 import { gearLabel } from "@/lib/training-gear";
 import { INTENSITY_META, PHASE_META, normalizeName } from "@/lib/taxonomy";
-import { taskLevel3Meta } from "@/lib/task-taxonomy";
+import { canonicalFamilyId, taskFamilyMeta, taskLevel3Meta } from "@/lib/task-taxonomy";
 import type { TaskCard } from "@/components/library/types";
 
 /** Todo el texto buscable de una tarea, normalizado (minúsculas, sin acentos) */
 export function taskHaystack(t: TaskCard): string {
+  // Familia oficial: id + nombre de la forma + nombre de la dimensión (p. ej.
+  // «ron_tec técnicas rondos») para buscar por «rondos» o por «técnicas».
+  const famCanon = canonicalFamilyId(t.family);
+  const famMeta = famCanon ? taskFamilyMeta(famCanon) : null;
   const parts: string[] = [
     t.title,
     t.objective,
     t.definicionTrabajo ?? "",
     t.workComments ?? "",
-    t.family ?? "",
+    famMeta
+      ? `${famCanon} ${famMeta.family.name} ${famMeta.category.label}`
+      : t.family ?? "",
     ...t.etapasFormacion,
     ...t.rulesOfProvocation,
     ...t.coachingPoints,

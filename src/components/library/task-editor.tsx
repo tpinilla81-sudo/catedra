@@ -54,6 +54,7 @@ import {
   TASK_TAXONOMY,
   TASK_TAXONOMY_LEVEL3,
   deriveLevel3Ids,
+  canonicalFamilyId,
   taskFamilyMeta,
 } from "@/lib/task-taxonomy";
 
@@ -379,7 +380,10 @@ export function TaskEditor({
 }) {
   const [draft, setDraft] = useState<Draft>(() => {
     const base = initialDraft(task);
-    return presetFamily && !task ? { ...base, family: presetFamily } : base;
+    if (presetFamily && !task) return { ...base, family: presetFamily };
+    // Familia legacy canonicalizada EN LECTURA: el editor muestra el chip de
+    // la clasificación vigente y al guardar ya queda con el id oficial nuevo.
+    return { ...base, family: canonicalFamilyId(base.family) ?? "" };
   });
   const [spQuery, setSpQuery] = useState("");
   const [saving, startTransition] = useTransition();
@@ -561,13 +565,14 @@ export function TaskEditor({
           })}
         </div>
 
-        {/* ---------- Familia de la TAXONOMÍA OFICIAL (mock 'MasterLibraryTaxonomyView') ---------- */}
+        {/* ---------- CLASIFICACIÓN PRINCIPAL: 7 formas integradas o globales ---------- */}
         <SectionTitle>
-          Familia oficial ({TASK_TAXONOMY.length} categorías · opcional)
+          Clasificación principal ({TASK_TAXONOMY.length} formas integradas o globales · las 4
+          dimensiones dentro de cada forma · opcional)
         </SectionTitle>
         <div className="rounded-2xl bg-cream-dark/70 px-3 py-2.5" data-testid="editor-family">
-          {TASK_TAXONOMY.map((cat) => (
-            <div key={cat.id} className={cat.id !== "fisicas" ? "mt-2.5" : ""}>
+          {TASK_TAXONOMY.map((cat, i) => (
+            <div key={cat.id} className={i > 0 ? "mt-2.5" : ""}>
               <p className="text-[9px] font-black text-[#6c8070] uppercase tracking-widest">
                 <span aria-hidden>{cat.emoji}</span> {cat.label}
               </p>
@@ -597,8 +602,8 @@ export function TaskEditor({
           ))}
           {taskFamilyMeta(draft.family) && (
             <p className="mt-2 text-[10px] font-bold text-brand-600" data-testid="editor-family-current">
-              Clasificada como: {taskFamilyMeta(draft.family)!.family.name} ·{" "}
-              {taskFamilyMeta(draft.family)!.family.descriptor}
+              Clasificada como: {taskFamilyMeta(draft.family)!.category.label} ·{" "}
+              {taskFamilyMeta(draft.family)!.family.name} — {taskFamilyMeta(draft.family)!.family.descriptor}
             </p>
           )}
         </div>

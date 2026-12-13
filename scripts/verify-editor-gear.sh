@@ -71,8 +71,8 @@ echo "=== 2 · Taller de Tareas → abrir el editor DESDE una familia de la clas
 $AB open "$BASE/dashboard/tareas" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 2
-check "tarjeta «Pase y Control» de la clasificación oficial presente" "$(ev "!!document.querySelector('[data-testid=factory-familia-TEC_PASE_CONTROL]')")"
-ev "(()=>{const b=document.querySelector('[data-testid=factory-familia-TEC_PASE_CONTROL]');if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1
+check "chip «Rondos · Técnicas» de la clasificación principal presente" "$(ev "!!document.querySelector('[data-testid=factory-familia-RON_TEC]')")"
+ev "(()=>{const b=document.querySelector('[data-testid=factory-familia-RON_TEC]');if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1
 sleep 2
 check "editor abierto" "$(ev "!!document.querySelector('[data-testid=editor-definicion-trabajo]')")"
 

@@ -76,9 +76,9 @@ S_ANTES=$(ev "fetch('/api/pilar2/tasks').then(r=>r.json()).then(d=>d.tasks.lengt
 ANTES=$(echo "$S_ANTES" | tr -d '[:space:]')
 check "el Taller de Tareas monta (cabecera «Taller de Diseño»)" "$(ev "document.body.innerText.toLowerCase().includes('taller de diseño')")"
 check "«Tareas» del sidebar queda ACTIVA (aria-current, fix active=tareas)" "$(ev "(()=>{const a=document.querySelector('nav a[aria-current=page]');return !!a&&a.textContent.includes('Tareas')})()")"
-check "tarjeta «Pase y Control» de la clasificación oficial presente" "$(ev "!!document.querySelector('[data-testid=factory-familia-TEC_PASE_CONTROL]')")"
+check "chip «Rondos · Técnicas» de la clasificación principal presente" "$(ev "!!document.querySelector('[data-testid=factory-familia-RON_TEC]')")"
 check "sin botón «Nueva tarea» ni «Fabricar tarea» (la creación es SOLO desde la clasificación)" "$(ev "![...document.querySelectorAll('button')].some(x=>x.textContent.includes('Nueva tarea')||x.textContent.includes('Fabricar tarea'))")"
-ev "(()=>{const b=document.querySelector('[data-testid=factory-familia-TEC_PASE_CONTROL]');if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1
+ev "(()=>{const b=document.querySelector('[data-testid=factory-familia-RON_TEC]');if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1
 sleep 2
 check "editor abierto" "$(ev "!!document.querySelector('[data-testid=editor-definicion-trabajo]')")"
 
