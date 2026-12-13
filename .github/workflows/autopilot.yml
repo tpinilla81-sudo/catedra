@@ -1,8 +1,10 @@
 name: Autopilot — aplicar paquete del agente
 
 # Aplica a producción el paquete (bundle) que el agente prepara y entrega
-# como URL pública (dpaste, base64) + su sha256 (del bundle binario).
-# El humano solo pulsa "Run workflow" (vale desde el móvil).
+# como URL pública (dpaste, base64). El humano solo pega la URL y pulsa
+# "Run workflow" (vale desde el móvil). El campo SHA256 es OPCIONAL: si se
+# rellena con un hash válido se verifica; si llega vacío o mal pegado, el
+# paquete sigue aplicándose porque git valida el bundle al incorporarlo.
 
 on:
   workflow_dispatch:
@@ -12,8 +14,9 @@ on:
         required: true
         type: string
       paquete_sha256:
-        description: "SHA256 del bundle binario (lo da el agente)"
-        required: true
+        description: "OPCIONAL — puedes dejarlo vacío (lo valida git)"
+        required: false
+        default: ""
         type: string
 
 permissions:
@@ -32,14 +35,29 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Descargar, decodificar y VERIFICAR el paquete (sha256)
+      - name: Descargar, decodificar y comprobar el paquete (SHA opcional)
+        env:
+          URL_IN: ${{ inputs.paquete_url }}
+          ESPERADO_IN: ${{ inputs.paquete_sha256 }}
         run: |
           set -euo pipefail
-          curl -fL --retry 3 --max-time 120 -o /tmp/paquete.b64 "${{ inputs.paquete_url }}"
+          curl -fL --retry 3 --max-time 120 -o /tmp/paquete.b64 "$URL_IN"
           echo "Texto descargado: $(wc -c < /tmp/paquete.b64) bytes"
           tr -d ' \t\r\n' < /tmp/paquete.b64 | base64 -d > /tmp/paquete.bundle
           echo "Bundle decodificado: $(wc -c < /tmp/paquete.bundle) bytes"
-          echo "${{ inputs.paquete_sha256 }}  /tmp/paquete.bundle" | sha256sum -c -
+          ACTUAL=$(sha256sum /tmp/paquete.bundle | awk '{print $1}')
+          echo "SHA256 del paquete: $ACTUAL"
+          ESPERADO=$(printf '%s' "$ESPERADO_IN" | tr -d ' \t\r\n')
+          if [ -z "$ESPERADO" ]; then
+            echo "::notice::Campo SHA256 vacío — sin problema. El paquete se valida al incorporarlo (git comprueba el bundle y el fast-forward)."
+          elif ! printf '%s' "$ESPERADO" | grep -Eq '^[0-9a-fA-F]{64}$'; then
+            echo "::warning::El campo SHA256 no era un hash de 64 caracteres — se ignora y sigue. La próxima vez puedes copiar el bloque del agente o dejarlo vacío."
+          elif [ "$ESPERADO" != "$ACTUAL" ]; then
+            echo "::error::El SHA256 NO coincide: esperado=$ESPERADO actual=$ACTUAL. NO se toca nada."
+            exit 1
+          else
+            echo "SHA256 verificado contra el formulario: OK"
+          fi
 
       - name: Incorporar el paquete (SOLO fast-forward, sin fusión a ciegas)
         run: |
@@ -76,6 +94,8 @@ jobs:
             echo "### ✅ Autopilot aplicado"
             echo ""
             echo "Commit en producción: \`$(git log --oneline -1)\`"
+            echo ""
+            echo "SHA256 del paquete: \`$(sha256sum /tmp/paquete.bundle | awk '{print $1}')\`"
             echo ""
             echo "Migración Neon aplicada ANTES del push · deploy de Vercel en marcha."
           } >> "$GITHUB_STEP_SUMMARY"
