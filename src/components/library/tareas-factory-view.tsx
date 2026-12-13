@@ -1,20 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { BookOpen, Layers, Plus, Sparkles, Wrench } from "lucide-react";
+import { BookOpen, ListTree, Plus, Sparkles, Wrench } from "lucide-react";
 import type { Role } from "@/types/auth";
 import { canWriteCatedra, canWriteClubContent } from "@/utils/permissions";
 import type { LibraryData, TaskCard } from "@/components/library/types";
 import { TaskEditor } from "@/components/library/task-editor";
+import { TASK_TAXONOMY, TASK_FAMILY_IDS, TASK_FAMILY_COUNT } from "@/lib/task-taxonomy";
 
-const FAMILIES = [
-  { id: "RONDO_POSESION", label: "Rondos y Posesión", hint: "Conservación, líneas de pase y perfil" },
-  { id: "OLEADA_FINALIZACION", label: "Oleadas y Finalización", hint: "Ataque rápido, amplitud y remate" },
-  { id: "BLOQUE_TRANSICION", label: "Transiciones y Presión", hint: "Pérdida/recuperación y basculación" },
-  { id: "ACCION_COMBINADA", label: "Acciones Combinadas", hint: "Circuito técnico-táctico con finalización" },
-  { id: "PARTIDO_CONDICIONADO", label: "Partidos Condicionados", hint: "Juego real con reglas de provocación" },
-];
+// ============================================================================
+// TALLER DE TAREAS — LA CLASIFICACIÓN ES LA MISMA QUE BIBLIOTECA
+// ----------------------------------------------------------------------------
+// Petición del míster (captura de /dashboard/tareas): la clasificación de la
+// sección Tareas debe ser LA MISMA que la de la Biblioteca — la taxonomía
+// oficial (TASK_TAXONOMY: 5 categorías × familias oficiales, la que guarda
+// Task.family y valida el server action) — y la creación de tareas ocurre
+// DESDE esa clasificación: cada tarjeta de familia abre el editor ya
+// clasificado (presetFamily). Los botones sueltos «Nueva tarea» y «Fabricar
+// tarea» se retiran (tachados en la captura): la única puerta de entrada es
+// la clasificación. Así toda tarea nace clasificada y aparece en el árbol
+// correcto de la Biblioteca (antes, las familias inventadas locales caían a
+// «Sin clasificar» porque el server action solo acepta ids oficiales).
+// ============================================================================
 
 export function TareasFactoryView({
   data,
@@ -30,6 +38,21 @@ export function TareasFactoryView({
     task: TaskCard | null;
     presetFamily?: string;
   } | null>(null);
+
+  // Conteo REAL de tareas por familia oficial (los mismos números que pinta
+  // el árbol de la Biblioteca: propia + Cátedra, según el tenant guard).
+  const countByFamily = useMemo(() => {
+    const map = new Map<string, number>();
+    let fuera = 0;
+    for (const t of data.tasks) {
+      if (t.family && TASK_FAMILY_IDS.has(t.family)) {
+        map.set(t.family, (map.get(t.family) ?? 0) + 1);
+      } else {
+        fuera += 1;
+      }
+    }
+    return { map, fuera };
+  }, [data.tasks]);
 
   const openCreate = (presetFamily?: string) => {
     if (!canWrite) return;
@@ -61,15 +84,6 @@ export function TareasFactoryView({
             >
               <BookOpen className="w-4 h-4 text-brand-600" aria-hidden /> Ver Biblioteca
             </Link>
-            {canWrite && (
-              <button
-                type="button"
-                onClick={() => openCreate()}
-                className="h-10 px-4 rounded-2xl bg-brand-600 hover:bg-brand text-white font-black text-xs sm:text-sm transition flex items-center gap-1.5"
-              >
-                <Plus className="w-4 h-4" aria-hidden /> Nueva tarea
-              </button>
-            )}
           </div>
         </header>
       </div>
@@ -87,49 +101,84 @@ export function TareasFactoryView({
             </div>
           ) : (
             <>
-              <section className="rounded-2xl border border-emerald-500/30 bg-white p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-[11px] font-black uppercase tracking-wide text-brand-600 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5" aria-hidden /> Fabricación de tareas
+              <section
+                className="rounded-2xl border border-emerald-500/30 bg-white p-4"
+                data-testid="factory-intro"
+              >
+                <p className="text-[11px] font-black uppercase tracking-wide text-brand-600 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden /> Fabricación de tareas
+                </p>
+                <p className="text-sm font-bold text-peel mt-1">
+                  Toda tarea se fabrica desde la clasificación oficial — la misma que la
+                  Biblioteca: elige la familia y el editor se abre ya clasificado.
+                </p>
+                <p className="text-xs text-[#6c8070] mt-1">
+                  Cada tarea guardada se incorpora automáticamente a Biblioteca y al motor de
+                  sesiones, dentro de su familia.
+                </p>
+                {countByFamily.fuera > 0 && (
+                  <p className="text-xs text-[#6c8070] mt-1" data-testid="factory-sin-familia">
+                    {countByFamily.fuera} {countByFamily.fuera === 1 ? "tarea queda aún sin familia oficial; se clasifica al editarla" : "tareas quedan aún sin familia oficial; se clasifican al editarlas"}.
                   </p>
-                  <p className="text-sm font-bold text-peel">
-                    Crea una tarea desde cero o elige una familia para abrir el editor preconfigurado.
-                  </p>
-                  <p className="text-xs text-[#6c8070]">
-                    Cada tarea guardada se incorpora automáticamente a Biblioteca y al motor de sesiones.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => openCreate()}
-                  className="shrink-0 h-11 px-4 rounded-2xl bg-brand-600 hover:bg-brand text-white font-black text-sm transition flex items-center justify-center gap-1.5"
-                >
-                  <Plus className="w-4 h-4" aria-hidden /> Fabricar tarea
-                </button>
+                )}
               </section>
 
-              <section className="space-y-2">
+              {/* ---------- CLASIFICACIÓN OFICIAL (la misma que Biblioteca) ---------- */}
+              <section className="space-y-2" data-testid="factory-clasificacion">
                 <p className="text-[11px] font-black uppercase tracking-wide text-[#6c8070] flex items-center gap-1.5 px-1">
-                  <Layers className="w-3.5 h-3.5" aria-hidden /> Generar por familia de tarea
+                  <ListTree className="w-3.5 h-3.5" aria-hidden /> Clasificación oficial de la
+                  Biblioteca
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                  {FAMILIES.map((fam) => (
-                    <button
-                      key={fam.id}
-                      type="button"
-                      onClick={() => openCreate(fam.id)}
-                      className="text-left rounded-2xl border border-cream-border bg-white hover:border-emerald-500/40 p-3 transition flex flex-col justify-between gap-2"
-                    >
-                      <div>
-                        <p className="text-sm font-black text-peel">{fam.label}</p>
-                        <p className="text-xs text-[#6c8070] mt-0.5 leading-snug">{fam.hint}</p>
-                      </div>
-                      <span className="text-[11px] font-bold text-brand-600 inline-flex items-center gap-1">
-                        <Plus className="w-3.5 h-3.5" aria-hidden /> Generar en esta familia
-                      </span>
-                    </button>
-                  ))}
-                </div>
+                <p className="text-xs text-[#6c8070] px-1" data-testid="factory-clasificacion-sub">
+                  La misma clasificación que la Biblioteca: {TASK_TAXONOMY.length} categorías ·{" "}
+                  {TASK_FAMILY_COUNT} familias oficiales. Toca «Generar en esta familia» y el
+                  editor se abre preconfigurado con ella.
+                </p>
+                {TASK_TAXONOMY.map((cat) => (
+                  <div
+                    key={cat.id}
+                    className="rounded-2xl border border-cream-border bg-white p-3"
+                    data-testid={`factory-cat-${cat.id}`}
+                  >
+                    <p className="text-[11px] font-black text-[#3d5844] flex items-center gap-1.5 flex-wrap">
+                      <span aria-hidden>{cat.emoji}</span> {cat.label}
+                      <span className="font-semibold text-[#6c8070] normal-case">· {cat.hint}</span>
+                    </p>
+                    <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {cat.families.map((fam) => {
+                        const count = countByFamily.map.get(fam.id) ?? 0;
+                        return (
+                          <button
+                            key={fam.id}
+                            type="button"
+                            onClick={() => openCreate(fam.id)}
+                            data-testid={`factory-familia-${fam.id}`}
+                            className="text-left rounded-2xl border border-cream-border bg-cream/60 hover:border-emerald-500/40 p-3 transition flex flex-col justify-between gap-2"
+                          >
+                            <div>
+                              <p className="text-sm font-black text-peel">{fam.name}</p>
+                              <p className="text-xs text-[#6c8070] mt-0.5 leading-snug">
+                                {fam.descriptor}
+                              </p>
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className="rounded-md bg-white border border-cream-border px-1.5 py-0.5 text-[10px] font-black text-[#3d5844]"
+                                data-testid={`factory-familia-count-${fam.id}`}
+                                aria-label={`${count} ${count === 1 ? "tarea" : "tareas"} en esta familia`}
+                              >
+                                {count} {count === 1 ? "tarea" : "tareas"}
+                              </span>
+                              <span className="text-[11px] font-bold text-brand-600 inline-flex items-center gap-1">
+                                <Plus className="w-3.5 h-3.5" aria-hidden /> Generar en esta familia
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
               </section>
             </>
           )}

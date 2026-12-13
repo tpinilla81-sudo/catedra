@@ -60,12 +60,12 @@ for i in $(seq 1 30); do
 done
 check "login completado" "$([ "$L" = "true" ] && echo 1)"
 
-echo "=== 2 · Taller de Tareas → abrir el editor «Nueva tarea» (sin guardar) ==="
+echo "=== 2 · Taller de Tareas → abrir el editor DESDE una familia de la clasificación (sin guardar) ==="
 $AB open "$BASE/dashboard/tareas" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 2
-check "botón «Nueva tarea» presente" "$(ev "[...document.querySelectorAll('button')].some(x=>x.textContent.includes('Nueva tarea'))")"
-ev "(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.includes('Nueva tarea'));if(b){b.click();return 'ok'}return 'no'})()" >/dev/null 2>&1
+check "tarjeta «Pase y Control» de la clasificación oficial presente" "$(ev "!!document.querySelector('[data-testid=factory-familia-TEC_PASE_CONTROL]')")"
+ev "(()=>{const b=document.querySelector('[data-testid=factory-familia-TEC_PASE_CONTROL]');if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1
 sleep 2
 check "editor abierto" "$(ev "!!document.querySelector('[data-testid=editor-definicion-trabajo]')")"
 

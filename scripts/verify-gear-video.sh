@@ -124,7 +124,7 @@ echo "=== 8 · editor: pista «el material sale en el vídeo» ==="
 $AB open "$BASE/dashboard/tareas" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 2
-ev "(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.includes('Nueva tarea'));if(b){b.click();return 'ok'}return 'no'})()" >/dev/null 2>&1
+ev "(()=>{const b=document.querySelector('[data-testid=factory-familia-TEC_PASE_CONTROL]');if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1
 sleep 2
 check "pista de vídeo visible con material vacío" "$(ev "(document.querySelector('[data-testid=editor-gear-videohint]')||{textContent:''}).textContent.includes('vídeo')" )"
 click '[data-testid=editor-gear-CONOS-mas]'

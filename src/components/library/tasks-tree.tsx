@@ -16,6 +16,7 @@ import {
   RELEVANCE_META,
 } from "@/lib/taxonomy";
 import {
+  LEVEL3_BLOQUES,
   TASK_TAXONOMY_LEVEL3,
   deriveLevel3Ids,
 } from "@/lib/task-taxonomy";
@@ -211,6 +212,15 @@ function TreeBranch({
 
 const INTEGRATED_BLOCK = "Integradas o Globales";
 
+// Emojis de los 5 bloques del árbol — los mismos de TASK_TAXONOMY (Biblioteca)
+const BLOQUE_EMOJI: Record<string, string> = {
+  "Físicas": "⚡",
+  "Técnicas": "⚽",
+  "Tácticas": "🛡️",
+  "Psicológicas": "🧠",
+  "Integradas o Globales": "🔥",
+};
+
 function normalizeName(value: string): string {
   return value
     .normalize("NFD")
@@ -231,7 +241,7 @@ export function TasksTree({
   tokens?: string[];
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(
-    () => new Set(["cls", "blk:integrated"]),
+    () => new Set(["cls", `blk:${INTEGRATED_BLOCK}`]),
   );
 
   const toggle = (id: string) =>
@@ -276,7 +286,7 @@ export function TasksTree({
     setExpanded(
       new Set([
         "cls",
-        "blk:integrated",
+        ...LEVEL3_BLOQUES.map((b) => `blk:${b}`),
         ...TASK_TAXONOMY_LEVEL3.map((c) => `cat:${c.id}`),
         ...integratedCategories.map((c) => `cat:${c.id}`),
         "unc",
@@ -319,24 +329,30 @@ export function TasksTree({
   }, [classified]);
 
   const open = (id: string) => filtersActive || expanded.has(id);
-  const allOpen = expanded.has("blk:integrated");
+  const allOpen = LEVEL3_BLOQUES.every((b) => expanded.has(`blk:${b}`));
   const catCount = (id: string) => byCat.map.get(id)?.length ?? 0;
 
-  const integratedCount = useMemo(() => {
+  // Los 5 BLOQUES oficiales de la clasificación (la misma que Biblioteca):
+  // Físicas · Técnicas · Tácticas · Psicológicas · Integradas o Globales.
+  // Antes el árbol SOLO pintaba Integradas — las tareas de las otras familias
+  // (Pase y Control, Fuerza, ABP…) eran INVISIBLES en el árbol.
+  const catsOfBloque = (bloque: string) =>
+    bloque === INTEGRATED_BLOCK
+      ? integratedCategories
+      : TASK_TAXONOMY_LEVEL3.filter((c) => c.bloque === bloque);
+
+  const blockCount = (bloque: string) => {
     const uniqueIds = new Set<string>();
-    for (const cat of integratedCategories) {
+    for (const cat of catsOfBloque(bloque)) {
       for (const t of byCat.map.get(cat.id) ?? []) {
         uniqueIds.add(t.id);
       }
     }
     return uniqueIds.size;
-  }, [byCat.map, integratedCategories]);
+  };
 
   const showUnclassified = byCat.unclassified.length > 0;
   const hideEmpty = filtersActive;
-  const visibleCats = hideEmpty
-    ? integratedCategories.filter((c) => catCount(c.id) > 0)
-    : integratedCategories;
 
   return (
     <div data-testid="tasks-tree" className="space-y-2">
@@ -388,55 +404,63 @@ export function TasksTree({
             onToggle: () => toggle("cls"),
             children: (
               <div className="space-y-1.5 pt-1.5">
-                {(!hideEmpty || integratedCount > 0) && (
-                  <TreeBranch
-                    depth={1}
-                    row={{
-                      label: "🔥 INTEGRADAS O GLOBALES",
-                      count: integratedCount,
-                      open: open("blk:integrated"),
-                      onToggle: () => toggle("blk:integrated"),
-                      children: (
-                        <div className="space-y-1.5 pt-1.5">
-                          {visibleCats.map((cat) => {
-                            const tareas = byCat.map.get(cat.id) ?? [];
-                            const catOpen = open(`cat:${cat.id}`);
-                            return (
-                              <div key={cat.id} data-cat={cat.id} data-testid="tree-cat">
-                                <TreeBranch
-                                  depth={2}
-                                  row={{
-                                    label: cat.nombre,
-                                    count: tareas.length,
-                                    open: catOpen,
-                                    onToggle: () => toggle(`cat:${cat.id}`),
-                                    children:
-                                      tareas.length > 0 ? (
-                                        <div className="grid grid-cols-1 gap-2.5 pt-1.5 pb-1 lg:grid-cols-2 xl:grid-cols-3">
-                                          {tareas.map((t) => (
-                                            <TaskCardItem
-                                              key={`${cat.id}:${t.id}`}
-                                              task={t}
-                                              onOpen={onOpenTask}
-                                              tokens={tokens}
-                                            />
-                                          ))}
-                                        </div>
-                                      ) : (
-                                        <p className="px-2 py-1.5 text-[11px] font-semibold text-[#8a9a8d]">
-                                          Sin tareas todavía — clasifica una desde el editor
-                                        </p>
-                                      ),
-                                  }}
-                                />
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ),
-                    }}
-                  />
-                )}
+                {LEVEL3_BLOQUES.map((bloque) => {
+                  const blockN = blockCount(bloque);
+                  const cats = hideEmpty
+                    ? catsOfBloque(bloque).filter((c) => catCount(c.id) > 0)
+                    : catsOfBloque(bloque);
+                  if (hideEmpty && blockN === 0) return null;
+                  return (
+                    <TreeBranch
+                      key={bloque}
+                      depth={1}
+                      row={{
+                        label: `${BLOQUE_EMOJI[bloque] ?? "·"} ${bloque.toUpperCase()}`,
+                        count: blockN,
+                        open: open(`blk:${bloque}`),
+                        onToggle: () => toggle(`blk:${bloque}`),
+                        children: (
+                          <div className="space-y-1.5 pt-1.5">
+                            {cats.map((cat) => {
+                              const tareas = byCat.map.get(cat.id) ?? [];
+                              const catOpen = open(`cat:${cat.id}`);
+                              return (
+                                <div key={cat.id} data-cat={cat.id} data-testid="tree-cat">
+                                  <TreeBranch
+                                    depth={2}
+                                    row={{
+                                      label: cat.nombre,
+                                      count: tareas.length,
+                                      open: catOpen,
+                                      onToggle: () => toggle(`cat:${cat.id}`),
+                                      children:
+                                        tareas.length > 0 ? (
+                                          <div className="grid grid-cols-1 gap-2.5 pt-1.5 pb-1 lg:grid-cols-2 xl:grid-cols-3">
+                                            {tareas.map((t) => (
+                                              <TaskCardItem
+                                                key={`${cat.id}:${t.id}`}
+                                                task={t}
+                                                onOpen={onOpenTask}
+                                                tokens={tokens}
+                                              />
+                                            ))}
+                                          </div>
+                                        ) : (
+                                          <p className="px-2 py-1.5 text-[11px] font-semibold text-[#8a9a8d]">
+                                            Sin tareas todavía — clasifica una desde el editor
+                                          </p>
+                                        ),
+                                    }}
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ),
+                      }}
+                    />
+                  );
+                })}
 
                 {showUnclassified && (
                   <TreeBranch

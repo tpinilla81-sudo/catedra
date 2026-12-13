@@ -29,7 +29,7 @@ fi
 $AB open "$BASE/dashboard/tareas" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 2
-$AB eval "(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.includes('Nueva tarea'));if(b){b.click();return 'ok'}return 'no'})()" >/dev/null 2>&1
+$AB eval "(()=>{const b=document.querySelector('[data-testid=factory-familia-TEC_PASE_CONTROL]');if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1
 sleep 2
 $AB eval "document.querySelector('[data-testid=editor-zona-CARRIL_CENTRAL]').click()" >/dev/null 2>&1
 sleep 0.6
