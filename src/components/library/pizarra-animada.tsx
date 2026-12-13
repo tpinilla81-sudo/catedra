@@ -141,7 +141,10 @@ function FichaView({
 // Los glifos son estilizados (no a escala): los jugadores ya se dibujan más
 // grandes que su tamaño real para que se lean en el vídeo. El material hace
 // lo mismo: escala 1.6 en detalle y 1.25 en la tarjeta mini.
-function GearGlyph({ item, mini }: { item: MaterialAnim; mini: boolean }) {
+// Exportado: el builder de la pizarra (TacticalAnimationBuilder) usa EXACTAMENTE
+// los mismos glifos, así el material se ve igual mientras se «realiza» el vídeo
+// que en el vídeo final de la ficha.
+export function GearGlyph({ item, mini }: { item: MaterialAnim; mini: boolean }) {
   const escala = mini ? 1.25 : 1.6;
   const wrap = (children: React.ReactNode) => (
     <g

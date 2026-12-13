@@ -3,10 +3,17 @@
 #   «EN LA GENERACION DE TAREAS, PONER HERRAMIENTAS COMO CONOS, VALLAS,
 #    BALONES, PICAS, ESCALERAS, TODO LO NECESARIO PARA PODER CONFIGURAR UNA
 #    TAREA DE ENTRENAMIENTO DE UN EQUIPO» — petición del míster
+#   «las que se usen en el campo, suelo, aparezcan en la realización del
+#    vídeo en la pizarra» — aclaración del míster
 # · paleta nueva en el editor: 12 herramientas del catálogo TRAINING_GEAR
 #   (testids editor-gear-<CODE>) con steppers + / − (cantidad 1-99)
 # · el resumen «Material de la tarea: Conos ×20 · …» refleja SIEMPRE el
 #   estado y en el ORDEN DEL CATÁLOGO; 0 unidades quita la herramienta
+# · EL MATERIAL SALE EN LA REALIZACIÓN DEL VÍDEO: el canvas de la pizarra
+#   del editor (TacticalAnimationBuilder) pinta la MISMA capa determinista
+#   (gear-placement) con los MISMOS glifos que el vídeo final de la ficha,
+#   mientras se diseña y se reproduce — testids builder-material y
+#   builder-material-chips; 0 unidades la quita del dibujo
 # · API REAL: POST /api/pilar2/tasks guarda el material, GET lo devuelve
 #   íntegro y un código fuera del catálogo responde 400
 # · SOLO-LECTURA EN LA UI (se cierra sin guardar) y AUTO-LIMPIEZA de la
@@ -90,6 +97,19 @@ check "Vallas ×1, Balones ×4, Picas ×2 y Escalera en el resumen" "$(echo "$R"
 check "el resumen respeta el ORDEN DEL CATÁLOGO (Balones antes que Picas)" "$(python3 -c "r='''$R''';print(1 if 0<=r.find('Balones')<r.find('Picas')<r.find('Escalera') else 0)")"
 check "prefijo del resumen «Material de la tarea:»" "$(echo "$R" | grep -q 'Material de la tarea:' && echo 1)"
 
+echo "=== 4b · EL MATERIAL SALE EN LA REALIZACIÓN DEL VÍDEO (pizarra del editor) ==="
+check "pista del material en el estado vacío de la pizarra (Conos ×3 …)" "$(ev "(()=>{const h=(document.querySelector('[data-testid=builder-material-hint]')||{textContent:''}).textContent;return h.includes('DIBUJADAS')&&h.includes('Conos ×3')})()")"
+ev "(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.includes('Crear pizarra'));if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1
+sleep 0.8
+check "canvas de la pizarra montado tras «Crear pizarra»" "$(ev "!!document.querySelector('[data-testid=builder-material]')||!!document.querySelector('[data-testid=builder-material-chips]')")"
+check "capa de material en el canvas de la pizarra (builder-material)" "$(ev "!!document.querySelector('[data-testid=builder-material]')")"
+check "Conos ×3 dibujados en la pizarra" "$(ev "document.querySelectorAll('[data-testid=builder-material] [data-material-code=CONOS]').length===3")"
+check "Vallas ×1, Balones ×4, Picas ×2 y Escalera ×1 dibujadas" "$(ev "(()=>{const q=c=>document.querySelectorAll('[data-testid=builder-material] [data-material-code='+c+']').length;return q('VALLAS')===1&&q('BALONES')===4&&q('PICAS')===2&&q('ESCALERA')===1})()")"
+check "total 11 objetos dibujados (3+1+4+2+1)" "$(ev "document.querySelectorAll('[data-testid=builder-material] [data-material-code]').length===11")"
+check "los conos caen DENTRO del campo (0-105 × 0-68 m)" "$(ev "(()=>{const g=document.querySelector('[data-testid=builder-material] [data-material-code=CONOS]');if(!g)return false;const m=(g.getAttribute('transform')||'').match(/translate\\(\\-?([\\d.]+) (\\-?[\\d.]+)\\)/);if(!m)return false;const x=parseFloat(m[1]),y=parseFloat(m[2]);return x>=0&&x<=105&&y>=0&&y<=68})()")"
+check "chips «Material sobre el campo: Conos ×3 …» bajo la pizarra" "$(ev "(()=>{const c=(document.querySelector('[data-testid=builder-material-chips]')||{textContent:''}).textContent;return c.includes('Material sobre el campo:')&&c.includes('Conos ×3')})()")"
+check "las fichas y el balón quedan ENCIMA del material (z ficha 20 > material 5)" "$(ev "(()=>{const f=document.querySelector('[data-testid=builder-material]');return !!f&&getComputedStyle(f).zIndex==='5'})()")"
+
 echo "=== 5 · Quitar material: − baja la cantidad y 0 la elimina ==="
 click '[data-testid=editor-gear-CONOS-menos]'
 sleep 0.3
@@ -97,6 +117,9 @@ check "Conos ×2 tras un toque en −" "$(resumen | grep -q 'Conos ×2' && echo 
 click '[data-testid=editor-gear-CONOS-menos]'; click '[data-testid=editor-gear-CONOS-menos]'
 sleep 0.3
 check "Conos fuera de la tarea al llegar a 0" "$(ev "(()=>{const r=(document.querySelector('[data-testid=editor-gear-resumen]')||{textContent:''}).textContent;const p=document.querySelector('[data-testid=editor-gear-CONOS]');return !r.includes('Conos')&&!!p&&!p.className.includes('bg-brand-600')})()")"
+check "los conos DESAPARECEN del dibujo de la pizarra al llegar a 0" "$(ev "document.querySelectorAll('[data-testid=builder-material] [data-material-code=CONOS]').length===0")"
+check "las demás herramientas siguen dibujadas (8 objetos: 1+4+2+1)" "$(ev "document.querySelectorAll('[data-testid=builder-material] [data-material-code]').length===8")"
+check "el chip «Conos ×3» desaparece de los chips del canvas" "$(ev "!((document.querySelector('[data-testid=builder-material-chips]')||{textContent:''}).textContent.includes('Conos'))")"
 
 echo "=== 6 · Cerrar SIN guardar · sello solo-lectura (UI) ==="
 $AB key Escape >/dev/null 2>&1

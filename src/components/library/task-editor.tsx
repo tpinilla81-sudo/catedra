@@ -989,6 +989,9 @@ export function TaskEditor({
           <TacticalAnimationBuilder
             value={draft.animationData}
             onChange={(anim) => set("animationData", anim)}
+            taskId={task?.id ?? "borrador"}
+            equipment={draft.equipment}
+            zoneLabel={draft.fieldZoneLabel}
           />
         </div>
 

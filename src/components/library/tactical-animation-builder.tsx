@@ -8,6 +8,14 @@
 // así la pizarra personalizada aparece sola en las tarjetas y fichas de tarea
 // sin tocar nada más.
 //
+// PETICIÓN DEL MÍSTER («las herramientas que se usen en el campo, suelo,
+// aparezcan en la realización del vídeo en la pizarra»): el canvas del editor
+// pinta ahora la CAPA DE MATERIAL de la tarea (conos, vallas, picas,
+// escalera… colocación determinista de gear-placement, la MISMA que el vídeo
+// final) mientras se diseña y se reproduce la animación — así las rutas se
+// dibujan alrededor de los conos/vallas y lo que se ve en el editor es lo que
+// sale luego en el vídeo de la ficha.
+//
 // Cero fricción en banda y tablet:
 //   · Canvas oscuro de alto contraste con pointer events (dedo o ratón):
 //     arrastrar fichas y balón, con pointer capture (el dedo nunca "pierde"
@@ -23,9 +31,12 @@
 //   · Nudge ◀▶▲▼ para el ajuste fino de la ficha seleccionada.
 // ============================================================================
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Gauge, Pause, Play, Trash2 } from "lucide-react";
 import type { Animacion, Eq, FichaAnim, Fotograma } from "@/lib/animaciones-ejercicio";
+import { colocarMaterial } from "@/lib/gear-placement";
+import { equipmentChips, type TaskEquipment } from "@/lib/training-gear";
+import { GearGlyph } from "@/components/library/pizarra-animada";
 
 const HOLD_MS = 420;
 const EASING = "cubic-bezier(.45,.05,.35,1)";
@@ -151,11 +162,30 @@ function FichaChip({
 export function TacticalAnimationBuilder({
   value,
   onChange,
+  /** Id de la tarea: semilla determinista de la colocación del material. */
+  taskId,
+  /** Herramientas de la tarea → capa de material sobre el canvas del editor. */
+  equipment,
+  /** Zona del campo (FIELD_ZONES) que encuadra el material. */
+  zoneLabel,
 }: {
   value: Animacion | null;
   onChange: (anim: Animacion | null) => void;
+  taskId?: string | null;
+  equipment?: TaskEquipment[];
+  zoneLabel?: string | null;
 }) {
   const frames = value?.fotogramas ?? [];
+
+  // Material del entrenamiento: MISMA colocación determinista que el vídeo de
+  // la ficha (colocarMaterial) — lo que se ve aquí es lo que sale en el vídeo.
+  const material = useMemo(
+    () =>
+      taskId && equipment && equipment.length > 0
+        ? colocarMaterial(taskId, equipment, zoneLabel)
+        : [],
+    [taskId, equipment, zoneLabel],
+  );
 
   // ---- estado de edición (la Animacion vive SIEMPRE en el padre — controlado) ----
   const [activo, setActivo] = useState(0);
@@ -439,6 +469,15 @@ export function TacticalAnimationBuilder({
           Dibuja el movimiento con fichas y fases: los jugadores verán la jugada en movimiento en la
           ficha de la tarea.
         </p>
+        {equipment && equipment.length > 0 && (
+          <p
+            className="mt-1.5 text-[10px] font-bold text-white/55"
+            data-testid="builder-material-hint"
+          >
+            Las herramientas configuradas ({equipmentChips(equipment).join(" · ")}) saldrán DIBUJADAS
+            sobre el campo en la pizarra y en el vídeo de la ficha.
+          </p>
+        )}
         <button
           type="button"
           onClick={() => onChange(crearPizarraInicial())}
@@ -486,6 +525,23 @@ export function TacticalAnimationBuilder({
         aria-label={`Editor de pizarra táctica, fase ${idx + 1} de ${frames.length}. Arrastra las fichas para posicionarlas.`}
       >
         <CampoOscuro />
+
+        {/* Material del entrenamiento: conos, vallas, picas… capa estática (la
+            MISMA colocación y glifos que el vídeo final de la ficha — z-[5]
+            bajo el carril y las fichas, las rutas se dibujan ENCIMA). */}
+        {material.length > 0 && (
+          <svg
+            viewBox="0 0 105 68"
+            preserveAspectRatio="none"
+            className="absolute inset-0 z-[5] h-full w-full"
+            data-testid="builder-material"
+            aria-hidden
+          >
+            {material.map((m) => (
+              <GearGlyph key={m.id} item={m} mini={false} />
+            ))}
+          </svg>
+        )}
 
         {/* Carril del balón del beat actual (solo al reproducir) */}
         {playing && beat > 0 && !sinTransicion && (
@@ -541,6 +597,16 @@ export function TacticalAnimationBuilder({
           {playing ? visto.etiqueta ?? `${beat + 1}/${frames.length}` : `Fase ${idx + 1}`}
         </span>
       </div>
+
+      {/* ---------- Material dibujado: chips con las herramientas reales ---------- */}
+      {material.length > 0 && (
+        <p
+          className="mt-1.5 text-[10px] font-bold text-white/55"
+          data-testid="builder-material-chips"
+        >
+          Material sobre el campo: {equipmentChips(equipment ?? []).join(" · ")}
+        </p>
+      )}
 
       {/* ---------- Mandos ---------- */}
       <div className="mt-2 flex items-center gap-2">
