@@ -376,6 +376,8 @@ export function taskJSON(row: TaskWithRecipes) {
     id: row.id,
     clubId: row.clubId,
     title: row.title,
+    // Familia oficial Nivel 2 (TASK_TAXONOMY): null si aún está sin clasificar
+    family: row.family,
     objective: row.objective,
     description: row.objective, // alias API (entrada y salida simétricas)
     phases: row.phases,

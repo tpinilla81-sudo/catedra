@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { BookOpen, ListTree, Plus, Sparkles, Wrench } from "lucide-react";
+import { BookOpen, ChevronDown, ListTree, Wrench } from "lucide-react";
 import type { Role } from "@/types/auth";
 import { canWriteCatedra, canWriteClubContent } from "@/utils/permissions";
 import type { LibraryData, TaskCard } from "@/components/library/types";
@@ -10,18 +10,23 @@ import { TaskEditor } from "@/components/library/task-editor";
 import { TASK_TAXONOMY, TASK_FAMILY_IDS, TASK_FAMILY_COUNT } from "@/lib/task-taxonomy";
 
 // ============================================================================
-// TALLER DE TAREAS — LA CLASIFICACIÓN ES LA MISMA QUE BIBLIOTECA
+// TALLER DE TAREAS — LANZADOR A GOLPE DE VISTA
 // ----------------------------------------------------------------------------
-// Petición del míster (captura de /dashboard/tareas): la clasificación de la
-// sección Tareas debe ser LA MISMA que la de la Biblioteca — la taxonomía
-// oficial (TASK_TAXONOMY: 5 categorías × familias oficiales, la que guarda
-// Task.family y valida el server action) — y la creación de tareas ocurre
-// DESDE esa clasificación: cada tarjeta de familia abre el editor ya
-// clasificado (presetFamily). Los botones sueltos «Nueva tarea» y «Fabricar
-// tarea» se retiran (tachados en la captura): la única puerta de entrada es
-// la clasificación. Así toda tarea nace clasificada y aparece en el árbol
-// correcto de la Biblioteca (antes, las familias inventadas locales caían a
-// «Sin clasificar» porque el server action solo acepta ids oficiales).
+// Petición del míster (captura del Taller): «me parece muy complicada y
+// extensa. debe ser más sencilla, a golpe de vista, ya que son accesos a la
+// creación de la tarea pero ya desde su clasificación». La clasificación pasa
+// de página explicativa a LANZADOR: fuera el banner «Fabricación de tareas»,
+// fuera los textos largos, fuera las tarjetas grandes con descriptor y botón
+// «Generar en esta familia». Ahora: 5 filas compactas (Físicas · Técnicas ·
+// Tácticas · Psicológicas · Integradas o Globales — los mismos nombres de
+// bloque que el árbol de la Biblioteca) y un chip pequeño por familia oficial.
+// EL CHIP ENTERO ES EL BOTÓN: un clic abre el editor YA clasificado
+// (presetFamily con id oficial). El descriptor de cada familia pasa al
+// tooltip (hover), el contador de tareas REAL viaja dentro del chip.
+// Las tareas aún sin familia quedan en UN único chip rojo arriba que
+// despliega sus títulos a un clic para clasificarlas (abre el editor de esa
+// tarea — se clasifica al editarla); no hay puerta de creación sin familia.
+// Los botones sueltos «Nueva tarea» / «Fabricar tarea» siguen sin existir.
 // ============================================================================
 
 export function TareasFactoryView({
@@ -38,25 +43,31 @@ export function TareasFactoryView({
     task: TaskCard | null;
     presetFamily?: string;
   } | null>(null);
+  const [sinFamiliaAbierto, setSinFamiliaAbierto] = useState(false);
 
   // Conteo REAL de tareas por familia oficial (los mismos números que pinta
   // el árbol de la Biblioteca: propia + Cátedra, según el tenant guard).
-  const countByFamily = useMemo(() => {
-    const map = new Map<string, number>();
-    let fuera = 0;
+  const { map, fuera, sinFamilia } = useMemo(() => {
+    const m = new Map<string, number>();
+    const sin: TaskCard[] = [];
     for (const t of data.tasks) {
       if (t.family && TASK_FAMILY_IDS.has(t.family)) {
-        map.set(t.family, (map.get(t.family) ?? 0) + 1);
+        m.set(t.family, (m.get(t.family) ?? 0) + 1);
       } else {
-        fuera += 1;
+        sin.push(t);
       }
     }
-    return { map, fuera };
+    return { map: m, fuera: sin.length, sinFamilia: sin };
   }, [data.tasks]);
 
   const openCreate = (presetFamily?: string) => {
     if (!canWrite) return;
     setTaskEditor({ task: null, presetFamily });
+  };
+
+  const openClasificar = (t: TaskCard) => {
+    if (!canWrite) return;
+    setTaskEditor({ task: t });
   };
 
   return (
@@ -89,7 +100,7 @@ export function TareasFactoryView({
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-        <div className="mx-auto max-w-5xl px-4 py-3 space-y-3">
+        <div className="mx-auto max-w-5xl px-4 py-3 space-y-2.5">
           {!canWrite ? (
             <div className="rounded-2xl border border-cream-border bg-white p-5 text-center space-y-2">
               <p className="text-sm font-bold text-peel">
@@ -100,87 +111,101 @@ export function TareasFactoryView({
               </p>
             </div>
           ) : (
-            <>
-              <section
-                className="rounded-2xl border border-emerald-500/30 bg-white p-4"
-                data-testid="factory-intro"
-              >
-                <p className="text-[11px] font-black uppercase tracking-wide text-brand-600 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" aria-hidden /> Fabricación de tareas
+            <section className="space-y-2.5" data-testid="factory-clasificacion">
+              {/* Línea única: sin banners ni textos largos */}
+              <div className="flex items-center justify-between gap-2 flex-wrap px-1">
+                <p className="text-[10px] font-black uppercase tracking-widest text-[#6c8070] inline-flex items-center gap-1.5">
+                  <ListTree className="w-3.5 h-3.5" aria-hidden /> Crea desde tu familia
                 </p>
-                <p className="text-sm font-bold text-peel mt-1">
-                  Toda tarea se fabrica desde la clasificación oficial — la misma que la
-                  Biblioteca: elige la familia y el editor se abre ya clasificado.
+                <p
+                  className="text-[11px] font-semibold text-[#6c8070]"
+                  data-testid="factory-clasificacion-sub"
+                >
+                  La misma clasificación que la Biblioteca · {TASK_TAXONOMY.length} categorías ·{" "}
+                  {TASK_FAMILY_COUNT} familias oficiales · toca una familia y el editor se abre
+                  ya clasificado
                 </p>
-                <p className="text-xs text-[#6c8070] mt-1">
-                  Cada tarea guardada se incorpora automáticamente a Biblioteca y al motor de
-                  sesiones, dentro de su familia.
-                </p>
-                {countByFamily.fuera > 0 && (
-                  <p className="text-xs text-[#6c8070] mt-1" data-testid="factory-sin-familia">
-                    {countByFamily.fuera} {countByFamily.fuera === 1 ? "tarea queda aún sin familia oficial; se clasifica al editarla" : "tareas quedan aún sin familia oficial; se clasifican al editarlas"}.
-                  </p>
-                )}
-              </section>
+              </div>
 
-              {/* ---------- CLASIFICACIÓN OFICIAL (la misma que Biblioteca) ---------- */}
-              <section className="space-y-2" data-testid="factory-clasificacion">
-                <p className="text-[11px] font-black uppercase tracking-wide text-[#6c8070] flex items-center gap-1.5 px-1">
-                  <ListTree className="w-3.5 h-3.5" aria-hidden /> Clasificación oficial de la
-                  Biblioteca
-                </p>
-                <p className="text-xs text-[#6c8070] px-1" data-testid="factory-clasificacion-sub">
-                  La misma clasificación que la Biblioteca: {TASK_TAXONOMY.length} categorías ·{" "}
-                  {TASK_FAMILY_COUNT} familias oficiales. Toca «Generar en esta familia» y el
-                  editor se abre preconfigurado con ella.
-                </p>
-                {TASK_TAXONOMY.map((cat) => (
-                  <div
-                    key={cat.id}
-                    className="rounded-2xl border border-cream-border bg-white p-3"
-                    data-testid={`factory-cat-${cat.id}`}
+              {/* ---------- Sin familia: UN chip rojo, lista a un clic ---------- */}
+              {fuera > 0 && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setSinFamiliaAbierto((v) => !v)}
+                    aria-expanded={sinFamiliaAbierto}
+                    title="Toca para ver las tareas sin familia y clasificarlas al editarlas"
+                    data-testid="factory-sin-familia"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-500/20 transition"
                   >
-                    <p className="text-[11px] font-black text-[#3d5844] flex items-center gap-1.5 flex-wrap">
-                      <span aria-hidden>{cat.emoji}</span> {cat.label}
-                      <span className="font-semibold text-[#6c8070] normal-case">· {cat.hint}</span>
-                    </p>
-                    <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {cat.families.map((fam) => {
-                        const count = countByFamily.map.get(fam.id) ?? 0;
-                        return (
-                          <button
-                            key={fam.id}
-                            type="button"
-                            onClick={() => openCreate(fam.id)}
-                            data-testid={`factory-familia-${fam.id}`}
-                            className="text-left rounded-2xl border border-cream-border bg-cream/60 hover:border-emerald-500/40 p-3 transition flex flex-col justify-between gap-2"
-                          >
-                            <div>
-                              <p className="text-sm font-black text-peel">{fam.name}</p>
-                              <p className="text-xs text-[#6c8070] mt-0.5 leading-snug">
-                                {fam.descriptor}
-                              </p>
-                            </div>
-                            <div className="flex items-center justify-between gap-2">
-                              <span
-                                className="rounded-md bg-white border border-cream-border px-1.5 py-0.5 text-[10px] font-black text-[#3d5844]"
-                                data-testid={`factory-familia-count-${fam.id}`}
-                                aria-label={`${count} ${count === 1 ? "tarea" : "tareas"} en esta familia`}
-                              >
-                                {count} {count === 1 ? "tarea" : "tareas"}
-                              </span>
-                              <span className="text-[11px] font-bold text-brand-600 inline-flex items-center gap-1">
-                                <Plus className="w-3.5 h-3.5" aria-hidden /> Generar en esta familia
-                              </span>
-                            </div>
-                          </button>
-                        );
-                      })}
+                    Sin familia · {fuera}
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 transition ${sinFamiliaAbierto ? "rotate-180" : ""}`}
+                      aria-hidden
+                    />
+                  </button>
+                  {sinFamiliaAbierto && (
+                    <div
+                      className="mt-1.5 flex flex-wrap gap-1.5 pl-1"
+                      data-testid="factory-sin-familia-lista"
+                    >
+                      {sinFamilia.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          title="Abrir en el editor para clasificarla"
+                          onClick={() => openClasificar(t)}
+                          className="max-w-full truncate rounded-full border border-cream-border bg-white px-2.5 py-1 text-[11px] font-semibold text-[#3d5844] hover:border-rose-500/50 hover:text-rose-700 transition"
+                        >
+                          {t.title}
+                        </button>
+                      ))}
                     </div>
+                  )}
+                </div>
+              )}
+
+              {/* ---------- Clasificación oficial: 5 filas compactas ---------- */}
+              {TASK_TAXONOMY.map((cat) => (
+                <div
+                  key={cat.id}
+                  className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5"
+                  data-testid={`factory-cat-${cat.id}`}
+                >
+                  <p className="w-full sm:w-auto sm:min-w-[11rem] text-[11px] font-black uppercase tracking-widest text-[#3d5844] inline-flex items-center gap-1.5 px-1">
+                    <span aria-hidden>{cat.emoji}</span> {cat.label.replace(/^Tareas /, "")}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {cat.families.map((fam) => {
+                      const count = map.get(fam.id) ?? 0;
+                      return (
+                        <button
+                          key={fam.id}
+                          type="button"
+                          title={`${fam.name} — ${fam.descriptor}`}
+                          onClick={() => openCreate(fam.id)}
+                          data-testid={`factory-familia-${fam.id}`}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-cream-border bg-white px-3 py-1.5 text-xs font-bold text-[#3d5844] hover:border-brand-600 hover:bg-brand-600/5 hover:text-brand-700 transition"
+                        >
+                          {fam.name}
+                          <span
+                            data-testid={`factory-familia-count-${fam.id}`}
+                            aria-label={`${count} ${count === 1 ? "tarea" : "tareas"} en esta familia`}
+                            className={`rounded-full px-1.5 py-px text-[10px] font-black ${
+                              count > 0
+                                ? "bg-brand-600 text-white"
+                                : "bg-cream-dark text-[#6c8070]"
+                            }`}
+                          >
+                            {count}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
-                ))}
-              </section>
-            </>
+                </div>
+              ))}
+            </section>
           )}
         </div>
       </div>
