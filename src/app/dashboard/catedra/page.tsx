@@ -9,7 +9,7 @@
 // editor de tareas con recetas — pero el alcance de escritura es global.
 // ============================================================================
 import { LibraryView } from "@/components/library/library-view";
-import type { LibraryData, RecipeLink, SPNode, TaskCard } from "@/components/library/types";
+import type { LibraryData, RecipeLink, SPNode, SubTareaNode, TaskCard } from "@/components/library/types";
 import { requirePlatformContext } from "@/lib/session";
 import { parseAnimacionGuardada } from "@/lib/animacion-guardada";
 import { normalizeEquipment } from "@/lib/training-gear";
@@ -21,7 +21,7 @@ export default async function CatedraPage() {
 
   // Solo contenido global: sin mezcla de clubes. El cliente es base (sin
   // guard de tenant) → los filtros clubId = null son la frontera de alcance.
-  const [sps, tasks, links] = await Promise.all([
+  const [sps, tasks, links, subTareas] = await Promise.all([
     db.subPrinciple.findMany({
       where: { clubId: null },
       orderBy: [{ order: "asc" }, { name: "asc" }],
@@ -31,6 +31,7 @@ export default async function CatedraPage() {
       orderBy: [{ title: "asc" }],
       include: {
         createdBy: { select: { name: true } },
+        subTarea: { select: { name: true } },
         _count: { select: { sessions: true } },
       },
     }),
@@ -43,6 +44,11 @@ export default async function CatedraPage() {
         usageNote: true,
         subPrinciple: { select: { id: true, name: true, phase: true, clubId: true } },
       },
+    }),
+    // Sub-tareas GLOBALES de la Cátedra (la plataforma no ve sub-tareas de clubes)
+    db.taskSubTarea.findMany({
+      where: { clubId: null },
+      orderBy: [{ family: "asc" }, { name: "asc" }],
     }),
   ]);
 
@@ -72,6 +78,13 @@ export default async function CatedraPage() {
     recipesByTask.set(l.taskId, list);
   }
 
+  const subTareaNodes: SubTareaNode[] = subTareas.map((st) => ({
+    id: st.id,
+    clubId: st.clubId,
+    family: st.family,
+    name: st.name,
+  }));
+
   const taskData: TaskCard[] = tasks.map((t) => ({
     id: t.id,
     clubId: t.clubId,
@@ -91,6 +104,8 @@ export default async function CatedraPage() {
     repetitions: t.repetitions,
     intensity: t.intensity,
     family: t.family,
+    subTareaId: t.subTareaId,
+    subTareaName: t.subTarea?.name ?? null,
     workComments: t.workComments,
     definicionTrabajo: t.definicionTrabajo,
     etapasFormacion: t.etapasFormacion,
@@ -106,7 +121,7 @@ export default async function CatedraPage() {
     recipes: recipesByTask.get(t.id) ?? [],
   }));
 
-  const data: LibraryData = { subprinciples, tasks: taskData };
+  const data: LibraryData = { subprinciples, subTareas: subTareaNodes, tasks: taskData };
 
   return (
     <main className="h-[100dvh] bg-cream overflow-hidden">

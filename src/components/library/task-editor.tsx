@@ -51,12 +51,14 @@ import { TRAINING_GEAR, equipmentChips, type TaskEquipment } from "@/lib/trainin
 import {
   ETAPAS_FORMACION,
   LEVEL3_BLOQUES,
-  TASK_TAXONOMY,
+  TASK_SECCIONES,
+  TASK_TIPOS,
   TASK_TAXONOMY_LEVEL3,
   deriveLevel3Ids,
   canonicalFamilyId,
-  taskFamilyMeta,
+  taskTipoMeta,
 } from "@/lib/task-taxonomy";
+import type { SubTareaNode } from "@/components/library/types";
 
 type RecipeDraft = { subPrincipleId: string; relevance: number; usageNote: string };
 
@@ -76,8 +78,10 @@ type Draft = {
   durationMin: number;
   repetitions: string;
   intensity: string;
-  /** Familia de la TAXONOMÍA OFICIAL ("" = sin clasificar) */
+  /** Tipo principal de la TAXONOMÍA OFICIAL ("" = sin clasificar) */
   family: string;
+  /** Sub-tarea del míster dentro del tipo ("" = sin sub-tarea) */
+  subTareaId: string;
   /** «Comentarios sobre el Trabajo» (mock del editor: notas, matices, variaciones) */
   workComments: string;
   /** «Definición del Trabajo»: qué es el trabajo, en claro (mock 'EditorTarea') */
@@ -115,6 +119,7 @@ function initialDraft(task: TaskCard | null): Draft {
     repetitions: task?.repetitions ?? "",
     intensity: task?.intensity ?? "MEDIUM",
     family: task?.family ?? "",
+    subTareaId: task?.subTareaId ?? "",
     workComments: task?.workComments ?? "",
     definicionTrabajo: task?.definicionTrabajo ?? "",
     etapasFormacion: task ? [...task.etapasFormacion] : [],
@@ -365,14 +370,20 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 
 export function TaskEditor({
   task,
-  presetFamily,
+  presetTipo,
+  presetSubTareaId,
+  subTareas = [],
   subprinciples,
   platform = false,
   onClose,
 }: {
   task: TaskCard | null;
-  /** Familia de la taxonomía oficial preseleccionada (creación desde la Maestra) */
-  presetFamily?: string;
+  /** Tipo principal de la taxonomía oficial preseleccionado (creación desde el árbol) */
+  presetTipo?: string;
+  /** Sub-tarea preseleccionada (creación desde el desplegable de un tipo) */
+  presetSubTareaId?: string;
+  /** Sub-tareas visibles del tenant (para el select dentro del tipo elegido) */
+  subTareas?: SubTareaNode[];
   subprinciples: SPNode[];
   /** Modo Plataforma: la ficha se crea/edita como contenido global de la Cátedra */
   platform?: boolean;
@@ -380,9 +391,11 @@ export function TaskEditor({
 }) {
   const [draft, setDraft] = useState<Draft>(() => {
     const base = initialDraft(task);
-    if (presetFamily && !task) return { ...base, family: presetFamily };
-    // Familia legacy canonicalizada EN LECTURA: el editor muestra el chip de
-    // la clasificación vigente y al guardar ya queda con el id oficial nuevo.
+    if (presetTipo && !task) {
+      return { ...base, family: presetTipo, subTareaId: presetSubTareaId ?? "" };
+    }
+    // Clasificación legacy canonicalizada EN LECTURA: el editor muestra la
+    // clasificación vigente y al guardar ya queda con el id oficial nuevo.
     return { ...base, family: canonicalFamilyId(base.family) ?? "" };
   });
   const [spQuery, setSpQuery] = useState("");
@@ -392,6 +405,27 @@ export function TaskEditor({
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
+
+  // Sub-tareas visibles del tipo elegido (+ defensa para una sub-tarea ya
+  // asignada que estuviera fuera del alcance actual: nunca se pierde el dato)
+  const subsDelTipo = useMemo(
+    () => subTareas.filter((st) => st.family === draft.family),
+    [subTareas, draft.family],
+  );
+  const subTareaFuera =
+    draft.subTareaId && !subsDelTipo.some((st) => st.id === draft.subTareaId)
+      ? task?.subTareaName ?? "Sub-tarea actual"
+      : null;
+
+  // Cambio de tipo principal: la sub-tarea solo se conserva si pertenece al nuevo
+  const pickTipo = (tipoId: string) => {
+    setDraft((d) => {
+      const next = d.family === tipoId ? "" : tipoId;
+      const keep =
+        !!d.subTareaId && !!next && subTareas.some((st) => st.id === d.subTareaId && st.family === next);
+      return { ...d, family: next, subTareaId: keep ? d.subTareaId : "" };
+    });
+  };
 
   /// Pin exacto de la zona: toca el mini-campo (ratón o dedo) → coordenadas 0-100
   const handlePinField = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -439,6 +473,7 @@ export function TaskEditor({
       repetitions: draft.repetitions,
       intensity: draft.intensity,
       family: draft.family || null,
+      subTareaId: draft.subTareaId || null,
       workComments: draft.workComments,
       definicionTrabajo: draft.definicionTrabajo,
       etapasFormacion: draft.etapasFormacion,
@@ -565,45 +600,76 @@ export function TaskEditor({
           })}
         </div>
 
-        {/* ---------- CLASIFICACIÓN PRINCIPAL: 7 formas integradas o globales ---------- */}
+        {/* ---------- CLASIFICACIÓN PRINCIPAL: 12 tipos del esquema del míster ---------- */}
         <SectionTitle>
-          Clasificación principal ({TASK_TAXONOMY.length} formas integradas o globales · las 4
-          dimensiones dentro de cada forma · opcional)
+          Clasificación principal ({TASK_TIPOS.length} tipos de tarea · sub-tareas dentro de cada
+          tipo · opcional)
         </SectionTitle>
         <div className="rounded-2xl bg-cream-dark/70 px-3 py-2.5" data-testid="editor-family">
-          {TASK_TAXONOMY.map((cat, i) => (
-            <div key={cat.id} className={i > 0 ? "mt-2.5" : ""}>
+          {TASK_SECCIONES.map((sec, i) => (
+            <div key={sec.id} className={i > 0 ? "mt-2.5" : ""}>
               <p className="text-[9px] font-black text-[#6c8070] uppercase tracking-widest">
-                <span aria-hidden>{cat.emoji}</span> {cat.label}
+                <span aria-hidden>{sec.emoji}</span> {sec.name}
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {cat.families.map((fam) => {
-                  const active = draft.family === fam.id;
+                {sec.tipos.map((tipo) => {
+                  const active = draft.family === tipo.id;
                   return (
                     <button
-                      key={fam.id}
+                      key={tipo.id}
                       type="button"
-                      title={`${fam.name} (${fam.descriptor})`}
-                      onClick={() => set("family", active ? "" : fam.id)}
+                      title={`${tipo.name} (${tipo.hint})`}
+                      onClick={() => pickTipo(tipo.id)}
                       aria-pressed={active}
-                      data-testid={`editor-family-${fam.id}`}
+                      data-testid={`editor-family-${tipo.id}`}
                       className={`rounded-full border px-2.5 py-1.5 text-[11px] font-bold transition ${
                         active
                           ? "border-brand-600 bg-brand-600 text-white"
                           : "border-cream-border-strong bg-cream text-[#3d5844] hover:border-brand-500"
                       }`}
                     >
-                      {fam.name}
+                      {tipo.name}
                     </button>
                   );
                 })}
               </div>
             </div>
           ))}
-          {taskFamilyMeta(draft.family) && (
+          {draft.family !== "" && (
+            <div className="mt-2.5">
+              <label
+                className="text-[10px] font-bold text-[#6c8070] uppercase tracking-widest"
+                htmlFor="editor-subtarea"
+              >
+                Sub-tarea dentro del tipo (opcional)
+              </label>
+              <select
+                id="editor-subtarea"
+                data-testid="editor-subtarea"
+                value={draft.subTareaId}
+                onChange={(e) => set("subTareaId", e.target.value)}
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-cream-border-strong bg-cream px-3 text-sm font-semibold text-peel focus:outline-none focus:border-brand-500"
+              >
+                <option value="">— Sin sub-tarea —</option>
+                {subsDelTipo.map((st) => (
+                  <option key={st.id} value={st.id} data-testid={`editor-subtarea-opt-${st.id}`}>
+                    {st.name}
+                  </option>
+                ))}
+                {subTareaFuera && (
+                  <option value={draft.subTareaId}>(otro ámbito) {subTareaFuera}</option>
+                )}
+              </select>
+            </div>
+          )}
+          {taskTipoMeta(draft.family) && (
             <p className="mt-2 text-[10px] font-bold text-brand-600" data-testid="editor-family-current">
-              Clasificada como: {taskFamilyMeta(draft.family)!.category.label} ·{" "}
-              {taskFamilyMeta(draft.family)!.family.name} — {taskFamilyMeta(draft.family)!.family.descriptor}
+              Clasificada como: {taskTipoMeta(draft.family)!.tipo.name}
+              {subsDelTipo.find((st) => st.id === draft.subTareaId)
+                ? ` · ${subsDelTipo.find((st) => st.id === draft.subTareaId)!.name}`
+                : ""}
+              {" — "}
+              {taskTipoMeta(draft.family)!.tipo.hint}
             </p>
           )}
         </div>

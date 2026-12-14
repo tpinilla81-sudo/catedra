@@ -1,20 +1,18 @@
 #!/bin/bash
-# E2E UI EN PRODUCCIÓN — REESTRUCTURACIÓN TAXONÓMICA (74bf055 · SOLO-LECTURA)
-#   «la clasificación principal es la integrada globales. las demás están
-#    dentro de cada una de estas. cambio de todo, también en sección tareas
-#    al consonante» — petición del míster
+# E2E UI EN PRODUCCIÓN — NUEVA ORGANIZACIÓN DE TAREAS (SOLO-LECTURA)
+#   «ahora tareas tiene otra organizacion» + «cada tipo debe tener un
+#   desplegable con un botón de añadir sub-tarea» — esquema del míster
 # Verifica contra https://catedra-sooty.vercel.app (cuenta demo):
-# · LANZADOR /dashboard/tareas: 7 FORMAS (posicion·conservacion·rondos·
-#   reducidos·condicionados·reales·balon-parado) × 4 DIMENSIONES = 28 chips
-#   botón <FORMA>_<DIM>, línea «7 formas integradas o globales · 28 familias»,
-#   chip rojo «Sin familia · N» con N REAL y los 28 conteos = API canonical
-# · EDITOR (abierto desde el chip, SIN guardar): sección «CLASIFICACIÓN
-#   PRINCIPAL (7 FORMAS…», píldora activa y «Clasificada como»
-# · BIBLIOTECA: raíz «N tareas en el catálogo · clasificación oficial: 7
-#   formas…», 7 tree-forma + 28 tree-cat exactos, «SIN CLASIFICAR», buscador,
-#   ficha con capa de material si la tarea lleva herramientas
+# · ÁRBOL /dashboard/tareas: FASE DEFENSIVA (5 tipos) · TRANSICIÓN OFENSIVA
+#   (3 zonas) · Rondos · SSG · Partidos condicionados · A.B.P. = 12 tipos
+#   exactos, línea «12 tipos de tarea → sub-tareas dentro de cada tipo»,
+#   cada tipo con «+ Añadir sub-tarea» y «+ Nueva tarea», SIN CLASIFICAR real
+# · EDITOR (abierto desde el árbol, SIN guardar): sección «CLASIFICACIÓN
+#   PRINCIPAL (12 TIPOS…», píldora activa y select «— Sin sub-tarea —»
+# · REDIRECCIÓN /dashboard/library → /dashboard/tareas (sección única)
+# · BUSCADOR reforzado · ficha con capa de material si lleva herramientas
 # · REGRESIÓN: Suite intacta · SELLO: la BD no cambia (count antes=después)
-# NADA DE ESCRITURA: navegación, expandir, buscar, abrir ficha y GET a la API.
+# NADA DE ESCRITURA: navegación, expandir, buscar, abrir ficha/editor y GET a la API.
 set -uo pipefail
 cd /home/z/my-project
 
@@ -71,48 +69,48 @@ sleep 2
 ensure_session
 check "login demo: sesión activa (formulario fuera)" "$(ev "!document.querySelector('input[type=email]')")"
 
-echo "=== 2 · LANZADOR /dashboard/tareas — la clasificación principal son las 7 FORMAS ==="
+echo "=== 2 · la sección Tareas monta la NUEVA clasificación (esquema del míster) ==="
 $AB open "$PROD/dashboard/tareas" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 3
-waitfor 'document.querySelector("[data-testid=factory-clasificacion]")' 15 || true
+waitfor 'document.querySelector("[data-testid=tasks-tree]")' 15 || true
 CNT="$(ev "fetch('/api/pilar2/tasks').then(r=>r.json()).then(d=>String(d.count))" | tr -d '[:space:]')"
-check "sección de clasificación presente en producción (despliegue 74bf055 vivo)" "$(ev "!!document.querySelector('[data-testid=factory-clasificacion]')")"
-check "línea única: «7 formas integradas o globales · 28 familias»" "$(ev "(document.querySelector('[data-testid=factory-clasificacion-sub]')||{textContent:''}).textContent.includes('7 formas integradas o globales · 28 familias')")"
-check "línea única: «la misma clasificación que la Biblioteca»" "$(ev "(document.querySelector('[data-testid=factory-clasificacion-sub]')||{textContent:''}).textContent.toLowerCase().includes('la misma clasificación que la biblioteca')")"
-check "sin el banner antiguo «Fabricación de tareas»" "$(ev "!document.body.innerText.includes('Fabricación de tareas')")"
-check "sin CTA «Generar en esta familia» (el chip entero es el botón)" "$(ev "!document.body.innerText.includes('Generar en esta familia')")"
-check "las 7 FORMAS presentes con testids factory-cat-*" "$(ev "['posicion','conservacion','rondos','reducidos','condicionados','reales','balon-parado'].every(x=>!!document.querySelector('[data-testid=factory-cat-'+x+']'))")"
-check "etiquetas de forma = el mapa del míster (mayúsculas por CSS)" "$(ev "['JUEGOS DE POSICIÓN','JUEGOS DE CONSERVACIÓN','RONDOS','JUEGOS REDUCIDOS','PARTIDOS CONDICIONADOS','SITUACIONES REALES DE JUEGO','BALÓN PARADO'].every(x=>document.body.innerText.includes(x))")"
-check "las 4 DIMENSIONES dentro de cada forma (4 chips por fila)" "$(ev "['posicion','conservacion','rondos','reducidos','condicionados','reales','balon-parado'].every(x=>document.querySelectorAll('[data-testid=factory-cat-'+x+'] button[data-testid^=factory-familia-]').length===4)")"
-GEN='(()=>{const c=["POS","CON","RON","RED","PAR","SIT","ABP"].flatMap(p=>["FIS","TEC","TAC","PSI"].map(d=>p+"_"+d));return c.every(x=>{const b=document.querySelector("button[data-testid=factory-familia-"+x+"]");return !!b&&b.tagName==="BUTTON"})})()'
-check "las 28 familias <FORMA>_<DIM> presentes y SON botones clicables" "$(ev "$GEN")"
-check "los chips de dimensión se llaman Físicas/Técnicas/Tácticas/Psicológicas" "$(ev "(()=>{const t=document.body.innerText;return t.includes('Físicas')&&t.includes('Técnicas')&&t.includes('Tácticas')&&t.includes('Psicológicas')})()")"
-check "descriptores al tooltip con la forma, no en pantalla (página limpia)" "$(ev "(()=>{const b=document.querySelector('button[data-testid=factory-familia-RON_TEC]');return !!b&&(b.getAttribute('title')||'').includes('Rondos · Técnicas')&&(b.getAttribute('title')||'').includes('Gesto técnico dentro de la forma')&&!document.body.innerText.includes('Gesto técnico dentro de la forma')})()")"
-check "sin botón «Nueva tarea»" "$(ev "![...document.querySelectorAll('button')].some(x=>x.textContent.includes('Nueva tarea'))")"
-check "sin botón «Fabricar tarea»" "$(ev "![...document.querySelectorAll('button')].some(x=>x.textContent.includes('Fabricar tarea'))")"
-CHIPS28='(()=>{const ids=["POS","CON","RON","RED","PAR","SIT","ABP"].flatMap(p=>["FIS","TEC","TAC","PSI"].map(d=>p+"_"+d));return fetch("/api/pilar2/tasks").then(r=>r.json()).then(d=>{const cnt={};(d.tasks||[]).forEach(t=>{if(t.family)cnt[t.family]=(cnt[t.family]||0)+1});const mal=ids.filter(id=>{const el=document.querySelector("[data-testid=factory-familia-count-"+id+"]");const ui=el?parseInt((el.textContent||"").replace(/[^0-9]/g,""),10):NaN;return isNaN(ui)||ui!==(cnt[id]||0)});return mal.length===0?"OK":"MAL:"+mal.join(",")})})()'
-RES28="$(ev "$CHIPS28")"
-check "los 28 conteos de los chips = BD canonicalizada ($RES28)" "$([ "$RES28" = "OK" ] && echo 1)"
+check "árbol oficial presente en producción" "$(ev "!!document.querySelector('[data-testid=tree-root]')")"
+check "línea raíz: «12 tipos de tarea → sub-tareas dentro de cada tipo»" "$(ev "document.querySelector('[data-testid=tree-root]').innerText.includes('12 tipos de tarea → sub-tareas dentro de cada tipo')")"
+check "sin rastro del taxón anterior («7 formas integradas o globales»)" "$(ev "!document.body.innerText.includes('7 formas integradas o globales')")"
+check "sin el lanzador de chips antiguo (factory-clasificacion)" "$(ev "!document.querySelector('[data-testid=factory-clasificacion]')")"
+check "SECCIÓN «FASE DEFENSIVA» presente" "$(ev "!!document.querySelector('[data-testid=tree-seccion][data-seccion=fase-defensiva]')")"
+check "SECCIÓN «TRANSICIÓN OFENSIVA» presente" "$(ev "!!document.querySelector('[data-testid=tree-seccion][data-seccion=transicion-ofensiva]')")"
+$AB find first '[data-testid=tree-expand-all]' click >/dev/null 2>&1
+sleep 2
+NTIPOS="$(ev "[...document.querySelectorAll('[data-testid=tree-tipo]')].length" | tr -d '[:space:]')"
+check "los 12 TIPOS principales en el árbol ($NTIPOS)" "$([ "$NTIPOS" = "12" ] && echo 1)"
+IDS="$(ev "(()=>{const ids=['DEF_POSICIONALES','DEF_REPLIEGUE','DEF_PRESION','DEF_BASCULACION','DEF_DEFENSA_AREA','TRA_INICIO_RIVAL','TRA_CREACION','TRA_FINALIZACION','RONDOS','SSG','PARTIDOS_CONDICIONADOS','ABP'];const mal=ids.filter(x=>!document.querySelector('[data-testid=tree-tipo][data-tipo='+x+']'));return mal.length===0?'OK':'FALTAN:'+mal.join(',')})()")"
+check "los 12 ids EXACTOS del esquema ($IDS)" "$([ "$IDS" = "OK" ] && echo 1)"
+ETIQ="$(ev "(()=>{const t=document.body.innerText.toUpperCase();return ['TAREAS POSICIONALES','TAREAS DE REPLIEGUE','TAREAS DE PRESIÓN','TAREAS DE BASCULACIÓN DEFENSIVA','TAREAS DE DEFENSA DEL ÁREA','ZONA DE INICIO RIVAL','ZONA DE CREACIÓN','ZONA DE FINALIZACIÓN','RONDOS','TAREAS EN ESPACIOS REDUCIDOS (SSG)','PARTIDOS CONDICIONADOS','TAREAS PARA A.B.P.'].every(x=>t.includes(x))})()")"
+check "las 12 etiquetas literales del esquema (renderizadas)" "$([ "$ETIQ" = "true" ] && echo 1)"
+NADD="$(ev "[...document.querySelectorAll('button[data-testid^=tree-subtarea-add-]')].length" | tr -d '[:space:]')"
+check "cada tipo tiene «+ Añadir sub-tarea» ($NADD)" "$([ "$NADD" = "12" ] && echo 1)"
+NNUEVA="$(ev "[...document.querySelectorAll('button[data-testid^=tree-tipo-nueva-]')].length" | tr -d '[:space:]')"
+check "cada tipo tiene «+ Nueva tarea» ($NNUEVA)" "$([ "$NNUEVA" = "12" ] && echo 1)"
+ROOTN="$(ev "((document.querySelector('[data-testid=tree-root-sub]')||{textContent:''}).textContent.match(/(\\d+) tareas? en el catálogo/)||[])[1]" | tr -d '[:space:]')"
+check "contador raíz ($ROOTN) == count de la API ($CNT)" "$([ -n "$ROOTN" ] && [ "$ROOTN" = "$CNT" ] && echo 1)"
+CONTEOS="$(ev "(()=>{return fetch('/api/pilar2/tasks').then(r=>r.json()).then(d=>{const cnt={};(d.tasks||[]).forEach(t=>{if(t.family)cnt[t.family]=(cnt[t.family]||0)+1});const mal=[...document.querySelectorAll('[data-testid=tree-tipo]')].map(n=>{const id=n.getAttribute('data-tipo');const s=n.querySelector('span[aria-label\$=\" tareas\"]');const ui=s?parseInt(s.getAttribute('aria-label'),10):NaN;return isNaN(ui)||ui!==(cnt[id]||0)?id:null}).filter(Boolean);return mal.length===0?'OK':'MAL:'+mal.join(',')})})()")"
+check "los conteos de los 12 tipos = BD canonicalizada ($CONTEOS)" "$([ "$CONTEOS" = "OK" ] && echo 1)"
 SIN="$(ev "fetch('/api/pilar2/tasks').then(r=>r.json()).then(d=>String((d.tasks||[]).filter(t=>!t.family).length))" | tr -d '[:space:]')"
-echo "  · tareas en producción: $CNT · sin familia (legacy sin lugar claro): $SIN"
+echo "  · tareas en producción: $CNT · sin tipo (legacy sin lugar claro): $SIN"
 if [ -n "$SIN" ] && [ "$SIN" != "0" ] && [ "$SIN" != "" ]; then
-  check "chip rojo «Sin familia · $SIN» con el número REAL de la API" "$(ev "(document.querySelector('[data-testid=factory-sin-familia]')||{textContent:''}).textContent.replace(/[^0-9]/g,'')==='$SIN'")"
-  click '[data-testid=factory-sin-familia]'
-  sleep 0.8
-  check "el chip rojo despliega la lista de tareas sin familia ($SIN títulos)" "$(ev "(()=>{const l=document.querySelector('[data-testid=factory-sin-familia-lista]');return !!l&&l.querySelectorAll('button').length===Number('$SIN')})()")"
-  click '[data-testid=factory-sin-familia]'
-  sleep 0.5
-  check "la lista se pliega de nuevo" "$(ev "!document.querySelector('[data-testid=factory-sin-familia-lista]')")"
+  UNCN="$(ev "(()=>{const b=[...document.querySelectorAll('[data-testid=tree-root] button')].find(x=>x.textContent.includes('SIN CLASIFICAR'));const s=b&&b.querySelector('span[aria-label\$=\" tareas\"]');return s?s.getAttribute('aria-label').replace(/[^0-9]/g,''):'no'})()")"
+  check "rama «SIN CLASIFICAR» con el número REAL de la API ($SIN)" "$([ "$UNCN" = "$SIN" ] && echo 1)"
 else
-  check "sin chip rojo cuando no quedan tareas fuera de las 28" "$(ev "!document.querySelector('[data-testid=factory-sin-familia]')")"
+  check "sin rama «SIN CLASIFICAR» cuando nada queda fuera" "$(ev "![...document.querySelectorAll('[data-testid=tree-root] button')].some(x=>x.textContent.includes('SIN CLASIFICAR'))")"
 fi
-TOP="$(ev "fetch('/api/pilar2/tasks').then(r=>r.json()).then(d=>{const c={};(d.tasks||[]).forEach(t=>{if(t.family)c[t.family]=(c[t.family]||0)+1});return JSON.stringify(c)})" | python3 -c 'import sys,json;d=json.loads(sys.stdin.read().strip() or "{}");print(", ".join("%s=%d"%(k,v) for k,v in sorted(d.items(),key=lambda x:-x[1])) or "ninguna clasificada")' 2>/dev/null)"
-echo "  · familias con tareas: $TOP"
+UNIQS="$(ev "fetch('/api/pilar2/tasks').then(r=>r.json()).then(d=>{const ap=new Set((d.tasks||[]).map(t=>t.title)).size;const cs=[...document.querySelectorAll('[data-testid=tree-root] button[aria-label^=\"Abrir ficha de la tarea\"]')].map(b=>b.getAttribute('aria-label'));return JSON.stringify([ap,new Set(cs).size,cs.length])})")"
+APIN="$(echo "$UNIQS" | sed 's/^\[//;s/\]$//' | cut -d, -f1)"
+UIN="$(echo "$UNIQS" | sed 's/^\[//;s/\]$//' | cut -d, -f2)"
+check "títulos únicos en el árbol ($UIN) == títulos únicos en la API ($APIN)" "$([ -n "$UIN" ] && [ "$UIN" = "$APIN" ] && echo 1)"
 
-echo "=== 2b · SECCIÓN ÚNICA (unificación Biblioteca+Tareas): el catálogo vive AQUÍ ==="
-check "catálogo embebido en la misma sección (factory-catalogo)" "$(ev "!!document.querySelector('[data-testid=factory-catalogo]')")"
-check "ÁRBOL en la misma página (tasks-tree)" "$(ev "!!document.querySelector('[data-testid=tasks-tree]')")"
+echo "=== 2b · SECCIÓN ÚNICA: redirección y buscador en la misma página ==="
 check "buscador en la misma página (library-search)" "$(ev "!!document.querySelector('[data-testid=library-search]')")"
 $AB open "$PROD/dashboard/library" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
@@ -121,53 +119,26 @@ check "/dashboard/library REDIRIGE a /dashboard/tareas (unificación)" "$(ev "lo
 $AB open "$PROD/dashboard/tareas" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 3
-waitfor 'document.querySelector("[data-testid=factory-clasificacion]")' 15 || true
+ensure_session
+waitfor 'document.querySelector("[data-testid=tasks-tree]")' 15 || true
 
-echo "=== 3 · EDITOR desde el chip RON_TEC (lectura · se cierra SIN guardar) ==="
-click '[data-testid=factory-familia-RON_TEC]'
+echo "=== 3 · EDITOR desde el árbol (lectura · se cierra SIN guardar) ==="
+ev "(()=>{const t=document.querySelector('[data-testid=tree-tipo][data-tipo=RONDOS] button[aria-expanded]');if(t&&t.getAttribute('aria-expanded')!=='true')t.click();return 'ok'})()" >/dev/null 2>&1
+sleep 1
+click 'button[data-testid=tree-tipo-nueva-RONDOS]'
 sleep 3
-check "el chip abre el editor YA clasificado" "$(ev "!!document.querySelector('[data-testid=editor-definicion-trabajo]')")"
-check "sección «CLASIFICACIÓN PRINCIPAL (7 FORMAS INTEGRADAS O GLOBALES…» (mayúsculas por CSS)" "$(ev "document.body.innerText.includes('CLASIFICACIÓN PRINCIPAL (7 FORMAS INTEGRADAS O GLOBALES')")"
-check "píldora «Rondos · Técnicas» ACTIVA (bg-brand-600 text-white)" "$(ev "(()=>{const b=document.querySelector('[data-testid=editor-family-RON_TEC]');return !!b&&b.className.includes('bg-brand-600')&&b.className.includes('text-white')})()")"
-check "«Clasificada como: Rondos · Técnicas» visible" "$(ev "(document.querySelector('[data-testid=editor-family-current]')||{textContent:''}).textContent.includes('Rondos · Técnicas')")"
-check "las 28 píldoras de familia en el editor" "$(ev "[...document.querySelectorAll('[data-testid^=editor-family-]')].filter(x=>x.getAttribute('data-testid')!=='editor-family-current').length===28")"
+check "el árbol abre el editor YA clasificado" "$(ev "!!document.querySelector('[data-testid=editor-definicion-trabajo]')")"
+check "sección «CLASIFICACIÓN PRINCIPAL (12 TIPOS DE TAREA…» (mayúsculas por CSS)" "$(ev "document.body.innerText.toUpperCase().includes('CLASIFICACIÓN PRINCIPAL (12 TIPOS DE TAREA')")"
+NPILL="$(ev "[...document.querySelectorAll('[data-testid^=editor-family-]')].filter(x=>x.getAttribute('data-testid')!=='editor-family-current').length" | tr -d '[:space:]')"
+check "las 12 píldoras de TIPO en el editor ($NPILL)" "$([ "$NPILL" = "12" ] && echo 1)"
+check "píldora «Rondos» ACTIVA (bg-brand-600 text-white)" "$(ev "(()=>{const b=document.querySelector('[data-testid=editor-family-RONDOS]');return !!b&&b.className.includes('bg-brand-600')&&b.className.includes('text-white')})()")"
+check "«Clasificada como: Rondos» visible" "$(ev "(document.querySelector('[data-testid=editor-family-current]')||{textContent:''}).textContent.includes('Rondos')")"
+check "select «Sub-tarea dentro del tipo» con «— Sin sub-tarea —»" "$(ev "(document.querySelector('[data-testid=editor-subtarea]')||{textContent:''}).textContent.includes('Sin sub-tarea')")"
 $AB press Escape >/dev/null 2>&1
 sleep 1.5
 check "editor cerrado sin guardar (nada escrito en la BD)" "$(ev "!document.querySelector('[data-testid=editor-definicion-trabajo]')")"
 
-echo "=== 4 · BIBLIOTECA — árbol reorganizado por FORMA → dimensión (ahora en Tareas) ==="
-$AB open "$PROD/dashboard/tareas" >/dev/null 2>&1
-$AB wait --load networkidle >/dev/null 2>&1
-sleep 3
-ensure_session
-[ "$(ev "!!document.querySelector('input[type=email]')")" = "true" ] && $AB open "$PROD/dashboard/tareas" >/dev/null 2>&1
-$AB wait --load networkidle >/dev/null 2>&1
-sleep 2
-waitfor 'document.querySelector("[data-testid=tasks-tree]")' 15 || true
-check "ÁRBOL presente (vista única)" "$(ev "!!document.querySelector('[data-testid=tasks-tree]')")"
-check "raíz «TAREAS DE ENTRENAMIENTO EN FÚTBOL»" "$(ev "document.querySelector('[data-testid=tree-root]').innerText.includes('TAREAS DE ENTRENAMIENTO EN FÚTBOL')")"
-check "raíz anuncia la clasificación oficial nueva («7 formas integradas o globales → dimensión dentro de cada forma»)" "$(ev "document.querySelector('[data-testid=tree-root]').innerText.includes('7 formas integradas o globales → dimensión dentro de cada forma')")"
-ROOTN="$(ev "(document.querySelector('[data-testid=tree-root]').innerText.match(/(\d+) tareas? en el catálogo/)||[])[1]")"
-check "contador raíz ($ROOTN) == count de la API ($CNT)" "$([ -n "$ROOTN" ] && [ "$ROOTN" = "$CNT" ] && echo 1)"
-$AB find first '[data-testid="tree-expand-all"]' click >/dev/null 2>&1
-sleep 2
-FORMAS="$(ev "[...document.querySelectorAll('[data-testid=tree-forma]')].map(n=>n.getAttribute('data-forma')).sort().join(',')")"
-check "las 7 filas de FORMA en el árbol ($FORMAS)" "$([ "$FORMAS" = "balon-parado,condicionados,conservacion,posicion,reales,reducidos,rondos" ] && echo 1)"
-HOJAS="$(ev "[...document.querySelectorAll('[data-testid=tree-cat]')].map(n=>n.getAttribute('data-cat')).sort().join(',')")"
-ESPERADAS="ABP_FIS,ABP_PSI,ABP_TAC,ABP_TEC,CON_FIS,CON_PSI,CON_TAC,CON_TEC,PAR_FIS,PAR_PSI,PAR_TAC,PAR_TEC,POS_FIS,POS_PSI,POS_TAC,POS_TEC,RED_FIS,RED_PSI,RED_TAC,RED_TEC,RON_FIS,RON_PSI,RON_TAC,RON_TEC,SIT_FIS,SIT_PSI,SIT_TAC,SIT_TEC"
-check "las 28 hojas data-cat EXACTAS de la taxonomía nueva" "$([ "$HOJAS" = "$ESPERADAS" ] && echo 1)"
-if [ -n "$SIN" ] && [ "$SIN" != "0" ]; then
-  check "«SIN CLASIFICAR» visible para las $SIN tareas legacy sin lugar claro" "$(ev "document.querySelector('[data-testid=tree-root]').innerText.includes('SIN CLASIFICAR')")"
-fi
-UNIQS="$(ev "fetch('/api/pilar2/tasks').then(r=>r.json()).then(d=>{const ap=new Set((d.tasks||[]).map(t=>t.title)).size;const cs=[...document.querySelectorAll('[data-testid=tree-root] button[aria-label^=\"Abrir ficha de la tarea\"]')].map(b=>b.getAttribute('aria-label'));return JSON.stringify([ap,new Set(cs).size,cs.length])})")"
-APIN="$(echo "$UNIQS" | sed 's/^\[//;s/\]$//' | cut -d, -f1)"
-UIN="$(echo "$UNIQS" | sed 's/^\[//;s/\]$//' | cut -d, -f2)"
-CARN="$(echo "$UNIQS" | sed 's/^\[//;s/\]$//' | cut -d, -f3)"
-check "títulos únicos en el árbol ($UIN) == títulos únicos en la API ($APIN)" "$([ -n "$UIN" ] && [ "$UIN" = "$APIN" ] && echo 1)"
-OUTSIDE="$(ev "[...document.querySelectorAll('button[aria-label^=\"Abrir ficha de la tarea\"]')].filter(b=>!b.closest('[data-testid=tree-root]')).length")"
-check "0 tarjetas fuera del árbol ($OUTSIDE)" "$([ "$OUTSIDE" = "0" ] && echo 1)"
-
-echo "=== 5 · BUSCADOR (client-side, sin escrituras) ==="
+echo "=== 4 · BUSCADOR (client-side, sin escrituras) ==="
 PT1="$(ev "fetch('/api/pilar2/tasks').then(r=>r.json()).then(d=>((d.tasks||[])[0]||{}).title||'')" | python3 -c 'import sys,re;w=re.findall(r"[0-9A-Za-zÁÉÍÓÚáéíóúñÑüÜ]+",sys.stdin.read().strip());print(next((x for x in w if len(x)>=4), w[0] if w else ""))' 2>/dev/null)"
 type_search_prod() {
   $AB eval "(()=>{const i=document.querySelector('[data-testid=library-search]');if(!i)return false;const s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;s.call(i,$1);i.dispatchEvent(new Event('input',{bubbles:true}));return true})()" >/dev/null 2>&1
@@ -183,13 +154,13 @@ $AB eval "document.querySelector('[data-testid=search-clear]').click()" >/dev/nu
 sleep 1.5
 check "botón ✕ vacía la búsqueda (árbol de nuevo en su sitio)" "$(ev "document.querySelector('[data-testid=library-search]').value === '' && !document.querySelector('[data-testid=search-count]')")"
 
-echo "=== 6 · FICHA (solo lectura) + material en la pizarra si la tarea lleva herramientas ==="
-# tras limpiar la búsqueda el árbol vuelve a reposo (ramas cerradas): expandir
-$AB find first '[data-testid="tree-expand-all"]' click >/dev/null 2>&1
+echo "=== 5 · FICHA (solo lectura) + material en la pizarra si la tarea lleva herramientas ==="
+$AB find first '[data-testid=tree-expand-all]' click >/dev/null 2>&1
 sleep 2
 $AB eval "[...document.querySelectorAll('[data-testid=tree-root] button[aria-label^=\"Abrir ficha de la tarea\"]')][0].click()" >/dev/null 2>&1
 sleep 2.5
 check "abre el diálogo de detalle de la tarea" "$(ev "!!document.querySelector('[role=dialog]')")"
+check "el detalle muestra la clasificación (MetaBox CLASIFICACIÓN)" "$(ev "(()=>{const d=document.querySelector('[role=dialog]');return !!d&&d.innerText.toUpperCase().includes('CLASIFICACIÓN')})()")"
 check "el detalle muestra contenido real (Objetivo/Duración/Etapas…)" "$(ev "(()=>{const d=document.querySelector('[role=dialog]');return !!d&&/OBJETIVO|Duración|NIVEL 3|ETAPAS|Comentarios/i.test(d.innerText)})()")"
 $AB press Escape >/dev/null 2>&1
 sleep 1
@@ -211,20 +182,20 @@ else
   echo "  · (informativa) ninguna tarea de producción lleva material configurado — capa de material no comprobable aquí"
 fi
 
-echo "=== 7 · Regresión: Suite intacta ==="
+echo "=== 6 · Regresión: Suite intacta ==="
 $AB open "$PROD/dashboard/analisis-cualitativo" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 3
 ensure_session
 check "suite-root presente en Análisis (regresión OK)" "$(ev "!!document.querySelector('[data-testid=suite-root]')")"
 
-echo "=== 8 · Capturas de evidencia (móvil + desktop) ==="
+echo "=== 7 · Capturas de evidencia (móvil + desktop) ==="
 $AB open "$PROD/dashboard/tareas" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 3
 ensure_session
 waitfor 'document.querySelector("[data-testid=tasks-tree]")' 15 || true
-$AB find first '[data-testid="tree-expand-all"]' click >/dev/null 2>&1
+$AB find first '[data-testid=tree-expand-all]' click >/dev/null 2>&1
 sleep 2.5
 $AB screenshot "$SHOTS/taxonomia-prod-arbol-movil.png" >/dev/null 2>&1
 check "captura móvil del árbol generada" "$([ -s "$SHOTS/taxonomia-prod-arbol-movil.png" ] && echo 1 || echo 0)"
@@ -232,8 +203,9 @@ $AB set viewport 1440 900 >/dev/null 2>&1
 $AB reload >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 3
+ensure_session
 waitfor 'document.querySelector("[data-testid=tasks-tree]")' 15 || true
-$AB find first '[data-testid="tree-expand-all"]' click >/dev/null 2>&1
+$AB find first '[data-testid=tree-expand-all]' click >/dev/null 2>&1
 sleep 2.5
 $AB screenshot "$SHOTS/taxonomia-prod-arbol-desktop.png" >/dev/null 2>&1
 check "captura desktop del árbol generada" "$([ -s "$SHOTS/taxonomia-prod-arbol-desktop.png" ] && echo 1 || echo 0)"
@@ -252,7 +224,7 @@ done
 check "sin entrada «Biblioteca» en el menú lateral (unificación)" "$(ev "![...document.querySelectorAll('nav a')].some(a=>a.textContent.trim()==='Biblioteca')")"
 check "«Tareas» marcada como página actual (aria-current=page)" "$(ev "[...document.querySelectorAll('nav a')].some(a=>a.textContent.trim()==='Tareas'&&a.getAttribute('aria-current')==='page')")"
 
-echo "=== 9 · SELLO SOLO-LECTURA ==="
+echo "=== 8 · SELLO SOLO-LECTURA ==="
 FIN="$(ev "fetch('/api/pilar2/tasks').then(r=>r.json()).then(d=>String(d.count))" | tr -d '[:space:]')"
 check "la BD no cambió durante la batería ($CNT → $FIN tareas)" "$([ -n "$CNT" ] && [ "$CNT" = "$FIN" ] && echo 1)"
 

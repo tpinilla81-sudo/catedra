@@ -23,6 +23,7 @@ import {
   CopyPlus,
   FileText,
   Layers,
+  ListTree,
   Loader2,
   MapPin,
   MonitorPlay,
@@ -38,6 +39,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { fieldZoneLabel } from "@/lib/field-zone";
 import { equipmentChips } from "@/lib/training-gear";
+import { canonicalFamilyId, taskTipoMeta } from "@/lib/task-taxonomy";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -73,7 +75,7 @@ import { taskLevel3Meta } from "@/lib/task-taxonomy";
 import { taskHaystack, taskMatches, queryTokens } from "@/lib/task-search";
 import { seleccionarAnimacion } from "@/lib/animaciones-ejercicio";
 import { PizarraAnimada } from "@/components/library/pizarra-animada";
-import { TasksTree } from "@/components/library/tasks-tree";
+import { TasksTree, type TreeCreatePreset } from "@/components/library/tasks-tree";
 import { useToast } from "@/hooks/use-toast";
 
 // ---------- Vista única: buscador reforzado + árbol oficial ----------
@@ -84,6 +86,9 @@ export function TasksTab({
   platform,
   onOpenTask,
   onNewTask,
+  onCreateTask,
+  onAddSubTarea,
+  onDeleteSubTarea,
 }: {
   data: LibraryData;
   /** RBAC de presentación (el guard real vive en cada Server Action) */
@@ -92,6 +97,11 @@ export function TasksTab({
   platform: boolean;
   onOpenTask: (t: TaskCard) => void;
   onNewTask: () => void;
+  /** Crear tarea YA clasificada desde el árbol (el árbol es el lanzador) */
+  onCreateTask?: (preset?: TreeCreatePreset) => void;
+  /** Alta de sub-tarea del míster dentro de un tipo (desplegable del esquema) */
+  onAddSubTarea?: (tipoId: string, name: string) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteSubTarea?: (id: string) => Promise<{ ok: boolean; error?: string }>;
 }) {
   const [q, setQ] = useState("");
   const [phase, setPhase] = useState("ALL");
@@ -271,9 +281,14 @@ export function TasksTab({
       ) : (
         <TasksTree
           tasks={filtered}
+          subTareas={data.subTareas}
           onOpenTask={onOpenTask}
           filtersActive={filtersActive}
           tokens={tokens}
+          canCreate={canWrite}
+          onCreateTask={onCreateTask}
+          onAddSubTarea={onAddSubTarea}
+          onDeleteSubTarea={onDeleteSubTarea}
         />
       )}
     </div>
@@ -351,6 +366,18 @@ export function TaskDetailSheet({
     () => (task ? task.animationData ?? seleccionarAnimacion(task) : null),
     [task],
   );
+
+  // Clasificación oficial de la ficha: tipo principal (+ sub-tarea) o «Sin clasificar»
+  const clasificacionLabel = task
+    ? (() => {
+        const canon = canonicalFamilyId(task.family);
+        const meta = canon ? taskTipoMeta(canon) : null;
+        if (!meta) return "Sin clasificar";
+        return task.subTareaName
+          ? `${meta.tipo.name} · ${task.subTareaName}`
+          : meta.tipo.name;
+      })()
+    : "";
 
   const isClub = task ? task.clubId !== null : false;
   const origin = task ? (isClub ? ORIGIN_META.club : ORIGIN_META.cathedral) : ORIGIN_META.cathedral;
@@ -492,6 +519,16 @@ export function TaskDetailSheet({
 
             {/* Metadatos de ingeniería */}
             <div className="grid grid-cols-2 gap-2 mt-4">
+              <MetaBox
+                icon={ListTree}
+                label="CLASIFICACIÓN"
+                value={clasificacionLabel}
+                hint={
+                  task.subTareaName
+                    ? undefined
+                    : "Sin sub-tarea — créala desde el desplegable del tipo en el árbol"
+                }
+              />
               <MetaBox
                 icon={Ruler}
                 label="ESPACIO"

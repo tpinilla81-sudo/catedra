@@ -79,8 +79,10 @@ export type TaskInput = {
   fieldZoneY: number | null;
   /** Vídeo REAL de la tarea grabado en su zona y metros */
   videoUrl: string | null;
-  /** Familia de la taxonomía oficial (id de TASK_FAMILY_IDS) · null/"" = sin clasificar */
+  /** Tipo principal de la taxonomía oficial (id de TASK_FAMILY_IDS) · null/"" = sin clasificar */
   family: string | null;
+  /** Sub-tarea del míster DENTRO del tipo (id de TaskSubTarea) · null/"" = sin sub-tarea */
+  subTareaId: string | null;
   /** «Comentarios sobre el Trabajo» (mock 'EditorTarea': notas, matices o variaciones) */
   workComments: string | null;
   /** «Definición del Trabajo»: qué es el trabajo, en claro (mock 'EditorTarea') */
@@ -289,9 +291,29 @@ export async function saveTask(input: TaskInput): Promise<ActionResult> {
   const diagramUrl = optStr(input.diagramUrl, 300);
   const videoUrl = optStr(input.videoUrl, 300);
   const intensity = cleanStr(input.intensity, 20);
-  // Familia de la TAXONOMÍA OFICIAL: solo ids válidos; lo demás → sin clasificar
+  // Tipo principal de la TAXONOMÍA OFICIAL: solo ids válidos; lo demás → sin clasificar
   const family =
     input.family && TASK_FAMILY_IDS.has(input.family) ? input.family : null;
+  // Sub-tarea del míster DENTRO del tipo: debe existir (visible por el tenant
+  // guard), ser de MI club o global (la Cátedra solo usa sub-tareas globales)
+  // y pertenecer al tipo elegido — igual que las recetas, sin sorpresas.
+  let subTareaId: string | null = null;
+  if (input.subTareaId) {
+    const st = await db.taskSubTarea.findUnique({
+      where: { id: input.subTareaId },
+      select: { id: true, clubId: true, family: true },
+    });
+    if (!st) return fail("La sub-tarea elegida ya no existe.");
+    if (st.clubId !== null && st.clubId !== clubId)
+      return fail("No puedes clasificar en sub-tareas de otro club.");
+    if (clubId === null && st.clubId !== null)
+      return fail("Las tareas de la Cátedra solo se clasifican en sub-tareas globales de la Cátedra.");
+    if (!family)
+      return fail("Elige el tipo de tarea antes de asignarle una sub-tarea.");
+    if (st.family !== family)
+      return fail("La sub-tarea elegida no pertenece a ese tipo de tarea.");
+    subTareaId = st.id;
+  }
   // Sección de Trabajo del mock: comentarios libres (500, solo saneo)
   const workComments = optStr(input.workComments, 500);
   // «Definición del Trabajo»: texto libre saneado (600 máx)
@@ -401,6 +423,7 @@ export async function saveTask(input: TaskInput): Promise<ActionResult> {
     repetitions,
     intensity: intensity as never,
     family,
+    subTareaId,
     workComments,
     definicionTrabajo,
     etapasFormacion: etapasFormacion as never,
@@ -461,6 +484,83 @@ export async function saveTask(input: TaskInput): Promise<ActionResult> {
   return { ok: true, id: created.id };
 }
 
+// ============================================================================
+// SUB-TAREAS — contenedores del míster dentro de cada TIPO principal
+// ----------------------------------------------------------------------------
+// «cada una de ellas debe tener un desplegable con un botón de añadir
+// sub-tarea para ir incorporando» — se crean desde el propio desplegable del
+// árbol de Tareas y quedan guardadas en TaskSubTarea (con su club o globales
+// de la Cátedra). Solo se permite BORRAR una sub-tarea vacía: si tiene
+// tareas, primero hay que re-clasificarlas (nada desaparece por accidente).
+// ============================================================================
+
+export async function saveSubTarea(input: {
+  id?: string;
+  family: string;
+  name: string;
+}): Promise<ActionResult> {
+  const { db, clubId, user } = await requireLibraryContext();
+
+  const name = cleanStr(input.name, 80);
+  const family = input.family && TASK_FAMILY_IDS.has(input.family) ? input.family : null;
+  const id = optStr(input.id, 64);
+
+  if (name.length < 2) return fail("El nombre de la sub-tarea necesita al menos 2 caracteres.");
+  if (!family) return fail("Tipo de tarea no válido.");
+
+  // Sin duplicados de nombre dentro del mismo tipo (y del mismo ámbito)
+  const duplicate = await db.taskSubTarea.findFirst({
+    where: { family, name: { equals: name, mode: "insensitive" } },
+    select: { id: true },
+  });
+  if (duplicate && duplicate.id !== id)
+    return fail("Ya existe una sub-tarea con ese nombre en ese tipo de tarea.");
+
+  // ---------- EDICIÓN (el árbol hoy no la ofrece, pero la vía queda saneada) ----------
+  if (id) {
+    const row = await db.taskSubTarea.findUnique({ where: { id } });
+    if (!row) return fail("La sub-tarea ya no existe.");
+    const denied = writeGuard(user, row.clubId, clubId);
+    if (denied) return fail(denied);
+    if (row.family !== family)
+      return fail("El tipo de una sub-tarea no se puede cambiar al editar.");
+    await db.taskSubTarea.update({ where: { id: row.id }, data: { name } });
+    revalidateLibrary();
+    return { ok: true, id: row.id };
+  }
+
+  // ---------- CREACIÓN (RBAC: ANALYST ❌ · club → propio · plataforma → global) ----------
+  const denied = createGuard(user, clubId);
+  if (denied) return fail(denied);
+
+  const created = await db.taskSubTarea.create({
+    data: { name, family, clubId },
+  });
+  revalidateLibrary();
+  return { ok: true, id: created.id };
+}
+
+export async function deleteSubTarea(id: string): Promise<ActionResult> {
+  const { db, clubId, user } = await requireLibraryContext();
+
+  const row = await db.taskSubTarea.findUnique({ where: { id } });
+  if (!row) return fail("La sub-tarea ya no existe.");
+  const denied = writeGuard(user, row.clubId, clubId);
+  if (denied) return fail(denied);
+
+  // Solo vacías: las tareas caen a la rama SIN CLASIFICAR si su contenedor
+  // desapareciera — mejor impedirlo y obligar a re-clasificarlas antes.
+  const conTareas = await db.task.count({ where: { subTareaId: id } });
+  if (conTareas > 0)
+    return fail(
+      `No se puede borrar: tiene ${conTareas} tarea${conTareas > 1 ? "s" : ""} dentro. Re-clasifícalas primero.`,
+    );
+
+  await db.taskSubTarea.delete({ where: { id } });
+  revalidateLibrary();
+  return { ok: true, id };
+}
+
 export async function deleteTask(id: string): Promise<ActionResult> {
   const { db, clubId, user } = await requireLibraryContext();
 
@@ -516,6 +616,7 @@ export async function duplicateTaskToClub(id: string): Promise<ActionResult> {
       repetitions: row.repetitions,
       intensity: row.intensity,
       family: row.family,
+      subTareaId: row.subTareaId,
       workComments: row.workComments,
       definicionTrabajo: row.definicionTrabajo,
       etapasFormacion: row.etapasFormacion,

@@ -57,7 +57,7 @@ const CLUB_SCOPED = new Set([
 ]);
 
 /** Modelos de la Biblioteca de Sabiduría: propios del club + Cátedra global (clubId = null) */
-const LIBRARY_SCOPED = new Set(["Task", "SubPrinciple"]);
+const LIBRARY_SCOPED = new Set(["Task", "SubPrinciple", "TaskSubTarea"]);
 
 /** Modelos sin clubId: aislamiento por la relación hacia su padre del tenant */
 const RELATION_SCOPES: Record<string, (clubId: string) => Row> = {

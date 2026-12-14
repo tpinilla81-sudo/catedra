@@ -32,12 +32,16 @@ import {
 import { ANIM_LIMITES, parseAnimacionGuardada } from "@/lib/animacion-guardada";
 import { FIELD_ZONE_DEFAULT, FIELD_ZONE_VALUES } from "@/lib/field-zone";
 import { normalizeEquipment } from "@/lib/training-gear";
-import { ETAPAS_FORMACION, TASK_TAXONOMY_LEVEL3, canonicalFamilyId, deriveLevel3Ids } from "@/lib/task-taxonomy";
+import { ETAPAS_FORMACION, TASK_FAMILY_IDS, TASK_TAXONOMY_LEVEL3, canonicalFamilyId, deriveLevel3Ids } from "@/lib/task-taxonomy";
+
+/** Ids de los 12 tipos principales para el mensaje de error del API */
+const FAMILY_IDS_LIST = [...TASK_FAMILY_IDS].join(", ");
 
 type DbT = ReturnType<typeof createTenantClient>;
 
 type TaskWithRecipes = Task & {
   subPrinciples?: Array<{ subPrincipleId: string; relevance: number; usageNote: string | null }>;
+  subTarea?: { name: string } | null;
 };
 
 export type ApiContext =
@@ -253,6 +257,20 @@ export function normalizeTaskPayload(
     ).map((c) => c.id);
   }
 
+  // ---------- Clasificación oficial: TIPO principal (Task.family) ----------
+  if (!partial || has("family")) {
+    const rawFamily = body.family;
+    if (rawFamily === undefined || rawFamily === null || rawFamily === "") {
+      data.family = null;
+    } else if (typeof rawFamily === "string" && TASK_FAMILY_IDS.has(rawFamily)) {
+      data.family = rawFamily;
+    } else {
+      return {
+        error: json400(`Tipo de tarea no válido. Usa uno de: ${FAMILY_IDS_LIST}.`),
+      };
+    }
+  }
+
   // ---------- Listas de conocimiento (POST: ausente → [] — cero fricción) ----------
   if (!partial || has("rulesOfProvocation")) {
     const rules = has("rulesOfProvocation") ? strList(body.rulesOfProvocation, 12) : [];
@@ -335,6 +353,40 @@ export function normalizeTaskPayload(
   return { value: { data, recipes, recipesProvided } };
 }
 
+// ---------- Sub-tarea del míster (validación para las rutas) ----------
+
+/**
+ * Valida el subTareaId del body y devuelve el id saneado (o null).
+ *  · ""/null → null (sin sub-tarea).
+ *  · Debe existir, ser visible (global o del propio club) y pertenecer al
+ *    tipo `family` (el del body si viene; en PUT parcial, el vigente en la fila).
+ */
+export async function validateSubTareaInput(
+  db: DbT | PrismaClient,
+  raw: unknown,
+  clubId: string | null,
+  family: string | null,
+): Promise<{ value: string | null } | { error: NextResponse }> {
+  if (raw === undefined || raw === null || raw === "") return { value: null };
+  if (typeof raw !== "string") {
+    return { error: json400("El campo subTareaId debe ser un texto (id de la sub-tarea) o null.") };
+  }
+  const st = await (db as PrismaClient).taskSubTarea.findUnique({
+    where: { id: raw },
+    select: { id: true, clubId: true, family: true },
+  });
+  if (!st) return { error: json400("La sub-tarea elegida ya no existe.") };
+  if (st.clubId !== null && st.clubId !== clubId)
+    return { error: json400("No puedes clasificar en sub-tareas de otro club.") };
+  if (clubId === null && st.clubId !== null)
+    return { error: json400("Las tareas de la Cátedra solo se clasifican en sub-tareas globales de la Cátedra.") };
+  if (!family)
+    return { error: json400("Manda el campo family (tipo principal) para asignar una sub-tarea.") };
+  if (st.family !== family)
+    return { error: json400("La sub-tarea elegida no pertenece a ese tipo de tarea.") };
+  return { value: st.id };
+}
+
 // ---------- Lectura con visibilidad de biblioteca ----------
 
 /**
@@ -349,7 +401,7 @@ export async function findVisibleTask(
 ): Promise<TaskWithRecipes | null> {
   const row = await (db as PrismaClient).task.findUnique({
     where: { id },
-    include: { subPrinciples: true },
+    include: { subPrinciples: true, subTarea: { select: { name: true } } },
   });
   if (!row) return null;
   if (clubId === null && row.clubId !== null) return null; // plataforma solo global
@@ -366,6 +418,7 @@ export async function findVisibleTaskList(
     where: clubId === null ? { clubId: null } : undefined,
     orderBy: { updatedAt: "desc" },
     take: limit,
+    include: { subTarea: { select: { name: true } } },
   });
 }
 
@@ -376,9 +429,12 @@ export function taskJSON(row: TaskWithRecipes) {
     id: row.id,
     clubId: row.clubId,
     title: row.title,
-    // Familia oficial vigente (7 formas × 4 dimensiones): los ids legacy se
-    // canonicalizan EN LECTURA; null si aún está sin clasificar
+    // TIPO principal oficial vigente (12 tipos del esquema del míster): los
+    // ids legacy se canonicalizan EN LECTURA; null si aún está sin clasificar
     family: canonicalFamilyId(row.family),
+    // Sub-tarea del míster dentro del tipo (TaskSubTarea)
+    subTareaId: row.subTareaId,
+    subTareaName: row.subTarea?.name ?? null,
     objective: row.objective,
     description: row.objective, // alias API (entrada y salida simétricas)
     phases: row.phases,

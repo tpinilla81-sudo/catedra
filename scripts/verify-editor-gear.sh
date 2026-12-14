@@ -71,8 +71,10 @@ echo "=== 2 · Taller de Tareas → abrir el editor DESDE una familia de la clas
 $AB open "$BASE/dashboard/tareas" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 2
-check "chip «Rondos · Técnicas» de la clasificación principal presente" "$(ev "!!document.querySelector('[data-testid=factory-familia-RON_TEC]')")"
-ev "(()=>{const b=document.querySelector('[data-testid=factory-familia-RON_TEC]');if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1
+check "tipo «Rondos» presente en el árbol (tree-tipo RONDOS)" "$(ev "!!document.querySelector('[data-testid=tree-tipo][data-tipo=RONDOS]')")"
+ev "(()=>{const t=document.querySelector('[data-testid=tree-tipo][data-tipo=RONDOS] button[aria-expanded]');if(!t)return 'no';if(t.getAttribute('aria-expanded')!=='true')t.click();return 'ok'})()" >/dev/null 2>&1
+sleep 0.6
+ev "(()=>{const b=document.querySelector('button[data-testid=tree-tipo-nueva-RONDOS]');if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1
 sleep 2
 check "editor abierto" "$(ev "!!document.querySelector('[data-testid=editor-definicion-trabajo]')")"
 

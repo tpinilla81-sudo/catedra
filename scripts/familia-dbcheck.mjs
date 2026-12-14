@@ -1,8 +1,11 @@
 // Comprobaciones de clasificación en BD para la batería de la sección Tareas
 // (verify-tareas-clasificacion.sh):
-//   node familia-dbcheck.mjs count  <FAMILY_ID>   → nº de tareas con esa familia oficial
-//   node familia-dbcheck.mjs family <TITULO>      → familia de la tarea más reciente con ese título
-//   node familia-dbcheck.mjs id     <TITULO>      → id de la tarea más reciente con ese título
+//   node familia-dbcheck.mjs count    <FAMILY_ID>      → nº de tareas con ese TIPO oficial
+//   node familia-dbcheck.mjs family   <TITULO>         → familia de la tarea más reciente con ese título
+//   node familia-dbcheck.mjs id       <TITULO>         → id de la tarea más reciente con ese título
+//   node familia-dbcheck.mjs sub      <TITULO>         → subTareaId de la tarea más reciente con ese título
+//   node familia-dbcheck.mjs subid    <FAMILY_ID> <NOMBRE> → id de la sub-tarea con ese nombre en ese tipo
+//   node familia-dbcheck.mjs subs     <FAMILY_ID>      → nº de sub-tareas de ese tipo
 import { PrismaClient } from "@prisma/client";
 
 const modo = process.argv[2] ?? "";
@@ -26,14 +29,26 @@ try {
   if (modo === "count") {
     const n = await db.task.count({ where: { family: dato } });
     console.log(String(n));
-  } else if (modo === "family" || modo === "id") {
+  } else if (modo === "subs") {
+    const n = await db.taskSubTarea.count({ where: { family: dato } });
+    console.log(String(n));
+  } else if (modo === "subid") {
+    const row = await db.taskSubTarea.findFirst({
+      where: { family: dato, name: { equals: process.argv[4] ?? "", mode: "insensitive" } },
+      orderBy: { createdAt: "desc" },
+      select: { id: true },
+    });
+    console.log(row ? row.id : "none");
+  } else if (modo === "family" || modo === "id" || modo === "sub") {
     const row = await db.task.findFirst({
       where: { title: dato },
       orderBy: { updatedAt: "desc" },
-      select: { id: true, family: true },
+      select: { id: true, family: true, subTareaId: true },
     });
     if (!row) console.log("none");
-    else console.log(modo === "family" ? (row.family ?? "null") : row.id);
+    else if (modo === "family") console.log(row.family ?? "null");
+    else if (modo === "id") console.log(row.id);
+    else console.log(row.subTareaId ?? "null");
   } else {
     console.error("modo desconocido:", modo);
     process.exit(1);

@@ -15,7 +15,7 @@
 import { requireTenantContext } from "@/lib/session";
 import { AppShell } from "@/components/dashboard/app-shell";
 import { TareasFactoryView } from "@/components/library/tareas-factory-view";
-import type { LibraryData, RecipeLink, SPNode, TaskCard } from "@/components/library/types";
+import type { LibraryData, RecipeLink, SPNode, SubTareaNode, TaskCard } from "@/components/library/types";
 import { normalizeEquipment } from "@/lib/training-gear";
 import { deriveLevel3Ids } from "@/lib/task-taxonomy";
 import { parseAnimacionGuardada } from "@/lib/animacion-guardada";
@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
 export default async function TareasPage() {
   const { db, team, user } = await requireTenantContext();
 
-  const [sps, tasks, links, openIssues] = await Promise.all([
+  const [sps, tasks, links, subTareas, openIssues] = await Promise.all([
     db.subPrinciple.findMany({
       orderBy: [{ order: "asc" }, { name: "asc" }],
     }),
@@ -33,6 +33,7 @@ export default async function TareasPage() {
       orderBy: [{ title: "asc" }],
       include: {
         createdBy: { select: { name: true } },
+        subTarea: { select: { name: true } },
         _count: { select: { sessions: true } },
       },
     }),
@@ -44,6 +45,11 @@ export default async function TareasPage() {
         usageNote: true,
         subPrinciple: { select: { id: true, name: true, phase: true, clubId: true } },
       },
+    }),
+    // Sub-tareas visibles del tenant (propias del club + globales de la Cátedra):
+    // los contenedores que el míster crea desde el desplegable de cada tipo
+    db.taskSubTarea.findMany({
+      orderBy: [{ family: "asc" }, { name: "asc" }],
     }),
     // Hallazgos abiertos del equipo activo (microciclo vigente, status OPEN)
     db.diagnosisIssue.findMany({
@@ -92,6 +98,15 @@ export default async function TareasPage() {
     recipesByTask.set(l.taskId, list);
   }
 
+  const subTareaNodes: SubTareaNode[] = subTareas
+    .filter((st) => visible(st.clubId))
+    .map((st) => ({
+      id: st.id,
+      clubId: st.clubId,
+      family: st.family,
+      name: st.name,
+    }));
+
   const taskData: TaskCard[] = tasks.map((t) => ({
     id: t.id,
     clubId: t.clubId,
@@ -111,6 +126,8 @@ export default async function TareasPage() {
     repetitions: t.repetitions,
     intensity: t.intensity,
     family: t.family,
+    subTareaId: t.subTareaId,
+    subTareaName: t.subTarea?.name ?? null,
     workComments: t.workComments,
     definicionTrabajo: t.definicionTrabajo,
     etapasFormacion: t.etapasFormacion,
@@ -126,7 +143,7 @@ export default async function TareasPage() {
     recipes: recipesByTask.get(t.id) ?? [],
   }));
 
-  const data: LibraryData = { subprinciples, tasks: taskData };
+  const data: LibraryData = { subprinciples, subTareas: subTareaNodes, tasks: taskData };
 
   return (
     <AppShell active="tareas" userName={user.name} role={user.role}>

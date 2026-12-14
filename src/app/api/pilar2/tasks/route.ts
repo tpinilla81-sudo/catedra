@@ -20,6 +20,7 @@ import {
   normalizeTaskPayload,
   resolveApiContext,
   taskJSON,
+  validateSubTareaInput,
 } from "@/lib/pilar2-api";
 import { createGuard } from "@/lib/library-access";
 
@@ -54,6 +55,18 @@ export async function POST(req: NextRequest) {
   const norm = normalizeTaskPayload(body, { partial: false });
   if ("error" in norm) return norm.error;
 
+  // Sub-tarea del míster: validar visibilidad y pertenencia al tipo elegido
+  if (Object.prototype.hasOwnProperty.call(body, "subTareaId")) {
+    const st = await validateSubTareaInput(
+      ctx.db,
+      body.subTareaId,
+      ctx.clubId,
+      (norm.value.data.family as string | null) ?? null,
+    );
+    if ("error" in st) return st.error;
+    norm.value.data.subTareaId = st.value;
+  }
+
   // Recetas: validar visibilidad de cada subprincipio (como el editor)
   const recipes: Array<{ subPrincipleId: string; relevance: number; usageNote: string | null }> = [];
   for (const r of norm.value.recipes) {
@@ -77,7 +90,7 @@ export async function POST(req: NextRequest) {
         createdById: ctx.user.id,
         ...(recipes.length ? { subPrinciples: { create: recipes } } : {}),
       },
-      include: { subPrinciples: true },
+      include: { subPrinciples: true, subTarea: { select: { name: true } } },
     });
     return NextResponse.json({ ok: true, task: taskJSON(created) }, { status: 201 });
   } catch (e) {

@@ -32,6 +32,14 @@ export type SPNode = {
   issue: { evidence: string; severity: number } | null;
 };
 
+export type SubTareaNode = {
+  id: string;
+  clubId: string | null; // null = Cátedra global
+  /** Tipo principal al que pertenece (id de TASK_FAMILY_IDS) */
+  family: string;
+  name: string;
+};
+
 export type TaskCard = {
   id: string;
   clubId: string | null; // null = Cátedra global
@@ -60,6 +68,10 @@ export type TaskCard = {
   diagramUrl: string | null;
   /** Familia de la TAXONOMÍA OFICIAL (src/lib/task-taxonomy.ts) · null = sin clasificar */
   family: string | null;
+  /** Sub-tarea del míster dentro del tipo principal (TaskSubTarea) · null = sin sub-tarea */
+  subTareaId: string | null;
+  /** Nombre denormalizado de la sub-tarea (para ficha y buscador) */
+  subTareaName: string | null;
   /** «Comentarios sobre el Trabajo» del mock del editor · null = sin comentarios */
   workComments: string | null;
   /** «Definición del Trabajo» del mock del editor · null = sin definición */
@@ -78,6 +90,8 @@ export type TaskCard = {
 
 export type LibraryData = {
   subprinciples: SPNode[];
+  /** Sub-tareas visibles del tenant (propias + Cátedra; plataforma → solo globales) */
+  subTareas: SubTareaNode[];
   tasks: TaskCard[];
 };
 

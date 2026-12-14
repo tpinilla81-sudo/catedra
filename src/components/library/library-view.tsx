@@ -1,13 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Landmark, ShieldCheck, Wrench } from "lucide-react";
 import type { Role } from "@/types/auth";
 import { canWriteCatedra, canWriteClubContent } from "@/utils/permissions";
 import type { LibraryData, TaskCard } from "@/components/library/types";
 import { TaskDetailSheet, TasksTab } from "@/components/library/tasks-tab";
 import { TaskEditor } from "@/components/library/task-editor";
+import { saveSubTarea, deleteSubTarea } from "@/app/dashboard/library/actions";
+import { useToast } from "@/hooks/use-toast";
 import { UserMenu } from "@/components/hoy/user-menu";
 
 export function LibraryView({
@@ -24,14 +27,54 @@ export function LibraryView({
   const [taskDetail, setTaskDetail] = useState<TaskCard | null>(null);
   const [taskEditor, setTaskEditor] = useState<{
     task: TaskCard | null;
-    presetFamily?: string;
+    presetTipo?: string;
+    presetSubTareaId?: string;
   } | null>(null);
+  const [busyAdd, startAddTransition] = useTransition();
+  const { toast } = useToast();
+  const router = useRouter();
 
   const canWrite = platform ? canWriteCatedra(role) : canWriteClubContent(role);
 
   const openEditTask = (t: TaskCard) => {
     setTaskDetail(null);
     setTaskEditor({ task: t });
+  };
+
+  /** Alta de sub-tarea desde el desplegable del tipo (árbol = lanzador) */
+  const handleAddSubTarea = async (
+    tipoId: string,
+    name: string,
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!canWrite) return { ok: false, error: "Tu rol no puede crear sub-tareas." };
+    const res = await saveSubTarea({ family: tipoId, name });
+    if (res.ok) {
+      toast({ title: "Sub-tarea creada", description: name, duration: 2000 });
+      startAddTransition(() => router.refresh());
+      return { ok: true };
+    }
+    return { ok: false, error: res.error };
+  };
+
+  const handleDeleteSubTarea = async (id: string): Promise<{ ok: boolean; error?: string }> => {
+    if (!canWrite) return { ok: false, error: "Tu rol no puede borrar sub-tareas." };
+    const res = await deleteSubTarea(id);
+    if (res.ok) {
+      toast({ title: "Sub-tarea borrada", duration: 2000 });
+      startAddTransition(() => router.refresh());
+      return { ok: true };
+    }
+    toast({ title: "No se pudo borrar", description: res.error, duration: 5000 });
+    return { ok: false, error: res.error };
+  };
+
+  const openCreate = (preset?: { tipoId?: string; subTareaId?: string }) => {
+    if (!canWrite) return;
+    setTaskEditor({
+      task: null,
+      presetTipo: preset?.tipoId,
+      presetSubTareaId: preset?.subTareaId,
+    });
   };
 
   return (
@@ -76,14 +119,17 @@ export function LibraryView({
         </header>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain" aria-busy={busyAdd}>
         <div className="mx-auto max-w-5xl px-4 py-3">
           <TasksTab
             data={data}
-            canWrite={false}
+            canWrite={canWrite}
             platform={platform}
             onOpenTask={(t) => setTaskDetail(t)}
             onNewTask={() => setTaskEditor({ task: null })}
+            onCreateTask={openCreate}
+            onAddSubTarea={handleAddSubTarea}
+            onDeleteSubTarea={handleDeleteSubTarea}
           />
         </div>
       </div>
@@ -99,7 +145,9 @@ export function LibraryView({
       {taskEditor && (
         <TaskEditor
           task={taskEditor.task}
-          presetFamily={taskEditor.presetFamily}
+          presetTipo={taskEditor.presetTipo}
+          presetSubTareaId={taskEditor.presetSubTareaId}
+          subTareas={data.subTareas}
           subprinciples={data.subprinciples}
           platform={platform}
           onClose={() => setTaskEditor(null)}

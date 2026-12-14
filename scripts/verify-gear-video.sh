@@ -124,7 +124,9 @@ echo "=== 8 · editor: pista «el material sale en el vídeo» ==="
 $AB open "$BASE/dashboard/tareas" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 2
-ev "(()=>{const b=document.querySelector('[data-testid=factory-familia-RON_TEC]');if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1
+ev "(()=>{const t=document.querySelector('[data-testid=tree-tipo][data-tipo=RONDOS] button[aria-expanded]');if(!t)return 'no';if(t.getAttribute('aria-expanded')!=='true')t.click();return 'ok'})()" >/dev/null 2>&1
+sleep 0.6
+ev "(()=>{const b=document.querySelector('button[data-testid=tree-tipo-nueva-RONDOS]');if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1
 sleep 2
 check "pista de vídeo visible con material vacío" "$(ev "(document.querySelector('[data-testid=editor-gear-videohint]')||{textContent:''}).textContent.includes('vídeo')" )"
 click '[data-testid=editor-gear-CONOS-mas]'

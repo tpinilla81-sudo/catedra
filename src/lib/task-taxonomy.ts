@@ -1,147 +1,199 @@
 // ============================================================================
-// TAXONOMÍA OFICIAL COMPLETA DE TAREAS — Biblioteca Maestra (mock del míster)
+// TAXONOMÍA OFICIAL DE TAREAS — organización del míster (esquema 14-12-2026)
 // ----------------------------------------------------------------------------
-// CLASIFICACIÓN PRINCIPAL (petición del míster con el mapa de su método):
-// «la clasificación principal es la integrada globales. las demás están
-// dentro de cada una de estas». Las 7 FORMAS INTEGRADAS O GLOBALES son el
-// primer nivel de la clasificación y las 4 DIMENSIONES (Físicas · Técnicas ·
-// Tácticas · Psicológicas) viven DENTRO de cada forma — no son bloques
-// paralelos. 7 formas × 4 dimensiones = 28 familias oficiales con id
-// <FORMA>_<DIM> (POS_TEC = Juegos de posición · Técnicas). Es la misma
-// clasificación que guarda Task.family y que valida el server action, y la
-// misma que ordena el árbol de la Biblioteca y el lanzador de Tareas.
-// Dimension complementaria a la taxonomía de subprincipios (por fases del
-// juego): una tarea pertenece a UNA familia oficial y resuelve VARIOS
-// subprincipios (recetas del motor). Se guarda en Task.family (texto libre
-// validado contra TASK_FAMILY_IDS — sin enum para poder crecer sin migrar).
+// «La clasificación tiene 9 tipos de tarea principales y cada una de ellas
+//  debe tener un desplegable con un botón de añadir sub-tarea para ir
+//  incorporando.» — con el esquema adjunto del míster:
+//   ▶ FASE DEFENSIVA: TAREAS POSICIONALES · TAREAS DE REPLIEGUE · TAREAS DE
+//     PRESIÓN · TAREAS DE BASCULACIÓN DEFENSIVA · TAREAS DE DEFENSA DEL AREA
+//   TRANSICIÓN OFENSIVA: ZONA DE INICIO RIVAL · ZONA DE CREACIÓN ·
+//     ZONA DE FINALIZACIÓN
+//   ▶ RONDOS · ▶ TAREAS EN ESPACIOS REDUCIDOS (SSG) · ▶ PARTIDOS
+//     CONDICIONADOS · ▶ TAREAS PARA A.B.P.
+// El esquema dibuja 12 TIPOS DE TAREA PRINCIPALES (5 defensivos + 3 zonas de
+// transición + 4 formas de siempre del método) y TODOS se comportan igual:
+// desplegable con sus SUB-TAREAS y botón «+ Añadir sub-tarea» para ir
+// incorporándolas. Task.family guarda el id del TIPO principal; las
+// SUB-TAREAS (con nombre propio, creadas por el míster desde el propio
+// desplegable) viven en la tabla TaskSubTarea y se referencian desde
+// Task.subTareaId. Los ids son texto validado contra TASK_FAMILY_IDS — sin
+// enum para poder crecer sin migrar la columna.
+// Complementaria a la taxonomía de subprincipios (por fases del juego): una
+// tarea pertenece a UN tipo oficial (+ una sub-tarea opcional) y resuelve
+// VARIOS subprincipios (recetas del motor).
 // ============================================================================
 
-export type TaskTaxonomyFamily = {
+export type TaskTipo = {
   /** Id estable que se persiste en Task.family */
   id: string;
-  /** Nombre exacto de la familia (mock del míster) */
+  /** Nombre exacto del esquema del míster */
   name: string;
-  /** Descriptor entre paréntesis del mock (qué incluye la familia) */
-  descriptor: string;
-  /** Etiqueta corta del chip: Física · Técnica · Táctica · Psico */
-  chip: string;
-  /** Clases del chip en el estilo crema/verde de la casa */
-  chipClass: string;
-};
-
-export type TaskTaxonomyCategory = {
-  id: string;
-  emoji: string;
-  label: string;
-  /** Descriptor corto de la forma (tooltip / cabecera de cada sección) */
+  /** Descriptor corto (tooltip / ayudas) */
   hint: string;
-  families: TaskTaxonomyFamily[];
+  emoji: string;
 };
 
-/** Las 4 dimensiones que viven DENTRO de cada forma integrada o global */
-const DIMENSIONES = [
-  {
-    suf: "FIS",
-    name: "Físicas",
-    descriptor: "Estímulo físico dentro de la forma",
-    chip: "Física",
-    chipClass: "bg-[#b45309]/10 text-[#b45309] border-[#b45309]/30",
-  },
-  {
-    suf: "TEC",
-    name: "Técnicas",
-    descriptor: "Gesto técnico dentro de la forma",
-    chip: "Técnica",
-    chipClass: "bg-brand-600/10 text-brand-600 border-brand-600/30",
-  },
-  {
-    suf: "TAC",
-    name: "Tácticas",
-    descriptor: "Contenido táctico dentro de la forma",
-    chip: "Táctica",
-    chipClass: "bg-[#4d7c0f]/10 text-[#4d7c0f] border-[#4d7c0f]/30",
-  },
-  {
-    suf: "PSI",
-    name: "Psicológicas",
-    descriptor: "Carga psicológica dentro de la forma",
-    chip: "Psico",
-    chipClass: "bg-[#be185d]/10 text-[#be185d] border-[#be185d]/30",
-  },
-] as const;
+export type TaskSeccion = {
+  id: string;
+  name: string;
+  hint: string;
+  emoji: string;
+  tipos: TaskTipo[];
+};
 
-/** Una forma integrada o global con sus 4 dimensiones dentro */
-function forma(
-  id: string,
-  prefijo: string,
-  emoji: string,
-  label: string,
-  hint: string,
-): TaskTaxonomyCategory {
-  return {
-    id,
-    emoji,
-    label,
-    hint,
-    families: DIMENSIONES.map((d) => ({
-      id: `${prefijo}_${d.suf}`,
-      name: d.name,
-      descriptor: d.descriptor,
-      chip: d.chip,
-      chipClass: d.chipClass,
-    })),
-  };
-}
-
-export const TASK_TAXONOMY: TaskTaxonomyCategory[] = [
-  forma(
-    "posicion",
-    "POS",
-    "🎯",
-    "Juegos de posición",
-    "Ocupación de espacios, circulación y amplitud con estructura",
-  ),
-  forma(
-    "conservacion",
-    "CON",
-    "🔄",
-    "Juegos de conservación",
-    "Mantener el balón con superioridad ofensiva",
-  ),
-  forma("rondos", "RON", "⭕", "Rondos", "Circulación y presión en círculo (4v2, 5v2, 6v3…)"),
-  forma("reducidos", "RED", "⚔️", "Juegos reducidos", "Formatos reducidos con porterías pequeñas"),
-  forma("condicionados", "PAR", "🚦", "Partidos condicionados", "El juego real con reglas de provocación"),
-  forma("reales", "SIT", "🏟️", "Situaciones reales de juego", "El juego tal y como ocurre en competición"),
-  forma("balon-parado", "ABP", "🚩", "Balón parado", "Córners, faltas, penaltis y saques ensayados"),
+export const TASK_SECCIONES: TaskSeccion[] = [
+  {
+    id: "fase-defensiva",
+    name: "Fase Defensiva",
+    hint: "Defender ordenados: posicionales, repliegue, presión, basculación y defensa del área",
+    emoji: "🛡️",
+    tipos: [
+      {
+        id: "DEF_POSICIONALES",
+        name: "Tareas posicionales",
+        hint: "Ocupación del espacio y posicionamiento para defender",
+        emoji: "📍",
+      },
+      {
+        id: "DEF_REPLIEGUE",
+        name: "Tareas de repliegue",
+        hint: "Vuelta ordenada a nuestra zona tras perder el balón",
+        emoji: "↩️",
+      },
+      {
+        id: "DEF_PRESION",
+        name: "Tareas de presión",
+        hint: "Presión tras pérdida y caza del balón",
+        emoji: "⚡",
+      },
+      {
+        id: "DEF_BASCULACION",
+        name: "Tareas de basculación defensiva",
+        hint: "Desplazamientos colectivos y cobertura de espacios",
+        emoji: "🔁",
+      },
+      {
+        id: "DEF_DEFENSA_AREA",
+        name: "Tareas de defensa del área",
+        hint: "Defender el área: cruces, remates y segundas jugadas",
+        emoji: "🥅",
+      },
+    ],
+  },
+  {
+    id: "transicion-ofensiva",
+    name: "Transición Ofensiva",
+    hint: "Zonas de la transición al ataque: inicio rival, creación y finalización",
+    emoji: "🚀",
+    tipos: [
+      {
+        id: "TRA_INICIO_RIVAL",
+        name: "Zona de inicio rival",
+        hint: "Transición ofensiva en su zona de inicio",
+        emoji: "🏁",
+      },
+      {
+        id: "TRA_CREACION",
+        name: "Zona de creación",
+        hint: "Transición ofensiva en zona de creación",
+        emoji: "🧠",
+      },
+      {
+        id: "TRA_FINALIZACION",
+        name: "Zona de finalización",
+        hint: "Transición ofensiva en zona de finalización",
+        emoji: "⚽",
+      },
+    ],
+  },
+  {
+    id: "otros",
+    name: "Otros tipos de tarea",
+    hint: "Las formas de siempre del método, sin fase fija",
+    emoji: "🎯",
+    tipos: [
+      {
+        id: "RONDOS",
+        name: "Rondos",
+        hint: "Circulación y presión en círculo (4v2, 5v2, 6v3…)",
+        emoji: "⭕",
+      },
+      {
+        id: "SSG",
+        name: "Tareas en espacios reducidos (SSG)",
+        hint: "Formatos reducidos con porterías pequeñas",
+        emoji: "⚔️",
+      },
+      {
+        id: "PARTIDOS_CONDICIONADOS",
+        name: "Partidos condicionados",
+        hint: "El juego real con reglas de provocación",
+        emoji: "🚦",
+      },
+      {
+        id: "ABP",
+        name: "Tareas para A.B.P.",
+        hint: "Córners, faltas, penaltis y saques ensayados",
+        emoji: "🚩",
+      },
+    ],
+  },
 ];
 
-/** Todas las familias planas (para validar Task.family en el server action) */
-export const TASK_FAMILIES: TaskTaxonomyFamily[] = TASK_TAXONOMY.flatMap(
-  (c) => c.families,
+/** Las secciones que agrupan visualmente en el árbol (el esquema dibuja las
+ *  dos primeras como cabeceras plegables; los «otros» cuelgan directos). */
+export const TASK_SECCIONES_ARBOL: TaskSeccion[] = TASK_SECCIONES.filter(
+  (s) => s.id !== "otros",
 );
 
-export const TASK_FAMILY_IDS = new Set(TASK_FAMILIES.map((f) => f.id));
+/** Los 12 tipos principales en orden del esquema (flat, para validar y contar) */
+export const TASK_TIPOS: TaskTipo[] = TASK_SECCIONES.flatMap((s) => s.tipos);
 
-export const TASK_FAMILY_COUNT = TASK_FAMILIES.length;
+/** Ids válidos para Task.family (validación en el server action y en la API) */
+export const TASK_FAMILY_IDS = new Set(TASK_TIPOS.map((t) => t.id));
+
+export const TASK_FAMILY_COUNT = TASK_TIPOS.length;
 
 // ============================================================================
 // CANONICALIZACIÓN DE FAMILIAS LEGACY (en lectura, sin tocar la BD)
 // ----------------------------------------------------------------------------
-// La taxonomía anterior (5 bloques × 14 familias: FIS_FUERZA,
-// TEC_PASE_CONTROL, INT_RONDOS_POSICION…) quedó SUSTITUIDA por las 28
-// <FORMA>_<DIM>. Las tareas guardadas con ids legacy NO se pierden:
-// canonicalFamilyId traduce EN LECTURA los ids que tienen un lugar inequívoco
-// en la nueva clasificación (ABP = balón parado, rondos, SSG/reducidos). El
-// resto quedan «sin familia» a un clic de re-clasificar desde el editor o el
-// chip rojo del lanzador — nunca se inventa una ubicación arbitraria. Al
-// guardar de nuevo desde el editor, el id se actualiza al oficial nuevo.
+// Dos generaciones anteriores de ids siguen pudiendo llegar desde la BD:
+//   · 7 formas × 4 dimensiones (<FORMA>_<DIM>: POS_TEC, RON_FIS…) —
+//     las que tienen lugar inequívoco en el esquema nuevo se traducen:
+//     POS → Tareas posicionales (mismo nombre), RON → Rondos, RED → SSG,
+//     PAR → Partidos condicionados, ABP → A.B.P.
+//   · la taxonomía previa de 5 bloques (TAC_ABP, INT_RONDOS_POSICION…).
+// Conservación y Situaciones reales no tienen tipo equivalente inequívoco en
+// el esquema nuevo → quedan «Sin clasificar» a un clic de re-clasificar desde
+// el editor o la rama SIN CLASIFICAR del árbol. Nunca se inventa una
+// ubicación arbitraria. Al guardar desde el editor, el id queda oficial nuevo.
 // ============================================================================
 
-const LEGACY_FAMILY_MAP: Record<string, string> = {
-  TAC_ABP: "ABP_TAC", // Estrategia / Balón Parado (ABP) → Balón parado · Tácticas
-  INT_RONDOS_POSICION: "RON_TEC", // Rondos y Juegos de Posición → Rondos · Técnicas
-  INT_SSG_CONDICIONADOS: "RED_TAC", // SSG y Partidos Condicionados → Juegos reducidos · Tácticas
+const LEGACY_FORMA_A_TIPO: Record<string, string> = {
+  POS: "DEF_POSICIONALES",
+  RON: "RONDOS",
+  RED: "SSG",
+  PAR: "PARTIDOS_CONDICIONADOS",
+  ABP: "ABP",
 };
+
+const LEGACY_FAMILY_MAP: Record<string, string> = {
+  // Taxonomía de 5 bloques (ids con lugar inequívoco)
+  TAC_ABP: "ABP",
+  INT_RONDOS_POSICION: "RONDOS",
+  INT_SSG_CONDICIONADOS: "SSG",
+  // Ids de forma antiguos a secas (2ª generación)
+  posicion: "DEF_POSICIONALES",
+  rondos: "RONDOS",
+  reducidos: "SSG",
+  condicionados: "PARTIDOS_CONDICIONADOS",
+  "balon-parado": "ABP",
+};
+for (const [p, tipoId] of Object.entries(LEGACY_FORMA_A_TIPO)) {
+  for (const d of ["FIS", "TEC", "TAC", "PSI"]) {
+    LEGACY_FAMILY_MAP[`${p}_${d}`] = tipoId;
+  }
+}
 
 /** Id oficial vigente de una familia guardada (null si no tiene lugar claro) */
 export function canonicalFamilyId(family: string | null | undefined): string | null {
@@ -150,15 +202,14 @@ export function canonicalFamilyId(family: string | null | undefined): string | n
   return LEGACY_FAMILY_MAP[family] ?? null;
 }
 
-/** Meta de una familia por id (null si el id no es de la taxonomía oficial) */
-export function taskFamilyMeta(id: string | null | undefined): {
-  family: TaskTaxonomyFamily;
-  category: TaskTaxonomyCategory;
-} | null {
+/** Meta de un tipo principal por id (null si el id no es de la taxonomía oficial) */
+export function taskTipoMeta(
+  id: string | null | undefined,
+): { tipo: TaskTipo; seccion: TaskSeccion } | null {
   if (!id) return null;
-  for (const cat of TASK_TAXONOMY) {
-    const fam = cat.families.find((f) => f.id === id);
-    if (fam) return { family: fam, category: cat };
+  for (const sec of TASK_SECCIONES) {
+    const tipo = sec.tipos.find((t) => t.id === id);
+    if (tipo) return { tipo, seccion: sec };
   }
   return null;
 }
@@ -189,10 +240,10 @@ export const ETAPA_FORMACION_IDS = new Set(ETAPAS_FORMACION);
 // 5 bloques del documento oficial (Físicas · Técnicas · Tácticas ·
 // Psicológicas · Integradas o Globales). Es la dimensión FINA y MULTISELECT
 // (una tarea toca varias categorías a la vez — "multiselección cruzada"),
-// complementaria a la familia Nivel 2 (Task.family, un único valor).
-// Se persisten los ids en Task.nivel3Ids (String[]). Los nombres son
-// LITERALES del mock, incluidas las nuevas de Técnicas (Juego aéreo, Entrada)
-// y Balón parado (la 7ª forma del mapa del míster).
+// complementaria a la clasificación principal (Task.family, un único valor
+// + sub-tarea opcional). Se persisten los ids en Task.nivel3Ids (String[]).
+// Los nombres son LITERALES del mock, incluidas las nuevas de Técnicas
+// (Juego aéreo, Entrada) y Balón parado (la 7ª forma del mapa anterior).
 // ============================================================================
 
 export type TaskLevel3Category = {
@@ -227,7 +278,7 @@ export const TASK_TAXONOMY_LEVEL3: readonly TaskLevel3Category[] = [
   { id: "psi_confianza", bloque: "Psicológicas", nombre: "Confianza" },
   { id: "psi_emocional", bloque: "Psicológicas", nombre: "Gestión emocional" },
   { id: "psi_cohesion", bloque: "Psicológicas", nombre: "Cohesión grupal" },
-  // INTEGRADAS O GLOBALES (7 — las formas del mapa del míster)
+  // INTEGRADAS O GLOBALES (7 — las formas del mapa anterior)
   { id: "int_posicion", bloque: "Integradas o Globales", nombre: "Juegos de posición" },
   { id: "int_conservacion", bloque: "Integradas o Globales", nombre: "Juegos de conservación" },
   { id: "int_rondos", bloque: "Integradas o Globales", nombre: "Rondos" },
@@ -261,12 +312,11 @@ export function taskLevel3Meta(id: string): TaskLevel3Category | null {
 // la BD (backfill en lectura, idempotente y estable):
 //   1) Si ya tiene nivel3Ids válidos → se devuelven limpios y en orden del
 //      catálogo (el catálogo manda, no el orden de selección).
-//   2) Si no, y tiene familia oficial vigente (los ids legacy se canonicalizan
-//      primero) → la hoja int_* de la FORMA integrada + las hojas de
-//      dimensión que salen de las palabras clave del título/objetivo
-//      (multiselección cruzada válida: p. ej. «Rondo 5v2 con finishing» →
-//      Rondos + Tiro).
-//   3) Sin familia reconocible → heurística pura de texto sobre las 28 hojas.
+//   2) Si no, y tiene clasificación oficial vigente (los ids legacy se
+//      canonicalizan primero) → la hoja int_* del TIPO cuando existe
+//      (Posicionales, Rondos, SSG, Partidos condicionados, A.B.P.) + las
+//      hojas que salen de las palabras clave del título/objetivo.
+//   3) Sin clasificación reconocible → heurística pura de texto sobre las 28 hojas.
 //   4) Si nada encaja → [] y la tarea aparece en «Sin clasificar», a un clic
 //      de re-clasificar desde el editor.
 // ============================================================================
@@ -284,23 +334,15 @@ function level3Haystack(s: string): string {
     .trim();
 }
 
-/** Hoja int_* del catálogo Nivel 3 que corresponde a cada FORMA oficial */
-const CAT_ID_LEVEL3: Record<string, string> = {
-  posicion: "int_posicion",
-  conservacion: "int_conservacion",
-  rondos: "int_rondos",
-  reducidos: "int_reducidos",
-  condicionados: "int_condicionados",
-  reales: "int_reales",
-  "balon-parado": "int_balon_parado",
+/** Hoja int_* del catálogo Nivel 3 que corresponde a cada TIPO oficial
+ *  (solo los que tienen equivalencia inequívoca con la forma de siempre) */
+const TIPO_INT_LEVEL3: Record<string, string> = {
+  DEF_POSICIONALES: "int_posicion",
+  RONDOS: "int_rondos",
+  SSG: "int_reducidos",
+  PARTIDOS_CONDICIONADOS: "int_condicionados",
+  ABP: "int_balon_parado",
 };
-
-/** Mapa familia oficial vigente → hoja int_* de su forma (28 entradas) */
-const FAMILY_INT_LEVEL3: Record<string, string> = {};
-for (const cat of TASK_TAXONOMY) {
-  const hoja = CAT_ID_LEVEL3[cat.id];
-  if (hoja) for (const fam of cat.families) FAMILY_INT_LEVEL3[fam.id] = hoja;
-}
 
 /** Hojas Nivel 3 que salen de las palabras clave del título/objetivo */
 function level3TextHits(text: string): string[] {
@@ -350,15 +392,15 @@ export function deriveLevel3Ids(
 
   const text = level3Haystack(searchText);
 
-  // 2) Con familia oficial vigente (los ids legacy se canonicalizan antes):
-  //    la hoja int_* de la FORMA + las hojas de dimensión por palabras clave
+  // 2) Con tipo oficial vigente (los ids legacy se canonicalizan antes):
+  //    la hoja int_* del TIPO + las hojas por palabras clave
   //    (LEVEL3_BY_ID ordena por catálogo y elimina duplicados).
   const canon = canonicalFamilyId(family);
   if (canon) {
-    const base = FAMILY_INT_LEVEL3[canon];
+    const base = TIPO_INT_LEVEL3[canon];
     if (base) return LEVEL3_BY_ID([base, ...level3TextHits(text)]);
   }
 
-  // 3) Sin familia reconocible: heurística pura de texto sobre las 28 hojas.
+  // 3) Sin clasificación reconocible: heurística pura de texto sobre las 28 hojas.
   return LEVEL3_BY_ID(level3TextHits(text));
 }

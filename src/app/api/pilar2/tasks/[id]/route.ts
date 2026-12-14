@@ -19,6 +19,7 @@ import {
   normalizeTaskPayload,
   resolveApiContext,
   taskJSON,
+  validateSubTareaInput,
 } from "@/lib/pilar2-api";
 import { writeGuard } from "@/lib/library-access";
 
@@ -70,6 +71,17 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
   const norm = normalizeTaskPayload(body, { partial: true });
   if ("error" in norm) return norm.error;
   const { data, recipes, recipesProvided } = norm.value;
+
+  // Sub-tarea del míster: validar visibilidad y pertenencia al tipo (el del
+  // body si viene; en PUT parcial, el que ya tiene la fila)
+  if (Object.prototype.hasOwnProperty.call(body, "subTareaId")) {
+    const famEff = Object.prototype.hasOwnProperty.call(body, "family")
+      ? ((data.family as string | null) ?? null)
+      : (row.family ?? null);
+    const st = await validateSubTareaInput(db, body.subTareaId, auth.clubId, famEff);
+    if ("error" in st) return st.error;
+    data.subTareaId = st.value;
+  }
 
   // Recetas: validar visibilidad antes de tocar nada (como el editor)
   if (recipesProvided) {

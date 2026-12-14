@@ -1,37 +1,30 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ChevronDown, ListTree, Wrench } from "lucide-react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { ListTree, Wrench } from "lucide-react";
 import type { Role } from "@/types/auth";
 import { canWriteCatedra, canWriteClubContent } from "@/utils/permissions";
 import type { LibraryData, TaskCard } from "@/components/library/types";
 import { TaskDetailSheet, TasksTab } from "@/components/library/tasks-tab";
 import { TaskEditor } from "@/components/library/task-editor";
-import { TASK_TAXONOMY, TASK_FAMILY_COUNT, canonicalFamilyId } from "@/lib/task-taxonomy";
+import { saveSubTarea, deleteSubTarea } from "@/app/dashboard/library/actions";
+import { useToast } from "@/hooks/use-toast";
 
 // ============================================================================
-// TAREAS — SECCIÓN ÚNICA: LANZADOR DE CREACIÓN + CATÁLOGO (ÁRBOL) EN UNA
+// TAREAS — SECCIÓN ÚNICA: ÁRBOL DE CLASIFICACIÓN + CATÁLOGO EN UNO
 // ----------------------------------------------------------------------------
-// Unificación (petición del míster): «la secciones biblioteca y tareas se
-// tienen que unificar en una que se llamara tareas». Una sola sección con:
-// · ARRIBA — LANZADOR A GOLPE DE VISTA (clasificación principal = formas,
-//   petición «la clasificación principal es la integrada globales. las demás
-//   están dentro de cada una de estas»): 7 filas = las 7 FORMAS INTEGRADAS O
-//   GLOBALES (Juegos de posición · Conservación · Rondos · Reducidos ·
-//   Condicionados · Situaciones reales · Balón parado) y DENTRO de cada fila
-//   sus 4 chips de dimensión (Físicas · Técnicas · Tácticas · Psicológicas).
-//   EL CHIP ENTERO ES EL BOTÓN: un clic abre el editor YA clasificado
-//   (presetFamily <FORMA>_<DIM>). El descriptor va al tooltip (hover) y el
-//   contador de tareas REAL viaja dentro del chip. Las tareas aún sin familia
-//   (o con familia legacy sin lugar inequívoco) quedan en UN único chip rojo
-//   arriba que despliega sus títulos a un clic para clasificarlas (abre el
-//   editor de esa tarea — se clasifica al editarla). Los botones sueltos
-//   «Nueva tarea» / «Fabricar tarea» siguen sin existir.
-// · DEBAJO — EL CATÁLOGO que era la Biblioteca, SIN cambiar de sección:
-//   buscador reforzado + filtros + árbol oficial (7 formas → dimensión dentro)
-//   y la ficha completa de cada tarea. La creación sigue ocurriendo SOLO
-//   desde la clasificación (el árbol queda en modo consulta). El editor y la
-//   ficha se COMPARTEN entre las dos mitades: un solo estado en esta vista.
+// Nueva organización (petición del míster con el esquema 14-12-2026: «ahora
+// tareas tiene otra organizacion» + «cada tipo debe tener un desplegable con
+// un botón de añadir sub-tarea para ir incorporando»): la clasificación
+// principal son los 12 TIPOS DE TAREA del esquema — FASE DEFENSIVA (5),
+// TRANSICIÓN OFENSIVA (3 zonas) y las formas de siempre (Rondos · SSG ·
+// Partidos condicionados · A.B.P.) — y DENTRO de cada tipo vive el
+// desplegable de SUB-TAREAS del míster con el botón rojo «+ Añadir sub-tarea».
+// El árbol es a la vez catálogo y lanzador: cada tipo y cada sub-tarea
+// ofrecen «+ Nueva tarea» ya clasificada, el buscador y los filtros de fase/
+// intensidad/origen siguen intactos y la ficha (TaskDetailSheet) y el editor
+// se COMPARTEN con un solo estado en esta vista.
 // ============================================================================
 
 export function TareasFactoryView({
@@ -46,37 +39,53 @@ export function TareasFactoryView({
   const canWrite = platform ? canWriteCatedra(role) : canWriteClubContent(role);
   const [taskEditor, setTaskEditor] = useState<{
     task: TaskCard | null;
-    presetFamily?: string;
+    presetTipo?: string;
+    presetSubTareaId?: string;
   } | null>(null);
   const [taskDetail, setTaskDetail] = useState<TaskCard | null>(null);
-  const [sinFamiliaAbierto, setSinFamiliaAbierto] = useState(false);
+  const [addBusy, startAddTransition] = useTransition();
+  const { toast } = useToast();
+  const router = useRouter();
 
-  // Conteo REAL de tareas por familia oficial (los mismos números que pinta
-  // el árbol de la Biblioteca: propia + Cátedra, según el tenant guard).
-  // Las familias legacy se canonicalizan EN LECTURA (canonicalFamilyId) para
-  // que una tarea guardada con id antiguo cuente en su lugar nuevo.
-  const { map, sinFamilia } = useMemo(() => {
-    const m = new Map<string, number>();
-    const sin: TaskCard[] = [];
-    for (const t of data.tasks) {
-      const fam = canonicalFamilyId(t.family);
-      if (fam) {
-        m.set(fam, (m.get(fam) ?? 0) + 1);
-      } else {
-        sin.push(t);
-      }
-    }
-    return { map: m, sinFamilia: sin };
-  }, [data.tasks]);
-
-  const openCreate = (presetFamily?: string) => {
+  const openCreate = (preset?: { tipoId?: string; subTareaId?: string }) => {
     if (!canWrite) return;
-    setTaskEditor({ task: null, presetFamily });
+    setTaskEditor({
+      task: null,
+      presetTipo: preset?.tipoId,
+      presetSubTareaId: preset?.subTareaId,
+    });
   };
 
-  const openClasificar = (t: TaskCard) => {
-    if (!canWrite) return;
-    setTaskEditor({ task: t });
+  /** Alta de sub-tarea desde el desplegable del tipo (guard real en el action) */
+  const handleAddSubTarea = async (
+    tipoId: string,
+    name: string,
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!canWrite) return { ok: false, error: "Tu rol no puede crear sub-tareas." };
+    const res = await saveSubTarea({ family: tipoId, name });
+    if (res.ok) {
+      toast({
+        title: "Sub-tarea creada",
+        description: name,
+        duration: 2000,
+      });
+      startAddTransition(() => router.refresh());
+      return { ok: true };
+    }
+    return { ok: false, error: res.error };
+  };
+
+  /** Baja de sub-tarea VACÍA (con tareas el action lo impide: nada se pierde) */
+  const handleDeleteSubTarea = async (id: string): Promise<{ ok: boolean; error?: string }> => {
+    if (!canWrite) return { ok: false, error: "Tu rol no puede borrar sub-tareas." };
+    const res = await deleteSubTarea(id);
+    if (res.ok) {
+      toast({ title: "Sub-tarea borrada", duration: 2000 });
+      startAddTransition(() => router.refresh());
+      return { ok: true };
+    }
+    toast({ title: "No se pudo borrar", description: res.error, duration: 5000 });
+    return { ok: false, error: res.error };
   };
 
   return (
@@ -89,7 +98,7 @@ export function TareasFactoryView({
             </div>
             <div className="min-w-0">
               <p className="text-[11px] text-[#6c8070] leading-tight truncate">
-                Taller de tareas · Crear desde la clasificación y consultar el catálogo
+                Taller de tareas · Tipos de tarea con sus sub-tareas dentro
               </p>
               <h1 className="text-base font-black text-peel leading-tight truncate">
                 Tareas
@@ -101,7 +110,7 @@ export function TareasFactoryView({
 
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
         <div className="mx-auto max-w-5xl px-4 py-3 space-y-2.5">
-          {!canWrite ? (
+          {!canWrite && (
             <div className="rounded-2xl border border-cream-border bg-white p-5 text-center space-y-2">
               <p className="text-sm font-bold text-peel">
                 Tu rol actual no tiene permisos para crear o generar tareas.
@@ -110,113 +119,24 @@ export function TareasFactoryView({
                 Puedes consultar el catálogo completo aquí debajo, en modo lectura.
               </p>
             </div>
-          ) : (
-            <section className="space-y-2.5" data-testid="factory-clasificacion">
-              {/* Línea única: sin banners ni textos largos */}
-              <div className="flex items-center justify-between gap-2 flex-wrap px-1">
-                <p className="text-[10px] font-black uppercase tracking-widest text-[#6c8070] inline-flex items-center gap-1.5">
-                  <ListTree className="w-3.5 h-3.5" aria-hidden /> Crea desde la clasificación
-                </p>
-                <p
-                  className="text-[11px] font-semibold text-[#6c8070]"
-                  data-testid="factory-clasificacion-sub"
-                >
-                  La misma clasificación que la Biblioteca ·{" "}
-                  {TASK_TAXONOMY.length} formas integradas o globales · {TASK_FAMILY_COUNT} familias
-                  (las 4 dimensiones dentro de cada forma) · toca una familia y el editor se abre ya
-                  clasificado
-                </p>
-              </div>
-
-              {/* ---------- Sin familia: UN chip rojo, lista a un clic ---------- */}
-              {sinFamilia.length > 0 && (
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => setSinFamiliaAbierto((v) => !v)}
-                    aria-expanded={sinFamiliaAbierto}
-                    title="Toca para ver las tareas sin familia y clasificarlas al editarlas"
-                    data-testid="factory-sin-familia"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-500/20 transition"
-                  >
-                    Sin familia · {sinFamilia.length}
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 transition ${sinFamiliaAbierto ? "rotate-180" : ""}`}
-                      aria-hidden
-                    />
-                  </button>
-                  {sinFamiliaAbierto && (
-                    <div
-                      className="mt-1.5 flex flex-wrap gap-1.5 pl-1"
-                      data-testid="factory-sin-familia-lista"
-                    >
-                      {sinFamilia.map((t) => (
-                        <button
-                          key={t.id}
-                          type="button"
-                          title="Abrir en el editor para clasificarla"
-                          onClick={() => openClasificar(t)}
-                          className="max-w-full truncate rounded-full border border-cream-border bg-white px-2.5 py-1 text-[11px] font-semibold text-[#3d5844] hover:border-rose-500/50 hover:text-rose-700 transition"
-                        >
-                          {t.title}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* ---------- Clasificación principal: 7 formas, dimensiones dentro ---------- */}
-              {TASK_TAXONOMY.map((cat) => (
-                <div
-                  key={cat.id}
-                  className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5"
-                  data-testid={`factory-cat-${cat.id}`}
-                >
-                  <p className="w-full sm:w-auto sm:min-w-[13rem] text-[11px] font-black uppercase tracking-widest text-[#3d5844] inline-flex items-center gap-1.5 px-1">
-                    <span aria-hidden>{cat.emoji}</span> {cat.label}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {cat.families.map((fam) => {
-                      const count = map.get(fam.id) ?? 0;
-                      return (
-                        <button
-                          key={fam.id}
-                          type="button"
-                          title={`${cat.label} · ${fam.name} — ${fam.descriptor}`}
-                          onClick={() => openCreate(fam.id)}
-                          data-testid={`factory-familia-${fam.id}`}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-cream-border bg-white px-3 py-1.5 text-xs font-bold text-[#3d5844] hover:border-brand-600 hover:bg-brand-600/5 hover:text-brand-700 transition"
-                        >
-                          {fam.name}
-                          <span
-                            data-testid={`factory-familia-count-${fam.id}`}
-                            aria-label={`${count} ${count === 1 ? "tarea" : "tareas"} en esta familia`}
-                            className={`rounded-full px-1.5 py-px text-[10px] font-black ${
-                              count > 0
-                                ? "bg-brand-600 text-white"
-                                : "bg-cream-dark text-[#6c8070]"
-                            }`}
-                          >
-                            {count}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </section>
           )}
 
-          {/* ---------- CATÁLOGO (lo que era la Biblioteca), misma sección ---------- */}
-          <section className="pt-2" data-testid="factory-catalogo">
+          {/* Clasificación oficial + catálogo: el árbol con los desplegables
+              de sub-tareas de cada tipo y las fichas completas */}
+          <section data-testid="factory-catalogo" aria-busy={addBusy}>
+            <p className="text-[10px] font-black uppercase tracking-widest text-[#6c8070] inline-flex items-center gap-1.5 px-1 pb-1.5">
+              <ListTree className="w-3.5 h-3.5" aria-hidden /> La clasificación oficial · tipos con
+              sub-tareas dentro
+            </p>
             <TasksTab
               data={data}
-              canWrite={false}
+              canWrite={canWrite}
               platform={platform}
               onOpenTask={(t) => setTaskDetail(t)}
               onNewTask={() => setTaskEditor({ task: null })}
+              onCreateTask={openCreate}
+              onAddSubTarea={handleAddSubTarea}
+              onDeleteSubTarea={handleDeleteSubTarea}
             />
           </section>
         </div>
@@ -236,7 +156,9 @@ export function TareasFactoryView({
       {taskEditor && (
         <TaskEditor
           task={taskEditor.task}
-          presetFamily={taskEditor.presetFamily}
+          presetTipo={taskEditor.presetTipo}
+          presetSubTareaId={taskEditor.presetSubTareaId}
+          subTareas={data.subTareas}
           subprinciples={data.subprinciples}
           platform={platform}
           onClose={() => setTaskEditor(null)}

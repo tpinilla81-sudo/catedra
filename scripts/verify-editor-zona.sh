@@ -74,11 +74,13 @@ $AB wait --load networkidle >/dev/null 2>&1
 sleep 2
 S_ANTES=$(ev "fetch('/api/pilar2/tasks').then(r=>r.json()).then(d=>d.tasks.length)")
 ANTES=$(echo "$S_ANTES" | tr -d '[:space:]')
-check "el Taller de Tareas monta (cabecera «Taller de tareas», sección única)" "$(ev "document.body.innerText.toLowerCase().includes('taller de tareas · crear desde la clasificación y consultar el catálogo')")"
+check "el Taller de Tareas monta (cabecera «Taller de tareas», sección única)" "$(ev "document.body.innerText.toLowerCase().includes('taller de tareas · tipos de tarea con sus sub-tareas dentro')")"
 check "«Tareas» del sidebar queda ACTIVA (aria-current, fix active=tareas)" "$(ev "(()=>{const a=document.querySelector('nav a[aria-current=page]');return !!a&&a.textContent.includes('Tareas')})()")"
-check "chip «Rondos · Técnicas» de la clasificación principal presente" "$(ev "!!document.querySelector('[data-testid=factory-familia-RON_TEC]')")"
-check "sin botón «Nueva tarea» ni «Fabricar tarea» (la creación es SOLO desde la clasificación)" "$(ev "![...document.querySelectorAll('button')].some(x=>x.textContent.includes('Nueva tarea')||x.textContent.includes('Fabricar tarea'))")"
-ev "(()=>{const b=document.querySelector('[data-testid=factory-familia-RON_TEC]');if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1
+check "tipo «Rondos» presente en el árbol (tree-tipo RONDOS)" "$(ev "!!document.querySelector('[data-testid=tree-tipo][data-tipo=RONDOS]')")"
+ev "(()=>{const t=document.querySelector('[data-testid=tree-tipo][data-tipo=RONDOS] button[aria-expanded]');if(!t)return 'no';if(t.getAttribute('aria-expanded')!=='true')t.click();return 'ok'})()" >/dev/null 2>&1
+sleep 0.6
+check "la creación vive en el árbol: «+ Nueva tarea en Rondos» tras abrir el tipo" "$(ev "!!document.querySelector('button[data-testid=tree-tipo-nueva-RONDOS]')")"
+ev "(()=>{const b=document.querySelector('button[data-testid=tree-tipo-nueva-RONDOS]');if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1
 sleep 2
 check "editor abierto" "$(ev "!!document.querySelector('[data-testid=editor-definicion-trabajo]')")"
 

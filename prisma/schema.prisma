@@ -171,6 +171,7 @@ model Club {
   matches         Match[]
   subPrinciples   SubPrinciple[] /// Subprincipios propios del club (además de los globales)
   tasks           Task[] /// Tareas propias del club (además de la biblioteca global)
+  subTareas       TaskSubTarea[] /// Sub-tareas propias del club (además de las globales)
   microcycles     Microcycle[]
   engineRuns      EngineRun[]
   opponentReports OpponentReport[] /// Scouting de rival (P4.1)
@@ -552,7 +553,8 @@ model Task {
   durationMin        Int /// Tiempo total sugerido (min)
   repetitions        String? /// "3 series x 6'", "2 bloques x 8'"
   intensity          Intensity   @default(MEDIUM) /// El motor la cruza con la fatiga grupal
-  family             String? /// Familia de la TAXONOMÍA OFICIAL de tareas (src/lib/task-taxonomy.ts): Físicas · Técnicas · Tácticas · Psicológicas · Integradas
+  family             String? /// TIPO principal de la TAXONOMÍA OFICIAL de tareas (src/lib/task-taxonomy.ts): Fase Defensiva · Transición Ofensiva · Rondos · SSG · Partidos condicionados · A.B.P.
+  subTareaId         String? /// Sub-tarea del míster DENTRO del tipo principal (tabla TaskSubTarea): contenedor con nombre creado desde el desplegable del tipo
   workComments       String? /// «Comentarios sobre el Trabajo» del mock del editor (notas, matices o variaciones editables)
   definicionTrabajo  String? /// «Definición del Trabajo» del mock del editor: qué es el trabajo, en claro — junto a espacio/jugadores/intensidad
   etapasFormacion    String[] /// Etapas del proceso de formación que sirve (mock 'EditorTarea'): 5 fases oficiales — String[] nativo
@@ -568,11 +570,31 @@ model Task {
 
   club          Club?              @relation(fields: [clubId], references: [id], onDelete: Cascade)
   createdBy     User?              @relation("TaskAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  subTarea      TaskSubTarea?      @relation(fields: [subTareaId], references: [id], onDelete: SetNull)
   subPrinciples TaskSubPrinciple[] /// Conexiones con la taxonomía ("recetas")
   sessions      SessionTask[] /// Prescripciones históricas en microciclos
 
   @@index([clubId])
   @@index([intensity])
+}
+
+/// Sub-tarea creada por el míster DENTRO de un TIPO principal de la taxonomía
+/// («cada tipo debe tener un desplegable con un botón de añadir sub-tarea para
+/// ir incorporando» — esquema 14-12-2026): contenedores con nombre propio que
+/// ordenan las tareas por debajo del tipo. clubId = null → sub-tarea global
+/// de la Cátedra; clubId = X → sub-tarea privada del club.
+model TaskSubTarea {
+  id        String   @id @default(cuid())
+  clubId    String? /// null = sub-tarea global de la Cátedra
+  family    String /// Tipo principal al que pertenece (id de TASK_FAMILY_IDS)
+  name      String
+  createdAt DateTime @default(now())
+
+  club  Club?  @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  tasks Task[] /// Tareas colgadas de esta sub-tarea
+
+  @@index([clubId])
+  @@index([family])
 }
 
 /// La "receta": conexión tarea ↔ subprincipio con relevancia ponderada.
