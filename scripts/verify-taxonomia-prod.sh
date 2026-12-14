@@ -7,11 +7,17 @@
 #   🛡️ FASE DEFENSIVA · 🚀 TRANSICIÓN OFENSIVA · ⭕ Rondos · ⚔️ SSG · 🚦
 #   Partidos condicionados · 🚩 A.B.P.), línea «9 tipos de tarea → sub-tareas
 #   dentro de cada tipo», las 15 SUB-TAREAS PREDEFINIDAS sembradas, cada tipo
-#   con «+ Añadir sub-tarea» y el «+ Tarea» EXTERIOR, SIN CLASIFICAR real
+#   con «+ Añadir sub-tarea» y el «+ Tarea» EXTERIOR · «SIN CLASIFICAR» NO
+#   EXISTE (míster 15-12): la API no devuelve NINGUNA family=null y la rama
+#   desapareció del árbol
+# · FILTROS en el idioma del esquema: TIPO (los 9) → sub-tarea → Origen; fuera
+#   Intensidad y fuera Fase
 # · EDITOR (abierto desde el árbol, SIN guardar): sección «CLASIFICACIÓN
-#   PRINCIPAL (9 TIPOS…», píldora activa y select «— Sin sub-tarea —»
+#   PRINCIPAL · OBLIGATORIA (9 TIPOS…», píldora activa y select «— Sin
+#   sub-tarea —»
 # · REDIRECCIÓN /dashboard/library → /dashboard/tareas (sección única)
-# · BUSCADOR reforzado · ficha con capa de material si lleva herramientas
+# · BUSCADOR inteligente (sinónimo «pressing» encuentra «presión») · ficha con
+#   capa de material si lleva herramientas
 # · REGRESIÓN: Suite intacta · SELLO: la BD no cambia (count antes=después)
 # NADA DE ESCRITURA: navegación, expandir, buscar, abrir ficha/editor y GET a la API.
 set -uo pipefail
@@ -97,20 +103,21 @@ check "contador raíz ($ROOTN) == count de la API ($CNT)" "$([ -n "$ROOTN" ] && 
 CONTEOS="$(ev "(()=>{return fetch('/api/pilar2/tasks').then(r=>r.json()).then(d=>{const cnt={};(d.tasks||[]).forEach(t=>{if(t.family)cnt[t.family]=(cnt[t.family]||0)+1});const mal=[...document.querySelectorAll('[data-testid=tree-tipo]')].map(n=>{const id=n.getAttribute('data-tipo');const s=n.querySelector('span[aria-label\$=\" tareas\"]');const ui=s?parseInt(s.getAttribute('aria-label'),10):NaN;return isNaN(ui)||ui!==(cnt[id]||0)?id:null}).filter(Boolean);return mal.length===0?'OK':'MAL:'+mal.join(',')})})()")"
 check "los conteos de los 9 tipos = BD canonicalizada ($CONTEOS)" "$([ "$CONTEOS" = "OK" ] && echo 1)"
 SIN="$(ev "fetch('/api/pilar2/tasks').then(r=>r.json()).then(d=>String((d.tasks||[]).filter(t=>!t.family).length))" | tr -d '[:space:]')"
-echo "  · tareas en producción: $CNT · sin tipo (legacy sin lugar claro): $SIN"
-if [ -n "$SIN" ] && [ "$SIN" != "0" ] && [ "$SIN" != "" ]; then
-  UNCN="$(ev "(()=>{const b=[...document.querySelectorAll('[data-testid=tree-root] button')].find(x=>x.textContent.includes('SIN CLASIFICAR'));const s=b&&b.querySelector('span[aria-label\$=\" tareas\"]');return s?s.getAttribute('aria-label').replace(/[^0-9]/g,''):'no'})()")"
-  check "rama «SIN CLASIFICAR» con el número REAL de la API ($SIN)" "$([ "$UNCN" = "$SIN" ] && echo 1)"
-else
-  check "sin rama «SIN CLASIFICAR» cuando nada queda fuera" "$(ev "![...document.querySelectorAll('[data-testid=tree-root] button')].some(x=>x.textContent.includes('SIN CLASIFICAR'))")"
-fi
+echo "  · tareas en producción: $CNT · sin tipo en la API: $SIN (debe ser 0)"
+check "«SIN CLASIFICAR» NO PUEDE EXISTIR: la API no devuelve NINGUNA family=null ($SIN)" "$([ "$SIN" = "0" ] && echo 1)"
+check "la rama «SIN CLASIFICAR» NO existe en el árbol (eliminada del código)" "$(ev "![...document.querySelectorAll('[data-testid=tree-root] button')].some(x=>x.textContent.includes('SIN CLASIFICAR'))")"
 UNIQS="$(ev "fetch('/api/pilar2/tasks').then(r=>r.json()).then(d=>{const ap=new Set((d.tasks||[]).map(t=>t.title)).size;const cs=[...document.querySelectorAll('[data-testid=tree-root] button[aria-label^=\"Abrir ficha de la tarea\"]')].map(b=>b.getAttribute('aria-label'));return JSON.stringify([ap,new Set(cs).size,cs.length])})")"
 APIN="$(echo "$UNIQS" | sed 's/^\[//;s/\]$//' | cut -d, -f1)"
 UIN="$(echo "$UNIQS" | sed 's/^\[//;s/\]$//' | cut -d, -f2)"
 check "títulos únicos en el árbol ($UIN) == títulos únicos en la API ($APIN)" "$([ -n "$UIN" ] && [ "$UIN" = "$APIN" ] && echo 1)"
 
-echo "=== 2b · SECCIÓN ÚNICA: redirección y buscador en la misma página ==="
+echo "=== 2b · SECCIÓN ÚNICA: redirección, buscador y FILTROS en el idioma del esquema ==="
 check "buscador en la misma página (library-search)" "$(ev "!!document.querySelector('[data-testid=library-search]')")"
+NCHIPS="$(ev "[...document.querySelectorAll('[data-testid=filtro-tipos] button')].length" | tr -d '[:space:]')"
+check "chips de filtro por TIPO: «Todos» + los 9 ($NCHIPS)" "$([ "$NCHIPS" = "10" ] && echo 1)"
+check "FILTRO DE INTENSIDAD FUERA («Toda intensidad» ya no existe)" "$(ev "!document.body.innerText.includes('Toda intensidad')")"
+check "FILTROS DE FASE FUERA («Todas las fases» ya no existe)" "$(ev "!document.body.innerText.includes('Todas las fases')")"
+check "Origen: «Cátedra» y «Mi club» disponibles" "$(ev "[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Cátedra')&&[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Mi club')")"
 $AB open "$PROD/dashboard/library" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 3
@@ -127,7 +134,7 @@ sleep 1
 click 'button[data-testid=tree-tipo-nueva-RONDOS]'
 sleep 3
 check "el árbol abre el editor YA clasificado" "$(ev "!!document.querySelector('[data-testid=editor-definicion-trabajo]')")"
-check "sección «CLASIFICACIÓN PRINCIPAL (9 TIPOS DE TAREA…» (mayúsculas por CSS)" "$(ev "document.body.innerText.toUpperCase().includes('CLASIFICACIÓN PRINCIPAL (9 TIPOS DE TAREA')")"
+check "sección «CLASIFICACIÓN PRINCIPAL · OBLIGATORIA (9 TIPOS DE TAREA…» (mayúsculas por CSS)" "$(ev "document.body.innerText.toUpperCase().includes('CLASIFICACIÓN PRINCIPAL · OBLIGATORIA (9 TIPOS DE TAREA')")"
 NPILL="$(ev "[...document.querySelectorAll('[data-testid^=editor-family-]')].filter(x=>x.getAttribute('data-testid')!=='editor-family-current').length" | tr -d '[:space:]')"
 check "las 9 píldoras de TIPO en el editor ($NPILL)" "$([ "$NPILL" = "9" ] && echo 1)"
 check "píldora «Rondos» ACTIVA (bg-brand-600 text-white)" "$(ev "(()=>{const b=document.querySelector('[data-testid=editor-family-RONDOS]');return !!b&&b.className.includes('bg-brand-600')&&b.className.includes('text-white')})()")"
@@ -146,6 +153,14 @@ type_search_prod "'$PT1'"
 sleep 2
 SC="$(ev "(()=>{const c=document.querySelector('[data-testid=search-count]');if(!c)return 'x';const t=c.textContent;return t.includes('Sin resultados')?'0':(parseInt(t,10)||'x')})()")"
 [ "$SC" != "x" ] && [ "$SC" != "0" ] 2>/dev/null && ok "búsqueda «$PT1» encuentra $SC (auto-expande el árbol)" || bad "búsqueda «$PT1» ($SC)"
+type_search_prod "'pressing'"
+sleep 2
+SCP="$(ev "(()=>{const c=document.querySelector('[data-testid=search-count]');if(!c)return 'x';const t=c.textContent;return t.includes('Sin resultados')?'0':(parseInt(t,10)||'x')})()")"
+[ "$SCP" != "x" ] && [ "$SCP" != "0" ] 2>/dev/null && ok "búsqueda inteligente: sinónimo «pressing» encuentra $SCP (presión)" || bad "sinónimo «pressing» ($SCP)"
+type_search_prod "'rondos'"
+sleep 2
+SCR="$(ev "(()=>{const c=document.querySelector('[data-testid=search-count]');if(!c)return 'x';const t=c.textContent;return t.includes('Sin resultados')?'0':(parseInt(t,10)||'x')})()")"
+[ "$SCR" != "x" ] && [ "$SCR" != "0" ] 2>/dev/null && ok "búsqueda inteligente: plural «rondos» encuentra $SCR (rondo)" || bad "plural «rondos» ($SCR)"
 type_search_prod "'zzqxvv'"
 sleep 1.5
 check "token inexistente → «Sin resultados» + botón Limpiar búsqueda" "$(ev "(()=>{const c=document.querySelector('[data-testid=search-count]');return c?c.textContent.includes('Sin resultados'):false})() && !![...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Limpiar búsqueda')")"

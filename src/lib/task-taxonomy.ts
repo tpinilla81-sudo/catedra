@@ -32,6 +32,8 @@ export type TaskTipo = {
   id: string;
   /** Nombre exacto del esquema definitivo del míster */
   name: string;
+  /** Etiqueta compacta para los chips de filtro (nombre completo en tooltip) */
+  short: string;
   /** Descriptor corto (tooltip / ayudas) */
   hint: string;
   emoji: string;
@@ -42,54 +44,63 @@ export const TASK_TIPOS: TaskTipo[] = [
   {
     id: "CAL",
     name: "Tareas de calentamiento / activación",
+    short: "Calentamiento",
     hint: "Activar el cuerpo antes del trabajo principal: movilidad, activación y preparación física",
     emoji: "🔥",
   },
   {
     id: "FASE_OFENSIVA",
     name: "Fase Ofensiva",
+    short: "Fase Ofensiva",
     hint: "Atacar organizados con el balón: juegos de posición, posesión, progresión y finalización",
     emoji: "⚽",
   },
   {
     id: "TRANSICION_DEFENSIVA",
     name: "Transición Defensiva",
+    short: "Trans. Defensiva",
     hint: "Reacción tras perder el balón, por zonas: zona baja (inicio), creación y finalización",
     emoji: "🛑",
   },
   {
     id: "FASE_DEFENSIVA",
     name: "Fase Defensiva",
+    short: "Fase Defensiva",
     hint: "Defender organizados sin el balón: posicionales, repliegue, presión, basculación y defensa del área",
     emoji: "🛡️",
   },
   {
     id: "TRANSICION_OFENSIVA",
     name: "Transición Ofensiva",
+    short: "Trans. Ofensiva",
     hint: "Transición al ataque por zonas: inicio rival, creación y finalización",
     emoji: "🚀",
   },
   {
     id: "RONDOS",
     name: "Rondos",
+    short: "Rondos",
     hint: "Circulación y presión en círculo (4v2, 5v2, 6v3…)",
     emoji: "⭕",
   },
   {
     id: "SSG",
     name: "Tareas en espacios reducidos (SSG)",
+    short: "SSG",
     hint: "Formatos reducidos con porterías pequeñas",
     emoji: "⚔️",
   },
   {
     id: "PARTIDOS_CONDICIONADOS",
     name: "Partidos condicionados",
+    short: "Partidos cond.",
     hint: "El juego real con reglas de provocación",
     emoji: "🚦",
   },
   {
     id: "ABP",
     name: "Tareas para A.B.P.",
+    short: "A.B.P.",
     hint: "Córners, faltas, penaltis y saques ensayados",
     emoji: "🚩",
   },
@@ -141,9 +152,10 @@ export const TASK_FAMILY_COUNT = TASK_TIPOS.length;
 //     y A.B.P. son tipos propios.
 //   · la taxonomía previa de 5 bloques (TAC_ABP, INT_RONDOS_POSICION…).
 // «Situaciones reales» (reales, SIT_*) no tiene tipo equivalente inequívoco
-// en el esquema definitivo → queda «Sin clasificar» a un clic de re-clasificar
-// desde el editor o la rama SIN CLASIFICAR del árbol. Nunca se inventa una
-// ubicación arbitraria.
+// en el esquema definitivo → desde 15-12 la clasifica el clasificador por
+// palabras clave (classifyTaskByTitle: «situacion real» → Partidos
+// condicionados, el juego real del esquema) y, si nada encaja, el tipo por
+// defecto. Nunca queda una fila fuera de los 9 tipos.
 // ============================================================================
 
 const LEGACY_FORMA_A_TIPO: Record<string, string> = {
@@ -202,6 +214,101 @@ export function canonicalFamilyId(family: string | null | undefined): string | n
 export function taskTipoMeta(id: string | null | undefined): TaskTipo | null {
   if (!id) return null;
   return TASK_TIPOS.find((t) => t.id === id) ?? null;
+}
+
+// ============================================================================
+// CLASIFICADOR POR TÍTULO — «SIN CLASIFICAR» NO PUEDE EXISTIR (míster 15-12)
+// ----------------------------------------------------------------------------
+// Peticiones del míster: «NO PUEDE HABER SIN CLASIFICAR, AHORA MÉTELAS EN LA
+// MÁS APROPIADA Y ELIMINA SIN CLASIFICAR, NO PUEDE EXISTIR». Tres capas:
+//   1) Migración de datos: clasifica en BD las tareas huérfanas por palabras
+//      clave (mismo ORDEN y vocabulario que aquí — fuente compartida).
+//   2) Escritura: server actions y API resuelven SIEMPRE un tipo (nunca
+//      guardan null) y el editor exige el tipo (con prellenado por título).
+//   3) Lectura: resolveTipoId devuelve un id oficial para CUALQUIER tarea,
+//      aunque una fila rebelde llegara sin familia — la rama desaparece del
+//      árbol y del resto de vistas porque no puede haber nada que caiga en ella.
+// El ORDEN de los patrones ES la clasificación: primero las formas/proposito
+// inequívocos (calentamiento, balón parado, rondos…), luego contenidos. Un
+// «Regeneración: rondos suaves + movilidad» cae en CAL (antes que Rondos) y
+// un «Partido 8v8 con reacción tras pérdida» en Partidos condicionados
+// (antes que Transición Defensiva): la FORMA y el PROPÓSITO mandan sobre el
+// contenido cuando lo nombran expresamente.
+// ============================================================================
+
+/** Texto comparable: minúsculas y sin acentos (independiente de normalizeName
+ *  para no crear ciclos de imports desde la taxonomía de subprincipios) */
+function textoClave(s: string | null | undefined): string {
+  return (s ?? "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+/** (patrón, tipo) en ORDEN DE PRIORIDAD — espejado en la migración de datos
+ *  prisma/migrations/20261215000000_tareas_sin_huerfanas (mantener a la par) */
+const CLASIFICADOR_PATRONES: ReadonlyArray<[RegExp, string]> = [
+  // Propósito físico inequívoco: activar, regenerar, movilidad
+  [
+    /(calentamiento|activacion|regeneracion|movilidad|estiramiento|pre-?partido)/,
+    "CAL",
+  ],
+  // Balón parado: córners, faltas, penaltis, saques ensayados
+  [/(c[oó]rner|corner|falta|penalti|balon parado|saque de|estrategia|a\.?b\.?p\.?)/, "ABP"],
+  // Formas con identidad propia en el esquema
+  [/rondo/, "RONDOS"],
+  [/(reducid|ssg|espacios reducidos)/, "SSG"],
+  // El juego real (con o sin reglas): partidos y situaciones reales
+  [/(partido|situaciones? reales?)/, "PARTIDOS_CONDICIONADOS"],
+  // Contenido: transición defensiva (reacción tras pérdida, retraso, reorganización)
+  [
+    /(reaccion tras perdida|tras perder|retraso|reorganizacion defensiva|pressing tras|counter-?press|transicion defensiva|perdida)/,
+    "TRANSICION_DEFENSIVA",
+  ],
+  // Contenido: transición ofensiva (contraataque, verticalidad tras robar)
+  [/(tras robar|contraataque|verticalidad|transicion ofensiva)/, "TRANSICION_OFENSIVA"],
+  // Contenido: ataque (posesión, construcción, progresión, finalización…)
+  [
+    /(posesion|posicion|construccion|salida de balon|progresion|finalizacion|circulacion|ampliacion|ataque)/,
+    "FASE_OFENSIVA",
+  ],
+  // Contenido: defensa (presión, marcaje, basculación, bloque, área…)
+  [
+    /(defensiv|defensa|pressing|presion|marcaje|basculacion|bloque|cobertura|despeje|area|duelo aereo|fuera de juego|intercepcion)/,
+    "FASE_DEFENSIVA",
+  ],
+];
+
+/** Tipo oficial deducido del título y objetivo de una tarea (null si nada encaja) */
+export function classifyTaskByTitle(
+  title: string | null | undefined,
+  objective?: string | null | undefined,
+): string | null {
+  const text = `${textoClave(title)} ${textoClave(objective ?? "")}`;
+  for (const [re, tipoId] of CLASIFICADOR_PATRONES) {
+    if (re.test(text)) return tipoId;
+  }
+  return null;
+}
+
+/** Último tipo posible: para lo que ni la migración ni las palabras pueden
+ *  clasificar (una tarea «Tarea nueva» sin pistas). Fase Ofensiva: la primera
+ *  fase del juego y el contenido más general — a un clic de recolocar. */
+export const TASK_TIPO_DEFAULT = "FASE_OFENSIVA";
+
+/** Resolución VIGENTE de una fila Task (lectura de árboles, filtros, ficha,
+ *  buscador y API): id guardado → canonicalización legacy → palabras clave →
+ *  tipo por defecto. NUNCA devuelve null — «Sin clasificar» no puede existir. */
+export function resolveTipoId(
+  family: string | null | undefined,
+  title?: string | null | undefined,
+  objective?: string | null | undefined,
+): string {
+  return (
+    canonicalFamilyId(family) ??
+    classifyTaskByTitle(title, objective) ??
+    TASK_TIPO_DEFAULT
+  );
 }
 
 // ============================================================================
@@ -307,8 +414,8 @@ export function taskLevel3Meta(id: string): TaskLevel3Category | null {
 //      (Fase Ofensiva→Juegos de posición, Rondos, SSG, Partidos condicionados,
 //      A.B.P.) + las hojas que salen de las palabras clave del título/objetivo.
 //   3) Sin clasificación reconocible → heurística pura de texto sobre las 28 hojas.
-//   4) Si nada encaja → [] y la tarea aparece en «Sin clasificar», a un clic
-//      de re-clasificar desde el editor.
+//   4) Si nada encaja → [] (la multiselección fina queda vacía; el TIPO
+//      principal, ese sí, SIEMPRE está resuelto).
 // ============================================================================
 
 const LEVEL3_BY_ID = (ids: string[]): string[] =>

@@ -32,7 +32,13 @@ import { getSessionUser } from "@/lib/session";
 import { createTenantClient } from "@/lib/tenant";
 import { db } from "@/lib/db";
 import { parseAnimacionGuardada } from "@/lib/animacion-guardada";
-import { ETAPAS_FORMACION, TASK_TAXONOMY_LEVEL3, canonicalFamilyId } from "@/lib/task-taxonomy";
+import {
+  ETAPAS_FORMACION,
+  TASK_TAXONOMY_LEVEL3,
+  TASK_TIPO_DEFAULT,
+  canonicalFamilyId,
+  classifyTaskByTitle,
+} from "@/lib/task-taxonomy";
 import {
   INTENSITIES,
   MSG_CATEDRA_READONLY,
@@ -79,7 +85,7 @@ export type TaskInput = {
   fieldZoneY: number | null;
   /** Vídeo REAL de la tarea grabado en su zona y metros */
   videoUrl: string | null;
-  /** Tipo principal de la taxonomía oficial (id de TASK_FAMILY_IDS) · null/"" = sin clasificar */
+  /** Tipo principal de la taxonomía oficial (id de TASK_FAMILY_IDS) · null/"" = se deduce por palabras clave del título (nunca queda sin clasificar) */
   family: string | null;
   /** Sub-tarea del míster DENTRO del tipo (id de TaskSubTarea) · null/"" = sin sub-tarea */
   subTareaId: string | null;
@@ -292,9 +298,13 @@ export async function saveTask(input: TaskInput): Promise<ActionResult> {
   const videoUrl = optStr(input.videoUrl, 300);
   const intensity = cleanStr(input.intensity, 20);
   // Tipo principal de la TAXONOMÍA OFICIAL (los 9 tipos del esquema
-  // definitivo): los ids legacy se canonicalizan AL GUARDAR; lo demás → sin
-  // clasificar
-  const family = canonicalFamilyId(input.family);
+  // definitivo): los ids legacy se canonicalizan AL GUARDAR. «SIN CLASIFICAR»
+  // NO PUEDE EXISTIR (míster 15-12): si no llega tipo, lo deduce del título y
+  // objetivo y, si ni eso, cae en el tipo por defecto — NUNCA se guarda null.
+  const family =
+    canonicalFamilyId(input.family) ??
+    classifyTaskByTitle(title, objective) ??
+    TASK_TIPO_DEFAULT;
   // Sub-tarea del míster DENTRO del tipo: debe existir (visible por el tenant
   // guard), ser de MI club o global (la Cátedra solo usa sub-tareas globales)
   // y pertenecer al tipo elegido — igual que las recetas, sin sorpresas.
@@ -550,8 +560,9 @@ export async function deleteSubTarea(id: string): Promise<ActionResult> {
   const denied = writeGuard(user, row.clubId, clubId);
   if (denied) return fail(denied);
 
-  // Solo vacías: las tareas caen a la rama SIN CLASIFICAR si su contenedor
-  // desapareciera — mejor impedirlo y obligar a re-clasificarlas antes.
+  // Solo vacías: si el contenedor desapareciera, sus tareas quedarían
+  // apuntando a una sub-tarea inexistente — mejor impedirlo y obligar a
+  // re-clasificarlas antes.
   const conTareas = await db.task.count({ where: { subTareaId: id } });
   if (conTareas > 0)
     return fail(

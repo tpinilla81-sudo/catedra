@@ -6,12 +6,27 @@
 //   node familia-dbcheck.mjs sub      <TITULO>         → subTareaId de la tarea más reciente con ese título
 //   node familia-dbcheck.mjs subid    <FAMILY_ID> <NOMBRE> → id de la sub-tarea con ese nombre en ese tipo
 //   node familia-dbcheck.mjs subs     <FAMILY_ID>      → nº de sub-tareas de ese tipo
+//   node familia-dbcheck.mjs sinfamilia                → nº de tareas con family NULL («SIN CLASIFICAR» no puede existir)
+//   node familia-dbcheck.mjs fuera                     → nº de tareas con family fuera de los 9 tipos oficiales
 import { PrismaClient } from "@prisma/client";
+
+// Los 9 TIPOS oficiales vigentes (src/lib/task-taxonomy.ts — mantener a la par)
+const TIPOS_OFICIALES = [
+  "CAL",
+  "FASE_OFENSIVA",
+  "TRANSICION_DEFENSIVA",
+  "FASE_DEFENSIVA",
+  "TRANSICION_OFENSIVA",
+  "RONDOS",
+  "SSG",
+  "PARTIDOS_CONDICIONADOS",
+  "ABP",
+];
 
 const modo = process.argv[2] ?? "";
 const dato = process.argv[3] ?? "";
-if (!modo || !dato) {
-  console.error("uso: familia-dbcheck.mjs count|family|id <dato>");
+if (!modo || (modo !== "sinfamilia" && modo !== "fuera" && !dato)) {
+  console.error("uso: familia-dbcheck.mjs count|family|id|sub|subid|subs|sinfamilia|fuera <dato>");
   process.exit(1);
 }
 
@@ -26,7 +41,13 @@ const db = new PrismaClient({
 });
 
 try {
-  if (modo === "count") {
+  if (modo === "sinfamilia") {
+    const n = await db.task.count({ where: { family: null } });
+    console.log(String(n));
+  } else if (modo === "fuera") {
+    const n = await db.task.count({ where: { family: { notIn: TIPOS_OFICIALES } } });
+    console.log(String(n));
+  } else if (modo === "count") {
     const n = await db.task.count({ where: { family: dato } });
     console.log(String(n));
   } else if (modo === "subs") {

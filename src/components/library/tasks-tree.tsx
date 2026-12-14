@@ -19,7 +19,7 @@ import {
 } from "@/lib/taxonomy";
 import {
   TASK_TIPOS,
-  canonicalFamilyId,
+  resolveTipoId,
 } from "@/lib/task-taxonomy";
 import type { SubTareaNode, TaskCard } from "@/components/library/types";
 import { highlightRanges } from "@/lib/task-search";
@@ -351,18 +351,15 @@ export function TasksTree({
   onAddSubTarea?: (tipoId: string, name: string) => Promise<{ ok: boolean; error?: string }>;
   onDeleteSubTarea?: (id: string) => Promise<{ ok: boolean; error?: string }>;
 }) {
-  // Cada tarea cae en UN tipo oficial vía Task.family canonicalizada (en su
-  // sub-tarea si la tiene) — sin clasificación reconocible → «Sin clasificar».
-  const { byTipo, bySub, unclassified } = useMemo(() => {
+  // Cada tarea cae en UN tipo oficial vía resolveTipoId (id guardado →
+  // canonicalización legacy → palabras clave del título → por defecto):
+  // «SIN CLASIFICAR» NO PUEDE EXISTIR (míster 15-12) — la resolución nunca
+  // devuelve null, así que el catálogo completo cuelga de los 9 tipos.
+  const { byTipo, bySub } = useMemo(() => {
     const byTipo = new Map<string, TaskCard[]>();
     const bySub = new Map<string, TaskCard[]>();
-    const unc: TaskCard[] = [];
     for (const t of tasks) {
-      const fam = canonicalFamilyId(t.family);
-      if (!fam) {
-        unc.push(t);
-        continue;
-      }
+      const fam = resolveTipoId(t.family, t.title, t.objective);
       const list = byTipo.get(fam);
       if (list) list.push(t);
       else byTipo.set(fam, [t]);
@@ -372,7 +369,7 @@ export function TasksTree({
         else bySub.set(t.subTareaId, [t]);
       }
     }
-    return { byTipo, bySub, unclassified: unc };
+    return { byTipo, bySub };
   }, [tasks]);
 
   const subsByTipo = useMemo(() => {
@@ -392,7 +389,6 @@ export function TasksTree({
     for (const tipo of TASK_TIPOS) {
       if ((byTipo.get(tipo.id)?.length ?? 0) > 0) init.add(`tipo:${tipo.id}`);
     }
-    if (unclassified.length > 0) init.add("unc");
     return init;
   });
 
@@ -409,7 +405,6 @@ export function TasksTree({
       const next = new Set(prev);
       for (const tipo of TASK_TIPOS) next.add(`tipo:${tipo.id}`);
       for (const st of subTareas) next.add(`sub:${st.id}`);
-      if (unclassified.length > 0) next.add("unc");
       return next;
     });
 
@@ -646,27 +641,6 @@ export function TasksTree({
 
         {/* Los 9 TIPOS PRINCIPALES del esquema definitivo, a la RAÍZ del árbol */}
         {TASK_TIPOS.map((tipo) => renderTipo(tipo))}
-
-        {unclassified.length > 0 && (
-          <TreeBranch
-            emphasized
-            depth={0}
-            row={{
-              label: "📥 SIN CLASIFICAR",
-              hint: "Tareas sin tipo oficial: ábrelas y clasifícalas desde su ficha",
-              count: unclassified.length,
-              open: open("unc"),
-              onToggle: () => toggle("unc"),
-              children: (
-                <div className="grid grid-cols-1 gap-2.5 pt-1.5 pb-1 lg:grid-cols-2 xl:grid-cols-3">
-                  {unclassified.map((t) => (
-                    <TaskCardItem key={t.id} task={t} onOpen={onOpenTask} tokens={tokens} />
-                  ))}
-                </div>
-              ),
-            }}
-          />
-        )}
 
         {tasks.length === 0 && (
           <p className="px-2 py-6 text-center text-sm font-semibold text-[#6c8070]">

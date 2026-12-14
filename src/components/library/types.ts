@@ -66,7 +66,7 @@ export type TaskCard = {
   /** Herramientas del entrenamiento (catálogo TRAINING_GEAR con cantidades) */
   equipment: TaskEquipment[];
   diagramUrl: string | null;
-  /** Familia de la TAXONOMÍA OFICIAL (src/lib/task-taxonomy.ts) · null = sin clasificar */
+  /** Familia de la TAXONOMÍA OFICIAL (src/lib/task-taxonomy.ts) · puede llegar null de BD (legacy) pero SIEMPRE se resuelve en lectura: «Sin clasificar» no puede existir */
   family: string | null;
   /** Sub-tarea del míster dentro del tipo principal (TaskSubTarea) · null = sin sub-tarea */
   subTareaId: string | null;

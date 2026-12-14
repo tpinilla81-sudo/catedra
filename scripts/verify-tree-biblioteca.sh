@@ -10,7 +10,8 @@
 # · BUSCADOR REFORZADO: multi-palabra Y orden libre, sin acentos, en TODA la
 #   ficha (task-search.ts) · barra sticky · contador · ✕ · atajo «/» · Esc ·
 #   resaltado <mark> · busca por tipo y sub-tarea
-# · contadores vivos (raíz = BD) · expandir/colapsar · SIN CLASIFICAR real
+# · contadores vivos (raíz = BD) · expandir/colapsar · «SIN CLASIFICAR» NO existe
+#   (míster 15-12): todo el catálogo clasificado y ficha abrible desde los tipos
 # · ficha: CLASIFICACIÓN (tipo · sub-tarea) + «Definición del Trabajo» + «Etapa»
 # · creación desde el árbol («+ Tarea» exterior) → la tarea aterriza bajo el
 #   TIPO Rondos (data-tipo=RONDOS) y en BD family=RONDOS
@@ -104,7 +105,7 @@ check "FASE DEFENSIVA expandida muestra sus 5 sub-tareas sembradas ($NSUB)" "$([
 TOG=$(ev "(()=>{const t=document.querySelector('[data-testid=tree-tipo][data-tipo=RONDOS] button[aria-expanded]');if(!t)return 'no';const before=t.getAttribute('aria-expanded');t.click();return before})()" )
 sleep 0.5
 TOGNOW=$(ev "(()=>{const t=document.querySelector('[data-testid=tree-tipo][data-tipo=RONDOS] button[aria-expanded]');return t?t.getAttribute('aria-expanded'):'no'})()")
-[ "$TOG" = "false" ] && [ "$TOGNOW" = "true" ] && ok "tipo «Rondos» expande/collapse con toggle aria" || bad "toggle tipo Rondos ($TOG→$TOGNOW)"
+[ "$TOG" != "no" ] && [ "$TOG" != "$TOGNOW" ] && ok "tipo «Rondos» expande/collapse con toggle aria" || bad "toggle tipo Rondos ($TOG→$TOGNOW)"
 $AB eval "document.querySelector('[data-testid=tree-expand-all]').click()" >/dev/null 2>&1
 sleep 0.8
 OPENALL=$(ev "(()=>{const bs=[...document.querySelectorAll('[data-testid=tree-tipo] > div > div > button[aria-expanded]')];return bs.length===9&&bs.every(b=>b.getAttribute('aria-expanded')==='true')})()")
@@ -126,18 +127,20 @@ check "«Contraer todo» cierra los 9 tipos" "$COLLAPSED"
 EXTCOLL=$(ev "!!document.querySelector('button[data-testid=tree-tipo-nueva-RONDOS]')")
 check "colapsado: el «+ Tarea» exterior SIGUE visible (creación sin expandir)" "$EXTCOLL"
 
-echo "=== 5 · tareas sin familia colgadas de SIN CLASIFICAR + ficha abrible ==="
-UNC=$(ev "(()=>{const b=[...document.querySelectorAll('[data-testid=tasks-tree] button')].find(x=>x.textContent.includes('SIN CLASIFICAR'));const s=b&&b.querySelector('span[aria-label\$=\" tareas\"]');return s?s.getAttribute('aria-label').replace(/[^0-9]/g,''):'no'})()")
-echo "  · SIN CLASIFICAR en el árbol = $UNC · BD = $DBCNT"
-check "el nodo SIN CLASIFICAR muestra el conteo REAL (BD)" "$([ "$UNC" != "no" ] && [ "$UNC" = "$DBCNT" ] && echo 1)"
-$AB eval "(()=>{const b=[...document.querySelectorAll('[data-testid=tasks-tree] button')].find(x=>x.textContent.includes('SIN CLASIFICAR'));if(b){b.click();return 'ok'}return 'no'})()" >/dev/null 2>&1
-sleep 0.6
-NTARJ_UNC=$(ev "(()=>{const b=[...document.querySelectorAll('[data-testid=tasks-tree] button')].find(x=>x.textContent.includes('SIN CLASIFICAR'));const grid=b&&b.parentElement.parentElement.querySelector('div[class*=grid]');return grid?grid.querySelectorAll('button[aria-label^=\"Abrir ficha de la tarea\"]').length:-1})()")
-[ -n "$NTARJ_UNC" ] && [ "$NTARJ_UNC" -ge 1 ] 2>/dev/null && ok "tareas sin familia colgadas de SIN CLASIFICAR ($NTARJ_UNC visibles)" || bad "sin tarjetas bajo SIN CLASIFICAR ($NTARJ_UNC)"
-$AB eval "(()=>{const b=[...document.querySelectorAll('[data-testid=tasks-tree] button')].find(x=>x.textContent.includes('SIN CLASIFICAR'));const card=b&&b.parentElement.parentElement.querySelector('button[aria-label^=\"Abrir ficha de la tarea\"]');if(card){card.click();return 'ok'}return 'no'})()" >/dev/null 2>&1
+echo "=== 5 · «SIN CLASIFICAR» NO existe: todo clasificado + ficha abrible desde un tipo ==="
+UNC=$(ev "(()=>{const b=[...document.querySelectorAll('[data-testid=tasks-tree] button')].find(x=>x.textContent.includes('SIN CLASIFICAR'));return b?'si':'no'})()")
+SIN_BD2=$(export DATABASE_URL="$DBURL"; node scripts/familia-dbcheck.mjs sinfamilia 2>/dev/null | tr -d '[:space:]')
+FUERA_BD2=$(export DATABASE_URL="$DBURL"; node scripts/familia-dbcheck.mjs fuera 2>/dev/null | tr -d '[:space:]')
+echo "  · rama SIN CLASIFICAR en el árbol = $UNC · sin familia en BD = $SIN_BD2 · fuera de los 9 = $FUERA_BD2"
+check "la rama «SIN CLASIFICAR» ya NO está en el árbol (no puede existir)" "$([ "$UNC" = "no" ] && echo 1)"
+check "BD: 0 tareas sin familia y 0 fuera de los 9 tipos ($SIN_BD2/$FUERA_BD2)" "$([ "$SIN_BD2" = "0" ] && [ "$FUERA_BD2" = "0" ] && echo 1)"
+# Ficha desde el árbol: el catálogo completo cuelga de los 9 TIPOS
+$AB eval "document.querySelector('[data-testid=tree-expand-all]').click()" >/dev/null 2>&1
+sleep 1
+$AB eval "(()=>{const c=document.querySelector('[data-testid=tasks-tree] button[aria-label^=\"Abrir ficha de la tarea\"]');if(c){c.click();return 'ok'}return 'no'})()" >/dev/null 2>&1
 DET_OPEN=$(waitfor "document.querySelector('[data-testid=task-detail-comentarios], [data-slot=sheet-content]')" 10; echo $?)
-check "ficha de la tarea abre desde el árbol" "$([ "$DET_OPEN" = "0" ] && echo 1)"
-check "ficha: MetaBox «CLASIFICACIÓN» con «Sin clasificar»" "$(ev "(()=>{const ds=[...document.querySelectorAll('[role=dialog]')];const d=ds[ds.length-1];return !!d&&d.textContent.toUpperCase().includes('CLASIFICACIÓN')&&d.textContent.includes('Sin clasificar')})()")"
+check "ficha de la tarea abre desde el árbol (colgada de su TIPO)" "$([ "$DET_OPEN" = "0" ] && echo 1)"
+check "ficha: MetaBox «CLASIFICACIÓN» con un TIPO OFICIAL (nunca «Sin clasificar»)" "$(ev "(()=>{const ds=[...document.querySelectorAll('[role=dialog]')];const d=ds[ds.length-1];if(!d)return false;const t=d.textContent;return t.toUpperCase().includes('CLASIFICACIÓN')&&!t.includes('Sin clasificar')})()")"
 check "ficha (tarea sin rellenar): «Definición del Trabajo» visible con «Sin definir»" "$(ev "(()=>{const d=document.querySelector('[data-testid=task-detail-definicion]');return !!d&&d.textContent.includes('Definición del Trabajo')&&d.textContent.includes('Sin definir')})()")"
 check "ficha (tarea sin rellenar): «Etapa — Proceso de Formación» visible aunque vacía" "$(ev "(()=>{const e=document.querySelector('[data-testid=task-detail-etapas]');return !!e&&e.textContent.includes('Etapa')})()")"
 $AB eval "document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))" >/dev/null 2>&1

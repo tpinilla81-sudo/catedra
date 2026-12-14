@@ -3,13 +3,17 @@
 // ============================================================================
 // PILAR 1 — CATÁLOGO DE TAREAS: BUSCADOR REFORZADO + ÁRBOL OFICIAL (vista única)
 // ----------------------------------------------------------------------------
-// • Búsqueda de DEPÓSITO: multi-palabra (Y, orden libre), sin acentos y en TODA
-//   la ficha vía task-search.ts (título, objetivo, comentarios, reglas,
-//   co-achéo, materiales, categorías Nivel 3, subprincipios, fases…).
+// • Búsqueda de DEPÓSITO e INTELIGENTE: multi-palabra (Y, orden libre), sin
+//   acentos, singular/plural y sinónimos de fútbol en TODA la ficha vía
+//   task-search.ts (título, objetivo, comentarios, reglas, co-achéo,
+//   materiales, categorías Nivel 3, subprincipios, tipos, sub-tareas…).
 //   Barra sticky: siempre visible mientras se recorre el árbol, con contador
 //   de resultados, botón limpiar, atajo «/» y Esc para vaciar.
 // • Resaltado <mark> de las coincidencias en título y objetivo.
-// • Filtros de un toque: fase, intensidad y origen (Cátedra global vs. club).
+// • Filtros de un toque EN EL IDIOMA DEL ESQUEMA DEFINITIVO: TIPO (los 9
+//   principales) → SUB-TAREA dentro del tipo → Origen (Cátedra vs. club).
+//   Fuera Intensidad (feedback del míster: «quitar filtros de intensidad, no
+//   aportan nada») y fuera los chips de Fase (el TIPO ya organiza por fase).
 // • TaskDetailSheet: ficha COMPLETA (espacio, carga, reglas de provocación,
 //   co-achéo, materiales) + recetas bidireccionales + trazabilidad de uso
 //   ("prescrita N veces por el motor").
@@ -39,7 +43,12 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { fieldZoneLabel } from "@/lib/field-zone";
 import { equipmentChips } from "@/lib/training-gear";
-import { canonicalFamilyId, taskTipoMeta } from "@/lib/task-taxonomy";
+import {
+  TASK_TIPOS,
+  resolveTipoId,
+  taskLevel3Meta,
+  taskTipoMeta,
+} from "@/lib/task-taxonomy";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -67,11 +76,9 @@ import {
   INTENSITY_META,
   ORIGIN_META,
   PHASE_META,
-  PHASE_ORDER,
   RELEVANCE_META,
 } from "@/lib/taxonomy";
 import type { LibraryData, TaskCard } from "@/components/library/types";
-import { taskLevel3Meta } from "@/lib/task-taxonomy";
 import { taskHaystack, taskMatches, queryTokens } from "@/lib/task-search";
 import { seleccionarAnimacion } from "@/lib/animaciones-ejercicio";
 import { PizarraAnimada } from "@/components/library/pizarra-animada";
@@ -104,8 +111,12 @@ export function TasksTab({
   onDeleteSubTarea?: (id: string) => Promise<{ ok: boolean; error?: string }>;
 }) {
   const [q, setQ] = useState("");
-  const [phase, setPhase] = useState("ALL");
-  const [intensity, setIntensity] = useState("ALL");
+  // Filtros EN EL IDIOMA DE LA ORGANIZACIÓN DEFINITIVA: TIPO (los 9) →
+  // SUB-TAREA dentro del tipo → Origen. La intensidad desaparece («no aporta
+  // nada» — feedback del míster) y los chips de Fase también (el TIPO ya
+  // organiza por fase: no dos filtros para lo mismo).
+  const [tipo, setTipo] = useState("ALL");
+  const [subTareaF, setSubTareaF] = useState("ALL");
   const [origin, setOrigin] = useState<"ALL" | "cathedral" | "club">("ALL");
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -127,21 +138,29 @@ export function TasksTab({
   // Con cualquier filtro activo el árbol se auto-expande (hojas con resultados)
   const tokens = useMemo(() => queryTokens(q), [q]);
   const filtersActive =
-    tokens.length > 0 || phase !== "ALL" || intensity !== "ALL" || origin !== "ALL";
+    tokens.length > 0 || tipo !== "ALL" || subTareaF !== "ALL" || origin !== "ALL";
+
+  // Sub-tareas visibles del TIPO activo (para el filtro dependiente): si el
+  // tipo no tiene sub-tareas (Rondos, SSG, CAL…), el select ni se muestra.
+  const subsDelTipoFiltro = useMemo(
+    () => (tipo === "ALL" ? [] : data.subTareas.filter((st) => st.family === tipo)),
+    [data.subTareas, tipo],
+  );
 
   // BUSCADOR REFORZADO: cada palabra debe aparecer en ALGÚN campo de la ficha
   // completa (título, objetivo, comentarios, reglas, co-achéo, materiales,
-  // categorías Nivel 3, subprincipios, fases…) — sin acentos, orden libre.
+  // categorías Nivel 3, subprincipios, tipos, sub-tareas…) — sin acentos,
+  // orden libre, singular/plural y sinónimos de fútbol.
   const filtered = useMemo(() => {
     return data.tasks.filter((t) => {
-      if (phase !== "ALL" && !t.phases.includes(phase)) return false;
-      if (intensity !== "ALL" && t.intensity !== intensity) return false;
+      if (tipo !== "ALL" && resolveTipoId(t.family, t.title, t.objective) !== tipo) return false;
+      if (subTareaF !== "ALL" && t.subTareaId !== subTareaF) return false;
       if (origin === "cathedral" && t.clubId !== null) return false;
       if (origin === "club" && t.clubId === null) return false;
       if (tokens.length > 0 && !taskMatches(taskHaystack(t), tokens)) return false;
       return true;
     });
-  }, [data.tasks, tokens, phase, intensity, origin]);
+  }, [data.tasks, data.subTareas, tokens, tipo, subTareaF, origin]);
 
   const chip = (active: boolean) =>
     `shrink-0 min-h-[44px] px-3.5 py-2 rounded-full border text-sm font-bold transition ${
@@ -172,7 +191,7 @@ export function TasksTab({
             }}
             placeholder="Buscar tarea, objetivo, material, categoría…"
             aria-label="Buscar en toda la ficha: título, objetivo, reglas, materiales, categorías y subprincipios (pulsa / para ir aquí)"
-            title="Pulsa / para buscar · mira TODA la ficha, sin acentos y multi-palabra"
+            title="Búsqueda inteligente: mira TODA la ficha, sin acentos, singular/plural y sinónimos · pulsa / para buscar"
             className="min-h-[48px] pl-10 pr-11 rounded-2xl bg-white border-cream-border text-peel placeholder:text-[#6c8070]"
           />
           {q !== "" && (
@@ -195,38 +214,57 @@ export function TasksTab({
               : `${filtered.length} ${filtered.length === 1 ? "tarea encontrada" : "tareas encontradas"} para «${q.trim()}»`}
             <span className="font-semibold text-[#8a9a8d]">
               {" "}
-              · toda la ficha, sin acentos, multi-palabra
+              · búsqueda inteligente: sin acentos, singular/plural y sinónimos
             </span>
           </p>
         )}
       </div>
 
-      {/* Filtros: fase */}
-      <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-        <button onClick={() => setPhase("ALL")} aria-pressed={phase === "ALL"} className={chip(phase === "ALL")}>
-          Todas las fases
+      {/* Filtros: TIPO (los 9 del esquema definitivo — el filtro que faltaba) */}
+      <div
+        className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+        data-testid="filtro-tipos"
+      >
+        <button onClick={() => setTipo("ALL")} aria-pressed={tipo === "ALL"} className={chip(tipo === "ALL")} data-testid="filtro-tipo-ALL">
+          Todos los tipos
         </button>
-        {PHASE_ORDER.map((p) => {
-          const meta = PHASE_META[p];
-          return (
-            <button key={p} onClick={() => setPhase(p)} aria-pressed={phase === p} className={chip(phase === p)}>
-              {meta.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Filtros: intensidad + origen */}
-      <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-        <button onClick={() => setIntensity("ALL")} aria-pressed={intensity === "ALL"} className={chip(intensity === "ALL")}>
-          Toda intensidad
-        </button>
-        {(["LOW", "MEDIUM", "HIGH"] as const).map((i) => (
-          <button key={i} onClick={() => setIntensity(i)} aria-pressed={intensity === i} className={chip(intensity === i)}>
-            {INTENSITY_META[i].label}
+        {TASK_TIPOS.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => {
+              setTipo(t.id);
+              setSubTareaF("ALL");
+            }}
+            aria-pressed={tipo === t.id}
+            className={chip(tipo === t.id)}
+            title={`${t.name} — ${t.hint}`}
+            data-testid={`filtro-tipo-${t.id}`}
+          >
+            <span aria-hidden className="mr-1">{t.emoji}</span>
+            {t.short}
           </button>
         ))}
-        <span className="w-px bg-cream-dark shrink-0" aria-hidden />
+      </div>
+
+      {/* Filtros: SUB-TAREA dentro del tipo (aparece solo si el tipo tiene)
+          + origen (Cátedra global vs. club) */}
+      <div className="flex gap-2 items-center overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+        {tipo !== "ALL" && subsDelTipoFiltro.length > 0 && (
+          <select
+            value={subTareaF}
+            onChange={(e) => setSubTareaF(e.target.value)}
+            aria-label="Filtrar por sub-tarea dentro del tipo"
+            data-testid="filtro-subtarea"
+            className="shrink-0 min-h-[44px] rounded-full border border-cream-border bg-white px-3.5 text-sm font-bold text-[#3d5844] focus:outline-none focus:border-brand-500"
+          >
+            <option value="ALL">Todas las sub-tareas</option>
+            {subsDelTipoFiltro.map((st) => (
+              <option key={st.id} value={st.id}>
+                {st.name}
+              </option>
+            ))}
+          </select>
+        )}
         <button
           onClick={() => setOrigin("cathedral")}
           aria-pressed={origin === "cathedral"}
@@ -367,12 +405,13 @@ export function TaskDetailSheet({
     [task],
   );
 
-  // Clasificación oficial de la ficha: tipo principal (+ sub-tarea) o «Sin clasificar»
+  // Clasificación oficial de la ficha: tipo principal (+ sub-tarea).
+  // «SIN CLASIFICAR» NO PUEDE EXISTIR: resolveTipoId siempre da un tipo.
   const clasificacionLabel = task
     ? (() => {
-        const canon = canonicalFamilyId(task.family);
-        const meta = canon ? taskTipoMeta(canon) : null;
-        if (!meta) return "Sin clasificar";
+        const canon = resolveTipoId(task.family, task.title, task.objective);
+        const meta = taskTipoMeta(canon);
+        if (!meta) return "Fase Ofensiva"; // no debería ocurrir (TASK_TIPO_DEFAULT)
         return task.subTareaName
           ? `${meta.name} · ${task.subTareaName}`
           : meta.name;

@@ -53,8 +53,10 @@ import {
   LEVEL3_BLOQUES,
   TASK_TIPOS,
   TASK_TAXONOMY_LEVEL3,
+  TASK_TIPO_DEFAULT,
   deriveLevel3Ids,
-  canonicalFamilyId,
+  classifyTaskByTitle,
+  resolveTipoId,
   taskTipoMeta,
 } from "@/lib/task-taxonomy";
 import type { SubTareaNode } from "@/components/library/types";
@@ -77,7 +79,7 @@ type Draft = {
   durationMin: number;
   repetitions: string;
   intensity: string;
-  /** Tipo principal de la TAXONOMÍA OFICIAL ("" = sin clasificar) */
+  /** Tipo principal de la TAXONOMÍA OFICIAL ("" = sin elegir aún; al guardar es OBLIGATORIO — y la acción lo deduce del título si llegara vacío) */
   family: string;
   /** Sub-tarea del míster dentro del tipo ("" = sin sub-tarea) */
   subTareaId: string;
@@ -393,9 +395,13 @@ export function TaskEditor({
     if (presetTipo && !task) {
       return { ...base, family: presetTipo, subTareaId: presetSubTareaId ?? "" };
     }
-    // Clasificación legacy canonicalizada EN LECTURA: el editor muestra la
-    // clasificación vigente y al guardar ya queda con el id oficial nuevo.
-    return { ...base, family: canonicalFamilyId(base.family) ?? "" };
+    // Clasificación vigente EN LECTURA: id guardado → canonicalización legacy →
+    // palabras clave del título. «SIN CLASIFICAR» NO PUEDE EXISTIR (míster
+    // 15-12): al editar siempre hay un tipo sobre el que partir.
+    return {
+      ...base,
+      family: resolveTipoId(base.family, base.title, base.objective),
+    };
   });
   const [spQuery, setSpQuery] = useState("");
   const [saving, startTransition] = useTransition();
@@ -404,6 +410,19 @@ export function TaskEditor({
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
+
+  // Título → tipo: PRELLENADO INTELIGENTE. Mientras la tarea no tenga tipo
+  // elegido, escribir el título lo clasifica al vuelo («Rondo 4v2» → Rondos,
+  // «Activación pre-partido» → Calentamiento). Nunca sobrescribe una elección
+  // manual ni un preset del árbol; si nada encaja, se elige a mano (la
+  // clasificación es obligatoria al guardar).
+  const setTitle = (title: string) => {
+    setDraft((d) => {
+      if (d.family !== "") return { ...d, title };
+      const auto = classifyTaskByTitle(title, d.objective);
+      return auto ? { ...d, title, family: auto } : { ...d, title };
+    });
+  };
 
   // Sub-tareas visibles del tipo elegido (+ defensa para una sub-tarea ya
   // asignada que estuviera fuera del alcance actual: nunca se pierde el dato)
@@ -454,6 +473,14 @@ export function TaskEditor({
   }
 
   function save() {
+    // La clasificación SIEMPRE acompaña a la tarea (míster 15-12: «SIN
+    // CLASIFICAR NO PUEDE EXISTIR»). Si quedó sin elegir: el título la deduce
+    // al vuelo y, si nada encaja, el tipo por defecto — cero fricción y la
+    // píldora queda encendida (se puede cambiar antes de enviar).
+    const familyFinal =
+      draft.family ||
+      classifyTaskByTitle(draft.title, draft.objective) ||
+      TASK_TIPO_DEFAULT;
     const payload: TaskInput = {
       id: task?.id ?? "",
       title: draft.title,
@@ -471,7 +498,7 @@ export function TaskEditor({
       durationMin: draft.durationMin,
       repetitions: draft.repetitions,
       intensity: draft.intensity,
-      family: draft.family || null,
+      family: familyFinal,
       subTareaId: draft.subTareaId || null,
       workComments: draft.workComments,
       definicionTrabajo: draft.definicionTrabajo,
@@ -530,7 +557,7 @@ export function TaskEditor({
         <SectionTitle>Identidad de la tarea</SectionTitle>
         <Input
           value={draft.title}
-          onChange={(e) => set("title", e.target.value)}
+          onChange={(e) => setTitle(e.target.value)}
           placeholder="Título — ej. «Salida de balón 4+3 bajo presión media»"
           maxLength={120}
           className="min-h-[48px] rounded-2xl bg-cream-dark/70 border-cream-border text-peel placeholder:text-[#8a9a8d] font-semibold"
@@ -601,8 +628,8 @@ export function TaskEditor({
 
         {/* ---------- CLASIFICACIÓN PRINCIPAL: los 9 tipos del esquema definitivo del míster ---------- */}
         <SectionTitle>
-          Clasificación principal ({TASK_TIPOS.length} tipos de tarea · sub-tareas dentro de cada
-          tipo · opcional)
+          Clasificación principal · OBLIGATORIA ({TASK_TIPOS.length} tipos de tarea · sub-tareas
+          dentro de cada tipo · sin «Sin clasificar»)
         </SectionTitle>
         <div className="rounded-2xl bg-cream-dark/70 px-3 py-2.5" data-testid="editor-family">
           <div>

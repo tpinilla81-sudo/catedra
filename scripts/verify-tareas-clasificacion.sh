@@ -1,7 +1,10 @@
 #!/bin/bash
 # E2E UI LOCAL — SECCIÓN TAREAS · ORGANIZACIÓN DEFINITIVA DEL MÍSTER
 #   (esquema 14-12-2026: «esta es la organización definitiva, a ver cómo la
-#    plasmas»)
+#    plasmas» · feedback 15-12: «NO PUEDE HABER SIN CLASIFICAR, AHORA MÉTELAS
+#    EN LA MÁS APROPIADA Y ELIMINA SIN CLASIFICAR, NO PUEDE EXISTIR» ·
+#    «QUITAR FILTROS DE INTENSIDAD» · «LA BÚSQUEDA TAMPOCO SI NO ES
+#    INTELIGENTE»)
 # · 9 TIPOS PRINCIPALES a la RAÍZ del árbol, en el orden exacto del esquema:
 #   🔥 Tareas de calentamiento / activación · ⚽ FASE OFENSIVA · 🛑 TRANSICIÓN
 #   DEFENSIVA · 🛡️ FASE DEFENSIVA · 🚀 TRANSICIÓN OFENSIVA · ⭕ Rondos · ⚔️ SSG ·
@@ -11,6 +14,15 @@
 #   tareas en Fase Defensiva, 3 zonas en Transición Ofensiva) y el botón rojo
 #   «+ Añadir sub-tarea» (el «SUB-TAREA NUEVA» del esquema) en cada desplegable
 # · el botón «+ Tarea» sigue EXTERIOR, junto a cada grupo, visible SIN expandir
+# · «SIN CLASIFICAR» NO PUEDE EXISTIR: la BD no tiene NINGUNA tarea sin family
+#   (migración 20261215000000 + escritura nunca-nula), la rama desapareció del
+#   árbol y la ficha siempre muestra un TIPO oficial
+# · FILTROS en el idioma del esquema: TIPO (los 9) → SUB-TAREA dentro del tipo
+#   → Origen; fuera Intensidad y fuera los chips de Fase
+# · BUSCADOR INTELIGENTE: sin acentos, multi-palabra, singular/plural y
+#   sinónimos de fútbol (pressing→presión, calentar→activación, rondos→rondo)
+# · EDITOR: clasificación OBLIGATORIA + PRELLENADO por título (escribir
+#   «Rondo…» activa la píldora de Rondos)
 # · las tareas llevan family=<TIPO> + subTareaId · los ids legacy se
 #   canonicalizan (OF_*/DEF_*/TRA_*/TD_*, formas y dimensiones)
 # · round-trip completo: sub-tarea en Rondos → tarea creada DENTRO de la
@@ -97,13 +109,15 @@ check "cada tipo tiene su «+ Tarea» EXTERIOR ($NUEVAN)" "$([ "$NUEVAN" = "9" ]
 check "descriptores al tooltip del tipo (hint, no en pantalla)" "$(ev "(()=>{const b=document.querySelector('[data-testid=tree-tipo][data-tipo=RONDOS] button');return !!b&&(b.getAttribute('title')||'').includes('Circulación y presión en círculo')})()")"
 ROOTN=$(ev "((document.querySelector('[data-testid=tree-root-sub]')||{textContent:''}).textContent.match(/(\\d+) tareas? en el catálogo/)||[])[1]" | tr -d '[:space:]')
 check "contador del árbol ($ROOTN) = tareas del tenant ($ANTES)" "$([ -n "$ROOTN" ] && [ "$ROOTN" = "$ANTES" ] && echo 1)"
-SIN=$(ev "fetch('/api/pilar2/tasks').then(r=>r.json()).then(d=>d.tasks.filter(t=>!t.family).length)" | tr -d '[:space:]')
-if [ -n "$SIN" ] && [ "$SIN" != "0" ] && [ "$SIN" != "None" ] && [ "$SIN" != "null" ]; then
-  UNCN=$(ev "(()=>{const b=[...document.querySelectorAll('[data-testid=tree-root] button')].find(x=>x.textContent.includes('SIN CLASIFICAR'));if(!b)return '';const s=b.querySelector('span[aria-label]');return s?(s.getAttribute('aria-label').match(/\\d+/)||[''])[0]:''})()" | tr -d '[:space:]')
-  check "rama «SIN CLASIFICAR» con el número REAL ($SIN)" "$([ -n "$UNCN" ] && [ "$UNCN" = "$SIN" ] && echo 1)"
-else
-  check "sin rama «SIN CLASIFICAR» cuando nada queda fuera" "$(ev "![...document.querySelectorAll('[data-testid=tree-root] button')].some(x=>x.textContent.includes('SIN CLASIFICAR'))")"
-fi
+SIN_BD=$(node scripts/familia-dbcheck.mjs sinfamilia | tr -d '[:space:]')
+FUERA_BD=$(node scripts/familia-dbcheck.mjs fuera | tr -d '[:space:]')
+check "BD: NINGUNA tarea con family NULL (0 != $SIN_BD) — «Sin clasificar» no puede existir" "$([ "$SIN_BD" = "0" ] && echo 1)"
+check "BD: NINGUNA tarea fuera de los 9 tipos oficiales (0 != $FUERA_BD)" "$([ "$FUERA_BD" = "0" ] && echo 1)"
+SIN_API=$(ev "fetch('/api/pilar2/tasks').then(r=>r.json()).then(d=>String((d.tasks||[]).filter(t=>!t.family).length))" | tr -d '[:space:]')
+check "API: ninguna tarea con family null (0 != $SIN_API)" "$([ "$SIN_API" = "0" ] && echo 1)"
+check "la rama «SIN CLASIFICAR» NO existe en el árbol (eliminada del código y sin nada que caiga en ella)" "$(ev "![...document.querySelectorAll('[data-testid=tree-root] button')].some(x=>x.textContent.includes('SIN CLASIFICAR'))")"
+CONTEOS="$(ev "(()=>{return fetch('/api/pilar2/tasks').then(r=>r.json()).then(d=>{const cnt={};(d.tasks||[]).forEach(t=>{if(t.family)cnt[t.family]=(cnt[t.family]||0)+1});const mal=[...document.querySelectorAll('[data-testid=tree-tipo]')].map(n=>{const id=n.getAttribute('data-tipo');const s=n.querySelector('span[aria-label\$=\" tareas\"]');const ui=s?parseInt(s.getAttribute('aria-label'),10):NaN;return isNaN(ui)||ui!==(cnt[id]||0)?id:null}).filter(Boolean);return mal.length===0?'OK':'MAL:'+mal.join(',')})})()")"
+check "los conteos de los 9 tipos = BD clasificada y cubren TODO el catálogo ($CONTEOS)" "$([ "$CONTEOS" = "OK" ] && echo 1)"
 
 echo "=== 3 · el botón CREAR es EXTERIOR y el árbol es LANZADOR ==="
 $AB find first '[data-testid=tree-collapse-all]' click >/dev/null 2>&1
@@ -112,7 +126,7 @@ check "«+ Tarea» exterior junto al tipo, visible SIN expandir (todo colapsado)
 click 'button[data-testid=tree-tipo-nueva-RONDOS]'
 sleep 2
 check "editor abierto desde el botón exterior (sin expandir el tipo)" "$(ev "!!document.querySelector('[data-testid=editor-definicion-trabajo]')")"
-check "sección «CLASIFICACIÓN PRINCIPAL (9 TIPOS DE TAREA…» en el editor" "$(ev "document.body.innerText.toUpperCase().includes('CLASIFICACIÓN PRINCIPAL (9 TIPOS DE TAREA')")"
+check "sección «CLASIFICACIÓN PRINCIPAL · OBLIGATORIA (9 TIPOS DE TAREA…» en el editor" "$(ev "document.body.innerText.toUpperCase().includes('CLASIFICACIÓN PRINCIPAL · OBLIGATORIA (9 TIPOS DE TAREA')")"
 PILLS=$(ev "[...document.querySelectorAll('[data-testid=editor-family] button[data-testid^=editor-family-]')].length" | tr -d '[:space:]')
 check "las 9 píldoras de TIPO en el editor ($PILLS)" "$([ "$PILLS" = "9" ] && echo 1)"
 check "píldora «Rondos» ACTIVA en el editor (bg-brand-600)" "$(ev "(()=>{const b=document.querySelector('[data-testid=editor-family-RONDOS]');return !!b&&b.className.includes('bg-brand-600')&&b.className.includes('text-white')})()")"
@@ -127,6 +141,21 @@ check "el select de sub-tarea trae los 4 JUEGOS sembrados" "$(echo "$OPTS" | gre
 $AB key Escape >/dev/null 2>&1
 sleep 1
 check "editor cerrado sin guardar" "$(ev "!document.querySelector('[data-testid=editor-definicion-trabajo]')")"
+
+echo "=== 3b · PRELLENADO POR TÍTULO: escribir «Rondo…» clasifica solo (obligatoria pero sin fricción) ==="
+click 'button[data-testid=tree-tipo-nueva-RONDOS]'
+sleep 2
+check "editor reabierto (con preset Rondos)" "$(ev "!!document.querySelector('[data-testid=editor-definicion-trabajo]')")"
+click '[data-testid=editor-family-RONDOS]'
+sleep 0.5
+check "píldora desactivada: la tarea queda SIN tipo (toggle-off)" "$(ev "(()=>{const b=document.querySelector('[data-testid=editor-family-RONDOS]');return !!b&&!b.className.includes('bg-brand-600')})()")"
+$AB find first 'input[placeholder^="Título"]' fill "Rondo prellenado E2E $(date +%H%M%S)" >/dev/null 2>&1
+sleep 0.8
+check "escribir un título de Rondo ACTIVA la píldora Rondos automáticamente" "$(ev "(()=>{const b=document.querySelector('[data-testid=editor-family-RONDOS]');return !!b&&b.className.includes('bg-brand-600')})()")"
+check "«Clasificada como: Rondos» visible (prellenado)" "$(ev "(document.querySelector('[data-testid=editor-family-current]')||{textContent:''}).textContent.includes('Rondos')")"
+$AB key Escape >/dev/null 2>&1
+sleep 1
+check "editor cerrado sin guardar (prellenado no escribe en BD)" "$(ev "!document.querySelector('[data-testid=editor-definicion-trabajo]')")"
 
 echo "=== 4 · SUB-TAREA: alta desde el desplegable del tipo (el «SUB-TAREA NUEVA» rojo) ==="
 ev "(()=>{const t=document.querySelector('[data-testid=tree-tipo][data-tipo=RONDOS] button[aria-expanded]');if(t&&t.getAttribute('aria-expanded')!=='true')t.click();return 'ok'})()" >/dev/null 2>&1
@@ -195,6 +224,44 @@ check "sin resultados para absurdo + botón «Limpiar búsqueda»" "$(ev "docume
 click '[data-testid=search-clear]'
 sleep 1.5
 check "«Limpiar búsqueda» vacía el buscador" "$(ev "document.querySelector('[data-testid=library-search]').value===''")"
+
+echo "=== 7b · BUSCADOR INTELIGENTE: singular/plural y sinónimos de fútbol ==="
+$AB find first '[data-testid=library-search]' fill "rondos" >/dev/null 2>&1
+sleep 1.5
+check "plural «rondos» encuentra el singular «Rondo 6v2»" "$(ev "[...document.querySelectorAll('button[aria-label^=\"Abrir ficha de la tarea\"]')].some(b=>b.textContent.includes('Rondo 6v2'))")"
+$AB find first '[data-testid=library-search]' fill "pressing" >/dev/null 2>&1
+sleep 1.5
+check "sinónimo «pressing» encuentra «Presión alta sincronizada»" "$(ev "[...document.querySelectorAll('button[aria-label^=\"Abrir ficha de la tarea\"]')].some(b=>b.textContent.includes('Presión alta sincronizada'))")"
+$AB find first '[data-testid=library-search]' fill "calentar" >/dev/null 2>&1
+sleep 1.5
+check "sinónimo «calentar» encuentra «Activación pre-partido»" "$(ev "[...document.querySelectorAll('button[aria-label^=\"Abrir ficha de la tarea\"]')].some(b=>b.textContent.includes('Activación pre-partido'))")"
+$AB find first '[data-testid=library-search]' fill "juegos posesion" >/dev/null 2>&1
+sleep 1.5
+check "multi-palabra inteligente «juegos posesion» (sin acento) encuentra «Posesión 6v6+3»" "$(ev "[...document.querySelectorAll('button[aria-label^=\"Abrir ficha de la tarea\"]')].some(b=>b.textContent.includes('Posesión 6v6+3'))")"
+click '[data-testid=search-clear]'
+sleep 1.5
+check "buscador limpio tras las pruebas inteligentes" "$(ev "document.querySelector('[data-testid=library-search]').value===''")"
+
+echo "=== 7c · FILTROS en el idioma del esquema: TIPO → SUB-TAREA → Origen (fuera Intensidad/Fase) ==="
+NCHIPS=$(ev "[...document.querySelectorAll('[data-testid=filtro-tipos] button')].length" | tr -d '[:space:]')
+check "chips de filtro por TIPO: «Todos» + los 9 ($NCHIPS)" "$([ "$NCHIPS" = "10" ] && echo 1)"
+check "FILTRO DE INTENSIDAD FUERA («Toda intensidad» ya no existe)" "$(ev "!document.body.innerText.includes('Toda intensidad')")"
+check "FILTROS DE FASE FUERA («Todas las fases» ya no existe)" "$(ev "!document.body.innerText.includes('Todas las fases')")"
+click '[data-testid=filtro-tipo-RONDOS]'
+sleep 1
+check "filtro TIPO Rondos: solo ese tipo queda visible en el árbol" "$(ev "(()=>{const v=[...document.querySelectorAll('[data-testid=tree-tipo]')];return v.length===1&&v[0].getAttribute('data-tipo')==='RONDOS'})()")"
+check "con un tipo con sub-tareas, el select de SUB-TAREA aparece" "$(ev "(()=>{const s=document.querySelector('[data-testid=filtro-subtarea]');return !!s&&s.textContent.includes('Todas las sub-tareas')})()")"
+SUBOPT=$(ev "[...document.querySelectorAll('[data-testid=filtro-subtarea] option')].map(o=>o.textContent.trim()).join('|')" | tr -d '[:space:]')
+check "el select de sub-tarea trae la E2E del tipo Rondos" "$(echo "$SUBOPT" | grep -q "Rondos5v2" && echo 1)"
+click '[data-testid=filtro-tipo-CAL]'
+sleep 1
+check "tipo SIN sub-tareas (Calentamiento): el select NO aparece" "$(ev "!document.querySelector('[data-testid=filtro-subtarea]')")"
+check "y solo queda Calentamiento visible en el árbol" "$(ev "(()=>{const v=[...document.querySelectorAll('[data-testid=tree-tipo]')];return v.length===1&&v[0].getAttribute('data-tipo')==='CAL'})()")"
+click '[data-testid=filtro-tipo-ALL]'
+sleep 1
+NT2=$(ev "[...document.querySelectorAll('[data-testid=tree-tipo]')].length" | tr -d '[:space:]')
+check "«Todos los tipos» restaura el árbol ($NT2 tipos)" "$([ "$NT2" = "9" ] && echo 1)"
+check "Origen: «Cátedra» y «Mi club» siguen disponibles" "$(ev "[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Cátedra')&&[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Mi club')")"
 
 echo "=== 8 · NAV: UNA sola entrada «Tareas», fuera «Biblioteca» ==="
 $AB set viewport 1440 900 >/dev/null 2>&1

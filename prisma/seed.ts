@@ -232,6 +232,8 @@ async function main() {
 
   type TaskSeed = {
     title: string; objective: string; phases: GamePhase[];
+    // TIPO oficial vigente (task-taxonomy.ts): la BD demo nace SIN huérfanas
+    family: string;
     len: number; wid: number; pMin: number; pMax?: number; dur: number; reps: string;
     intensity: Intensity; rules: string[]; points: string[]; mats: string[];
     links: Array<{ sp: string; rel: number; note: string }>;
@@ -241,6 +243,7 @@ async function main() {
     {
       title: "Rondo 6v2 con salida tras 8 pases",
       objective: "Consolidar circulación rápida bajo presión y reacción al cambio de rol.",
+      family: "RONDOS",
       phases: ["OFFENSIVE", "OFF_TRANSITION"], len: 14, wid: 14, pMin: 8, dur: 20, reps: "4 series x 4'",
       intensity: "MEDIUM",
       rules: ["Al robar, entra quien dio el pase perdido", "8 pases seguidos = punto + cambio de defensores"],
@@ -251,6 +254,7 @@ async function main() {
     {
       title: "Salida de balón 4+3 desde el portero bajo presión media",
       objective: "Superar la presión rival en el primer tercio y progresar en menos de 3 pases.",
+      family: "FASE_OFENSIVA",
       phases: ["OFFENSIVE", "OFF_TRANSITION"], len: 45, wid: 32, pMin: 11, dur: 30, reps: "3 bloques x 8'",
       intensity: "MEDIUM",
       rules: ["Rival presiona con bloque medio-bajo", "Pase al interior = doble punto", "El portero siempre es opción de apoyo"],
@@ -261,6 +265,7 @@ async function main() {
     {
       title: "Posesión 6v6+3 con zonas de progresión",
       objective: "Progresar entre zonas con posesión de calidad y ocupación posicional.",
+      family: "FASE_OFENSIVA",
       phases: ["OFFENSIVE"], len: 60, wid: 45, pMin: 15, dur: 25, reps: "3 bloques x 7'",
       intensity: "MEDIUM",
       rules: ["3 comodines siempre con el equipo en posesión", "Cruzar zona = 1 punto, remate = 3"],
@@ -271,6 +276,7 @@ async function main() {
     {
       title: "Partido 8v8 con reacción tras pérdida de 5 segundos",
       objective: "Instalar la reacción coordinada tras pérdida en formato global.",
+      family: "PARTIDOS_CONDICIONADOS",
       phases: ["OFF_TRANSITION", "DEFENSIVE"], len: 68, wid: 50, pMin: 16, dur: 30, reps: "4 x 6'",
       intensity: "HIGH",
       rules: ["Tras pérdida: presión inmediata 5s para robar", "Robo en 5s = gol vale doble", "Si no se roba, replegar a bloque"],
@@ -281,6 +287,7 @@ async function main() {
     {
       title: "Transiciones 4v4+2: reacción de 5 segundos",
       objective: "Tras perder, presionar en 5s; tras robar, atacar la verticalidad.",
+      family: "TRANSICION_DEFENSIVA",
       phases: ["OFF_TRANSITION", "DEF_TRANSITION"], len: 40, wid: 30, pMin: 10, dur: 24, reps: "4 series x 5'",
       intensity: "HIGH",
       rules: ["Dos miniporterías por equipo", "Gol tras robo en menos de 8s = doble"],
@@ -291,6 +298,7 @@ async function main() {
     {
       title: "Presión alta sincronizada 7v7",
       objective: "Presionar el primer tercio rival con sincronización de líneas.",
+      family: "FASE_DEFENSIVA",
       phases: ["DEFENSIVE", "DEF_TRANSITION"], len: 60, wid: 45, pMin: 14, dur: 28, reps: "3 x 8'",
       intensity: "HIGH",
       rules: ["Rival saca desde portero obligado", "Robo alto = gol vale doble", "Fuera de juego activo"],
@@ -301,6 +309,7 @@ async function main() {
     {
       title: "Bloque medio 6v6 con basculaciones",
       objective: "Compactar el bloque y bascular al lado del balón sin desorden.",
+      family: "FASE_DEFENSIVA",
       phases: ["DEFENSIVE"], len: 55, wid: 40, pMin: 12, dur: 25, reps: "3 x 7'",
       intensity: "MEDIUM",
       rules: ["Rival circula sin rematar (progresión: remate libre)", "Intercepción = punto"],
@@ -311,6 +320,7 @@ async function main() {
     {
       title: "Retraso y reorganización defensiva 8v8+P en 10 segundos",
       objective: "Volver a estructura defensiva organizada cuando no es posible el counter-press.",
+      family: "TRANSICION_DEFENSIVA",
       phases: ["DEF_TRANSITION", "DEFENSIVE"], len: 70, wid: 52, pMin: 17, dur: 28, reps: "4 x 6'",
       intensity: "MEDIUM",
       rules: ["Ataque directo del rival tras perder", "Organizar en 10s = punto defensivo"],
@@ -321,6 +331,7 @@ async function main() {
     {
       title: "Regeneración: rondos suaves + movilidad",
       objective: "Recuperar al grupo tras el esfuerzo del partido con intensidad controlada.",
+      family: "CAL",
       phases: ["OFFENSIVE"], len: 16, wid: 16, pMin: 8, dur: 40, reps: "Bloque único",
       intensity: "LOW",
       rules: ["Sin contacto", "Máximo 2 toques en rondos"],
@@ -331,6 +342,7 @@ async function main() {
     {
       title: "Activación pre-partido: velocidad de pies + posesión 5v2",
       objective: "Activación neuromuscular y automatismos de posesión antes del partido.",
+      family: "CAL",
       phases: ["OFFENSIVE"], len: 20, wid: 20, pMin: 7, dur: 35, reps: "Circuito + 3 rondos",
       intensity: "LOW",
       rules: ["Dosis cortas y máxima calidad"],
@@ -341,6 +353,7 @@ async function main() {
     {
       title: "Ataque de córner: bloque especial 8v8",
       objective: "Instalar movimientos de bloqueo y llegadas por sorpresa en córner ofensivo.",
+      family: "ABP",
       phases: ["SET_PIECE"], len: 40, wid: 30, pMin: 16, dur: 25, reps: "12 lanzamientos",
       intensity: "MEDIUM",
       rules: ["2 variantes: primer palo y golpe de toque al segundo"],
@@ -351,6 +364,7 @@ async function main() {
     {
       title: "Defensa del área: centros laterales 6v6",
       objective: "Gestionar centros desde el carril: despejes, primer palo y segundo poste.",
+      family: "FASE_DEFENSIVA",
       phases: ["DEFENSIVE", "SET_PIECE"], len: 35, wid: 30, pMin: 12, dur: 22, reps: "3 x 6'",
       intensity: "MEDIUM",
       rules: ["Centro desde zona designada", "Despeje fuera del área = punto"],
@@ -363,6 +377,11 @@ async function main() {
   const taskIdByTitle: Record<string, string> = {};
   for (const t of tasks) {
     const existing = await prisma.task.findFirst({ where: { clubId: null, title: t.title } });
+    // Auto-sana: una tarea demo ya existente que llegara sin familia se
+    // clasifica aquí también (en BD frescas nace clasificada por el create).
+    if (existing && !existing.family) {
+      await prisma.task.update({ where: { id: existing.id }, data: { family: t.family } });
+    }
     const row =
       existing ??
       (await prisma.task.create({
@@ -370,6 +389,7 @@ async function main() {
           clubId: null,
           title: t.title,
           objective: t.objective,
+          family: t.family,
           phases: t.phases,
           spaceLengthM: t.len,
           spaceWidthM: t.wid,

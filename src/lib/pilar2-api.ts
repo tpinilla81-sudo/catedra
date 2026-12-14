@@ -32,7 +32,16 @@ import {
 import { ANIM_LIMITES, parseAnimacionGuardada } from "@/lib/animacion-guardada";
 import { FIELD_ZONE_DEFAULT, FIELD_ZONE_VALUES } from "@/lib/field-zone";
 import { normalizeEquipment } from "@/lib/training-gear";
-import { ETAPAS_FORMACION, TASK_FAMILY_IDS, TASK_TAXONOMY_LEVEL3, canonicalFamilyId, deriveLevel3Ids } from "@/lib/task-taxonomy";
+import {
+  ETAPAS_FORMACION,
+  TASK_FAMILY_IDS,
+  TASK_TAXONOMY_LEVEL3,
+  TASK_TIPO_DEFAULT,
+  canonicalFamilyId,
+  classifyTaskByTitle,
+  deriveLevel3Ids,
+  resolveTipoId,
+} from "@/lib/task-taxonomy";
 
 /** Ids de los 9 tipos principales para el mensaje de error del API */
 const FAMILY_IDS_LIST = [...TASK_FAMILY_IDS].join(", ");
@@ -260,11 +269,15 @@ export function normalizeTaskPayload(
   // ---------- Clasificación oficial: TIPO principal (Task.family) ----------
   // Los ids legacy (generaciones anteriores) se aceptan y se canonicalizan
   // AL GUARDAR; solo se rechaza lo que no tiene lugar en la organización
-  // definitiva.
+  // definitiva. «SIN CLASIFICAR» NO PUEDE EXISTIR (míster 15-12): un family
+  // vacío resuelve por palabras clave del título y, si nada encaja, cae en el
+  // tipo por defecto — la API nunca escribe null.
   if (!partial || has("family")) {
     const rawFamily = body.family;
     if (rawFamily === undefined || rawFamily === null || rawFamily === "") {
-      data.family = null;
+      data.family =
+        classifyTaskByTitle(typeof body.title === "string" ? body.title : "") ??
+        TASK_TIPO_DEFAULT;
     } else if (typeof rawFamily === "string") {
       const canon = canonicalFamilyId(rawFamily);
       if (!canon) {
@@ -439,8 +452,9 @@ export function taskJSON(row: TaskWithRecipes) {
     clubId: row.clubId,
     title: row.title,
     // TIPO principal oficial vigente (los 9 tipos del esquema definitivo): los
-    // ids legacy se canonicalizan EN LECTURA; null si aún está sin clasificar
-    family: canonicalFamilyId(row.family),
+    // ids legacy se canonicalizan EN LECTURA y una fila sin familia se resuelve
+    // por palabras clave (o por defecto) — la API nunca devuelve null
+    family: resolveTipoId(row.family, row.title, row.objective),
     // Sub-tarea del míster dentro del tipo (TaskSubTarea)
     subTareaId: row.subTareaId,
     subTareaName: row.subTarea?.name ?? null,
