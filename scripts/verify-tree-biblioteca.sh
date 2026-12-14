@@ -74,7 +74,7 @@ done
 check "login completado" "$([ "$L" = "true" ] && echo 1)"
 
 echo "=== 2 · Biblioteca: el ÁRBOL monta DIRECTO (sin pestañas ni cuadros) ==="
-$AB open "$BASE/dashboard/library" >/dev/null 2>&1
+$AB open "$BASE/dashboard/tareas" >/dev/null 2>&1
 waitfor "document.querySelector('[data-testid=library-root],main')" 20
 sleep 1
 check "tasks-tree monta SIN pulsar nada (vista única)" "$(ev "!!document.querySelector('[data-testid=tasks-tree]')")"
@@ -238,7 +238,7 @@ const{PrismaClient}=require('@prisma/client');const p=new PrismaClient();
 p.task.count().then(c=>{console.log(c);process.exit(0)})" 2>/dev/null)
 check "fila Task creada en BD ($NT0 → $NT1)" "$([ -n "$NT0" ] && [ -n "$NT1" ] && [ "$NT1" = "$((NT0+1))" ] && echo 1)"
 # recargar la biblioteca: el árbol debe tenerla bajo Rondos → Técnicas (RON_TEC)
-$AB open "$BASE/dashboard/library" >/dev/null 2>&1
+$AB open "$BASE/dashboard/tareas" >/dev/null 2>&1
 waitfor "document.querySelector('[data-testid=library-root],main')" 20
 sleep 1
 # (vista única: no hay pestañas que pulsar)
@@ -266,7 +266,7 @@ check "pestañas de la nav maestra intactas (directo/plantilla/abp)" "$([ "$NTAB
 check "el acceso a ESTADÍSTICAS sigue en la nav (enlace, no pestaña)" "$(ev "Array.from(document.querySelectorAll('a')).some(a=>a.getAttribute('href')==='/dashboard/estadisticas')")"
 
 echo "=== 9 · capturas (móvil + desktop, árbol) ==="
-$AB open "$BASE/dashboard/library" >/dev/null 2>&1
+$AB open "$BASE/dashboard/tareas" >/dev/null 2>&1
 waitfor "document.querySelector('[data-testid=tasks-tree]')" 20
 sleep 1
 # (vista única: no hay pestañas que pulsar)

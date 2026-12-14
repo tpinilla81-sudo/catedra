@@ -144,7 +144,7 @@ function fail(error: string): ActionResult {
 // ---------- Revalidación común ----------
 
 function revalidateLibrary() {
-  revalidatePath("/dashboard/library");
+  revalidatePath("/dashboard/tareas"); // sección única (unificación Biblioteca+Tareas)
   revalidatePath("/dashboard/catedra");
   revalidatePath("/dashboard/today");
   revalidatePath("/dashboard/match");

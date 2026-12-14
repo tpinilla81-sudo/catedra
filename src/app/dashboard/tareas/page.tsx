@@ -1,17 +1,21 @@
 // ============================================================================
-// PILAR 2 — TALLER DE TAREAS /dashboard/tareas
+// PILAR 2 — TAREAS /dashboard/tareas (SECCIÓN ÚNICA: Taller + Catálogo)
 // ----------------------------------------------------------------------------
-// «la clasificación debe ser la misma que biblioteca, la creación desde la
-// clasificación» — el taller carga las tareas REALES del tenant (propias +
-// Cátedra, mismo tenant guard que la página de Biblioteca) para pintar el
-// conteo por familia oficial en cada tarjeta de la clasificación: los mismos
-// números que el árbol de la Biblioteca. La creación ocurre DESDE las
-// tarjetas de la clasificación (presetFamily con id oficial).
+// «la secciones biblioteca y tareas se tienen que unificar en una que se
+// llamara tareas» — petición del míster. Esta página carga TODO lo que las
+// dos secciones necesitaban: las tareas REALES del tenant (propias + Cátedra,
+// mismo tenant guard), los subprincipios con sus recetas (TaskSubPrinciple)
+// y los hallazgos ABIERTOS del motor de la semana (para que el árbol sepa
+// dónde duele al equipo) — antes vivían repartidos entre /dashboard/tareas y
+// /dashboard/library (hoy redirigida aquí). La vista (TareasFactoryView)
+// pinta el lanzador de creación a golpe de vista y, debajo, el catálogo con
+// buscador y árbol: la clasificación principal son las 7 FORMAS INTEGRADAS O
+// GLOBALES y las 4 dimensiones viven dentro de cada una.
 // ============================================================================
 import { requireTenantContext } from "@/lib/session";
 import { AppShell } from "@/components/dashboard/app-shell";
 import { TareasFactoryView } from "@/components/library/tareas-factory-view";
-import type { LibraryData, SPNode, TaskCard } from "@/components/library/types";
+import type { LibraryData, RecipeLink, SPNode, TaskCard } from "@/components/library/types";
 import { normalizeEquipment } from "@/lib/training-gear";
 import { deriveLevel3Ids } from "@/lib/task-taxonomy";
 import { parseAnimacionGuardada } from "@/lib/animacion-guardada";
@@ -21,7 +25,7 @@ export const dynamic = "force-dynamic";
 export default async function TareasPage() {
   const { db, team, user } = await requireTenantContext();
 
-  const [sps, tasks] = await Promise.all([
+  const [sps, tasks, links, openIssues] = await Promise.all([
     db.subPrinciple.findMany({
       orderBy: [{ order: "asc" }, { name: "asc" }],
     }),
@@ -32,10 +36,32 @@ export default async function TareasPage() {
         _count: { select: { sessions: true } },
       },
     }),
+    db.taskSubPrinciple.findMany({
+      select: {
+        taskId: true,
+        subPrincipleId: true,
+        relevance: true,
+        usageNote: true,
+        subPrinciple: { select: { id: true, name: true, phase: true, clubId: true } },
+      },
+    }),
+    // Hallazgos abiertos del equipo activo (microciclo vigente, status OPEN)
+    db.diagnosisIssue.findMany({
+      where: { status: "OPEN", microcycle: { teamId: team.id } },
+      select: { subPrincipleId: true, severity: true, evidence: true },
+      orderBy: { severity: "desc" },
+    }),
   ]);
 
-  // ---------- Blindaje multi-tenant (mismo criterio que Biblioteca) ----------
+  // ---------- Blindaje multi-tenant de datos anidados ----------
   const visible = (clubId: string | null) => clubId === null || clubId === team.clubId;
+
+  const issueBySp = new Map<string, { evidence: string; severity: number }>();
+  for (const i of openIssues) {
+    if (i.subPrincipleId && !issueBySp.has(i.subPrincipleId)) {
+      issueBySp.set(i.subPrincipleId, { evidence: i.evidence, severity: i.severity });
+    }
+  }
 
   const subprinciples: SPNode[] = sps
     .filter((s) => visible(s.clubId))
@@ -47,8 +73,24 @@ export default async function TareasPage() {
       name: s.name,
       description: s.description,
       order: s.order,
-      issue: null,
+      issue: issueBySp.get(s.id) ?? null,
     }));
+
+  // Recetas con la info del subprincipio denormalizada (y filtrada por tenant)
+  const recipesByTask = new Map<string, RecipeLink[]>();
+  for (const l of links) {
+    if (!visible(l.subPrinciple.clubId)) continue;
+    const list = recipesByTask.get(l.taskId) ?? [];
+    list.push({
+      subPrincipleId: l.subPrincipleId,
+      relevance: l.relevance,
+      usageNote: l.usageNote,
+      spName: l.subPrinciple.name,
+      spPhase: l.subPrinciple.phase,
+      spClubId: l.subPrinciple.clubId,
+    });
+    recipesByTask.set(l.taskId, list);
+  }
 
   const taskData: TaskCard[] = tasks.map((t) => ({
     id: t.id,
@@ -81,7 +123,7 @@ export default async function TareasPage() {
     animationData: parseAnimacionGuardada(t.animationData),
     createdByName: t.createdBy?.name ?? null,
     usageCount: t._count.sessions,
-    recipes: [],
+    recipes: recipesByTask.get(t.id) ?? [],
   }));
 
   const data: LibraryData = { subprinciples, tasks: taskData };

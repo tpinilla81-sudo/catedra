@@ -4,9 +4,11 @@
 // APP SHELL — CATEDRA by Método
 // ----------------------------------------------------------------------------
 // Menú lateral:
-//   1. Plantilla · 2. Análisis · 3. Biblioteca · 4. Calendario ·
-//   5. Tareas · 6. Pizarra Táctica · 7. Partidos · 8. Estadísticas.
+//   1. Plantilla · 2. Análisis · 3. Calendario · 4. Tareas ·
+//   5. Pizarra Táctica · 6. Partidos · 7. Estadísticas.
 //   La Cátedra aparece solo para PLATFORM_ADMIN (contexto de plataforma).
+//   (Biblioteca y Tareas UNIFICADAS en la única sección «Tareas» — petición
+//   del míster; /dashboard/library redirige a /dashboard/tareas.)
 // • Desktop (lg+): sidebar fijo verde corteza + contenido fijo en viewport:
 //   SIN scroll de página (cada sección compone su interior).
 // • Móvil: barra superior con logo + wordmark y drawer (Sheet) lateral.
@@ -18,7 +20,6 @@ import Link from "next/link";
 import { signOut } from "next-auth/react";
 import {
   BarChart3,
-  BookOpen,
   Calendar,
   CalendarDays,
   CheckSquare,
@@ -36,7 +37,6 @@ export type AppShellKey =
   | "analisis"
   | "cualitativo"
   | "cuantitativo"
-  | "library"
   | "calendario"
   | "tareas"
   | "pizarra"
@@ -67,7 +67,6 @@ const NAV_ITEMS: Array<{
 }> = [
   { key: "players", href: "/dashboard/players", label: "Plantilla", icon: Users },
   { key: "analisis", href: "/dashboard/analisis-cualitativo", label: "Análisis", icon: FileText },
-  { key: "library", href: "/dashboard/library", label: "Biblioteca", icon: BookOpen },
   { key: "calendario", href: "/dashboard/calendario", label: "Calendario", icon: Calendar },
   { key: "tareas", href: "/dashboard/tareas", label: "Tareas", icon: CheckSquare },
   { key: "pizarra", href: "/dashboard/pizarra", label: "Pizarra Táctica", icon: Presentation },

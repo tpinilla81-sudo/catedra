@@ -104,6 +104,21 @@ CNT_UI=$(ev "(document.querySelector('[data-testid=factory-familia-count-RON_TEC
 echo "  · Rondos · Técnicas: BD=$CNT_DB chip=$CNT_UI"
 check "el conteo del chip es REAL (BD canonicalizada = chip)" "$([ -n "$CNT_DB" ] && [ "$CNT_DB" = "$CNT_UI" ] && echo 1)"
 
+echo "=== 2b · SECCIÓN ÚNICA: el catálogo que era Biblioteca vive en la MISMA página ==="
+check "catálogo embebido (factory-catalogo)" "$(ev "!!document.querySelector('[data-testid=factory-catalogo]')")"
+check "ÁRBOL de tareas en la MISMA página (tasks-tree)" "$(ev "!!document.querySelector('[data-testid=tasks-tree]')")"
+check "buscador reforzado en la MISMA página (library-search)" "$(ev "!!document.querySelector('[data-testid=library-search]')")"
+check "raíz del árbol con la clasificación oficial nueva (7 formas… dimensión dentro)" "$(ev "document.querySelector('[data-testid=tree-root]').innerText.includes('7 formas integradas o globales → dimensión dentro de cada forma')")"
+ROOTN=$(ev "(document.querySelector('[data-testid=tree-root]').innerText.match(/(\\d+) tareas? en el catálogo/)||[])[1]" | tr -d '[:space:]')
+check "contador del árbol ($ROOTN) = tareas del tenant ($ANTES)" "$([ -n "$ROOTN" ] && [ "$ROOTN" = "$ANTES" ] && echo 1)"
+$AB open "$BASE/dashboard/library" >/dev/null 2>&1
+$AB wait --load networkidle >/dev/null 2>&1
+sleep 2
+check "/dashboard/library REDIRIGE a /dashboard/tareas (unificación)" "$(ev "location.pathname==='/dashboard/tareas' && !!document.querySelector('[data-testid=tasks-tree]')")"
+$AB open "$BASE/dashboard/tareas" >/dev/null 2>&1
+$AB wait --load networkidle >/dev/null 2>&1
+sleep 2
+
 echo "=== 3 · el CHIP abre el editor YA CLASIFICADO (sin guardar) ==="
 click '[data-testid=factory-familia-RON_TEC]'
 sleep 2
@@ -120,9 +135,9 @@ click '[data-testid=factory-familia-RON_TEC]'
 sleep 2
 $AB find first 'input[placeholder^="Título"]' fill "$TITULO" >/dev/null 2>&1
 $AB find first "#editor-para-que-sirve" fill "Rondo 5v2 de pases orientados para validar la clasificación forma × dimensión." >/dev/null 2>&1
-ev "(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Organización Ofensiva');if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1
+ev "(()=>{const d=document.querySelector('[role=dialog]');if(!d)return 'no';const b=[...d.querySelectorAll('button')].find(x=>x.textContent.trim()==='Organización Ofensiva');if(!b)return 'no2';b.click();return 'ok'})()" >/dev/null 2>&1
 sleep 0.3
-ev "(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.includes('Crear tarea'));if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1
+ev "(()=>{const d=document.querySelector('[role=dialog]');if(!d)return 'no';const b=[...d.querySelectorAll('button')].find(x=>x.textContent.includes('Crear tarea'));if(!b)return 'no2';b.click();return 'ok'})()" >/dev/null 2>&1
 sleep 4
 check "guardado: el editor se cierra" "$(ev "!document.querySelector('[data-testid=editor-definicion-trabajo]')")"
 FAM_DB=$(node scripts/familia-dbcheck.mjs family "$TITULO" | tr -d '[:space:]')
@@ -136,8 +151,8 @@ CNT_UI2=$(ev "(document.querySelector('[data-testid=factory-familia-count-RON_TE
 echo "  · Rondos · Técnicas tras crear: BD=$CNT_DB2 chip=$CNT_UI2 (antes $CNT_DB)"
 check "el conteo del chip SUBE +1 tras crear" "$([ -n "$CNT_DB2" ] && [ "$CNT_UI2" = "$CNT_DB2" ] && [ "$((CNT_DB2-CNT_DB))" = "1" ] && echo 1)"
 
-echo "=== 5 · la tarea clasificada se ve en BIBLIOTECA (Rondos → Técnicas) ==="
-$AB open "$BASE/dashboard/library" >/dev/null 2>&1
+echo "=== 5 · la tarea clasificada se ve en el CATÁLOGO de la misma sección (Rondos → Técnicas) ==="
+$AB open "$BASE/dashboard/tareas" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 2
 # Re-login de seguridad: si la sesión se cayó, la página cae al login.
@@ -149,7 +164,7 @@ if [ "$(ev "!!document.querySelector('input[type=email]')")" = "true" ]; then
     [ "$(ev "!document.querySelector('input[type=email]')")" = "true" ] && break
     sleep 1
   done
-  $AB open "$BASE/dashboard/library" >/dev/null 2>&1
+  $AB open "$BASE/dashboard/tareas" >/dev/null 2>&1
   $AB wait --load networkidle >/dev/null 2>&1
   sleep 2
 fi
@@ -158,6 +173,16 @@ sleep 1.5
 check "la tarea aparece en la Biblioteca (ficha en resultados)" "$(ev "(()=>{const b=[...document.querySelectorAll('button')].find(x=>(x.getAttribute('aria-label')||'').includes('Abrir ficha de la tarea')&&x.textContent.includes('$TITULO'));return !!b})()")"
 check "el árbol clasifica la tarea bajo la FORMA Rondos (data-forma=rondos)" "$(ev "(()=>{const f=document.querySelector('[data-testid=tree-forma][data-forma=rondos]');return !!f&&f.textContent.toUpperCase().includes('RONDOS')})()")"
 check "y DENTRO de la forma, bajo la dimensión Técnicas (data-cat=RON_TEC)" "$(ev "(()=>{const c=document.querySelector('[data-cat=RON_TEC]');return !!c&&c.textContent.includes('$TITULO')})()")"
+
+echo "=== 5b · NAV: UNA sola entrada «Tareas», fuera «Biblioteca» ==="
+$AB set viewport 1440 900 >/dev/null 2>&1
+$AB open "$BASE/dashboard/tareas" >/dev/null 2>&1
+$AB wait --load networkidle >/dev/null 2>&1
+sleep 2
+check "sin entrada «Biblioteca» en el menú lateral" "$(ev "![...document.querySelectorAll('nav a')].some(a=>a.textContent.trim()==='Biblioteca')")"
+check "«Tareas» marcada como página actual (aria-current=page)" "$(ev "[...document.querySelectorAll('nav a')].some(a=>a.textContent.trim()==='Tareas'&&a.getAttribute('aria-current')==='page')")"
+check "en desktop el lanzador y el catálogo conviven en la misma sección" "$(ev "!!document.querySelector('[data-testid=factory-clasificacion]')&&!!document.querySelector('[data-testid=tasks-tree]')")"
+$AB set viewport 414 896 >/dev/null 2>&1
 
 echo "=== 6 · auto-limpieza: la BD queda igual ==="
 TID=$(node scripts/familia-dbcheck.mjs id "$TITULO" | tr -d '[:space:]')

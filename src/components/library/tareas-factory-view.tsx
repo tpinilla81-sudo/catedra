@@ -1,32 +1,37 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
-import { BookOpen, ChevronDown, ListTree, Wrench } from "lucide-react";
+import { ChevronDown, ListTree, Wrench } from "lucide-react";
 import type { Role } from "@/types/auth";
 import { canWriteCatedra, canWriteClubContent } from "@/utils/permissions";
 import type { LibraryData, TaskCard } from "@/components/library/types";
+import { TaskDetailSheet, TasksTab } from "@/components/library/tasks-tab";
 import { TaskEditor } from "@/components/library/task-editor";
 import { TASK_TAXONOMY, TASK_FAMILY_COUNT, canonicalFamilyId } from "@/lib/task-taxonomy";
 
 // ============================================================================
-// TALLER DE TAREAS — LANZADOR A GOLPE DE VISTA, CLASIFICACIÓN PRINCIPAL = FORMAS
+// TAREAS — SECCIÓN ÚNICA: LANZADOR DE CREACIÓN + CATÁLOGO (ÁRBOL) EN UNA
 // ----------------------------------------------------------------------------
-// Petición del míster (mapa de su método): «la clasificación principal es la
-// integrada globales. las demás están dentro de cada una de estas». El
-// lanzador sigue siendo compacto (a golpe de vista, accesos directos a la
-// creación) pero AHORA ORDENA COMO EL MÉTODO: 7 filas = las 7 FORMAS
-// INTEGRADAS O GLOBALES (Juegos de posición · Conservación · Rondos ·
-// Reducidos · Condicionados · Situaciones reales · Balón parado — el mismo
-// orden que el mapa y que el árbol de la Biblioteca) y DENTRO de cada fila
-// sus 4 chips de dimensión (Físicas · Técnicas · Tácticas · Psicológicas).
-// EL CHIP ENTERO ES EL BOTÓN: un clic abre el editor YA clasificado
-// (presetFamily <FORMA>_<DIM>). El descriptor va al tooltip (hover) y el
-// contador de tareas REAL viaja dentro del chip. Las tareas aún sin familia
-// (o con familia legacy sin lugar inequívoco) quedan en UN único chip rojo
-// arriba que despliega sus títulos a un clic para clasificarlas (abre el
-// editor de esa tarea — se clasifica al editarla). Los botones sueltos
-// «Nueva tarea» / «Fabricar tarea» siguen sin existir.
+// Unificación (petición del míster): «la secciones biblioteca y tareas se
+// tienen que unificar en una que se llamara tareas». Una sola sección con:
+// · ARRIBA — LANZADOR A GOLPE DE VISTA (clasificación principal = formas,
+//   petición «la clasificación principal es la integrada globales. las demás
+//   están dentro de cada una de estas»): 7 filas = las 7 FORMAS INTEGRADAS O
+//   GLOBALES (Juegos de posición · Conservación · Rondos · Reducidos ·
+//   Condicionados · Situaciones reales · Balón parado) y DENTRO de cada fila
+//   sus 4 chips de dimensión (Físicas · Técnicas · Tácticas · Psicológicas).
+//   EL CHIP ENTERO ES EL BOTÓN: un clic abre el editor YA clasificado
+//   (presetFamily <FORMA>_<DIM>). El descriptor va al tooltip (hover) y el
+//   contador de tareas REAL viaja dentro del chip. Las tareas aún sin familia
+//   (o con familia legacy sin lugar inequívoco) quedan en UN único chip rojo
+//   arriba que despliega sus títulos a un clic para clasificarlas (abre el
+//   editor de esa tarea — se clasifica al editarla). Los botones sueltos
+//   «Nueva tarea» / «Fabricar tarea» siguen sin existir.
+// · DEBAJO — EL CATÁLOGO que era la Biblioteca, SIN cambiar de sección:
+//   buscador reforzado + filtros + árbol oficial (7 formas → dimensión dentro)
+//   y la ficha completa de cada tarea. La creación sigue ocurriendo SOLO
+//   desde la clasificación (el árbol queda en modo consulta). El editor y la
+//   ficha se COMPARTEN entre las dos mitades: un solo estado en esta vista.
 // ============================================================================
 
 export function TareasFactoryView({
@@ -43,6 +48,7 @@ export function TareasFactoryView({
     task: TaskCard | null;
     presetFamily?: string;
   } | null>(null);
+  const [taskDetail, setTaskDetail] = useState<TaskCard | null>(null);
   const [sinFamiliaAbierto, setSinFamiliaAbierto] = useState(false);
 
   // Conteo REAL de tareas por familia oficial (los mismos números que pinta
@@ -83,21 +89,12 @@ export function TareasFactoryView({
             </div>
             <div className="min-w-0">
               <p className="text-[11px] text-[#6c8070] leading-tight truncate">
-                Taller de Diseño · Generación y Alta de Tareas
+                Taller de tareas · Crear desde la clasificación y consultar el catálogo
               </p>
               <h1 className="text-base font-black text-peel leading-tight truncate">
                 Tareas
               </h1>
             </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <Link
-              href="/dashboard/library"
-              className="h-10 px-3 rounded-2xl border border-cream-border bg-white hover:bg-cream-dark/50 text-[#3d5844] font-bold text-xs sm:text-sm transition flex items-center gap-1.5"
-            >
-              <BookOpen className="w-4 h-4 text-brand-600" aria-hidden /> Ver Biblioteca
-            </Link>
           </div>
         </header>
       </div>
@@ -110,7 +107,7 @@ export function TareasFactoryView({
                 Tu rol actual no tiene permisos para crear o generar tareas.
               </p>
               <p className="text-xs text-[#6c8070]">
-                Puedes consultar el catálogo completo en la pestaña Biblioteca.
+                Puedes consultar el catálogo completo aquí debajo, en modo lectura.
               </p>
             </div>
           ) : (
@@ -211,8 +208,30 @@ export function TareasFactoryView({
               ))}
             </section>
           )}
+
+          {/* ---------- CATÁLOGO (lo que era la Biblioteca), misma sección ---------- */}
+          <section className="pt-2" data-testid="factory-catalogo">
+            <TasksTab
+              data={data}
+              canWrite={false}
+              platform={platform}
+              onOpenTask={(t) => setTaskDetail(t)}
+              onNewTask={() => setTaskEditor({ task: null })}
+            />
+          </section>
         </div>
       </div>
+
+      <TaskDetailSheet
+        task={taskDetail}
+        canWrite={canWrite}
+        platform={platform}
+        onClose={() => setTaskDetail(null)}
+        onEdit={(t) => {
+          setTaskDetail(null);
+          setTaskEditor({ task: t });
+        }}
+      />
 
       {taskEditor && (
         <TaskEditor

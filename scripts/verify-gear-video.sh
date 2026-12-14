@@ -66,7 +66,7 @@ done
 check "login completado" "$([ "$L" = "true" ] && echo 1)"
 
 echo "=== 2 · Biblioteca: una tarjeta SIN material NO dibuja capa ==="
-$AB open "$BASE/dashboard/library" >/dev/null 2>&1
+$AB open "$BASE/dashboard/tareas" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 2
 check "árbol de tareas presente" "$(ev "!!document.querySelector('[data-testid=tasks-tree]')")"
@@ -84,7 +84,7 @@ CREADA=$(echo "$CREADA" | tr -d '[:space:]')
 check "POST con material + zona → tarea creada" "$([ -n "$CREADA" ] && [ "$CREADA" != "NO" ] && echo 1)"
 
 echo "=== 4 · el vídeo (mini pizarra de la tarjeta) dibuja el material ==="
-$AB open "$BASE/dashboard/library" >/dev/null 2>&1
+$AB open "$BASE/dashboard/tareas" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 2
 buscar() { $AB find first "[data-testid=library-search]" fill "$1" >/dev/null 2>&1; sleep 1.2; }
@@ -102,7 +102,7 @@ TOTAL=$(ev "(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.tex
 check "total de glifos dentro del cap de legibilidad (≤18): $TOTAL" "$(python3 -c "print(1 if 0 < $TOTAL <= 18 else 0)")"
 
 echo "=== 5 · determinismo: misma colocación tras recargar ==="
-$AB open "$BASE/dashboard/library" >/dev/null 2>&1
+$AB open "$BASE/dashboard/tareas" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 2
 buscar "$TITULO"
