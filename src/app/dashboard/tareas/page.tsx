@@ -8,16 +8,15 @@
 // y los hallazgos ABIERTOS del motor de la semana (para que el árbol sepa
 // dónde duele al equipo) — antes vivían repartidos entre /dashboard/tareas y
 // /dashboard/library (hoy redirigida aquí). La vista (TareasFactoryView)
-// pinta el lanzador de creación a golpe de vista y, debajo, el catálogo con
-// buscador y árbol: la clasificación principal son las 7 FORMAS INTEGRADAS O
-// GLOBALES y las 4 dimensiones viven dentro de cada una.
+// pinta el árbol con la ORGANIZACIÓN DEFINITIVA del esquema: 9 tipos de tarea
+// principales con sus sub-tareas dentro de cada tipo.
 // ============================================================================
 import { requireTenantContext } from "@/lib/session";
 import { AppShell } from "@/components/dashboard/app-shell";
 import { TareasFactoryView } from "@/components/library/tareas-factory-view";
 import type { LibraryData, RecipeLink, SPNode, SubTareaNode, TaskCard } from "@/components/library/types";
 import { normalizeEquipment } from "@/lib/training-gear";
-import { deriveLevel3Ids } from "@/lib/task-taxonomy";
+import { deriveLevel3Ids, canonicalFamilyId } from "@/lib/task-taxonomy";
 import { parseAnimacionGuardada } from "@/lib/animacion-guardada";
 
 export const dynamic = "force-dynamic";
@@ -103,9 +102,12 @@ export default async function TareasPage() {
     .map((st) => ({
       id: st.id,
       clubId: st.clubId,
-      family: st.family,
+      // Familia canonicalizada EN LECTURA (ids de generaciones anteriores);
+      // si no tiene lugar en la organización definitiva, no se pinta.
+      family: canonicalFamilyId(st.family) ?? "",
       name: st.name,
-    }));
+    }))
+    .filter((st) => st.family !== "");
 
   const taskData: TaskCard[] = tasks.map((t) => ({
     id: t.id,

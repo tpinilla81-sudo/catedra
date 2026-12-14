@@ -1,34 +1,27 @@
 // ============================================================================
-// TAXONOMÍA OFICIAL DE TAREAS — organización del míster (esquema 14-12-2026
-// + feedback 14-12-2026: «falta Fase Ofensiva y Transición Defensiva»)
+// TAXONOMÍA OFICIAL DE TAREAS — ORGANIZACIÓN DEFINITIVA (esquema del míster
+// 14-12-2026: «esta es la organización definitiva, a ver cómo la plasmas»)
 // ----------------------------------------------------------------------------
-// «La clasificación tiene 9 tipos de tarea principales y cada una de ellas
-//  debe tener un desplegable con un botón de añadir sub-tarea para ir
-//  incorporando.» — con el esquema adjunto del míster:
-//   ▶ FASE DEFENSIVA: TAREAS POSICIONALES · TAREAS DE REPLIEGUE · TAREAS DE
-//     PRESIÓN · TAREAS DE BASCULACIÓN DEFENSIVA · TAREAS DE DEFENSA DEL AREA
-//   TRANSICIÓN OFENSIVA: ZONA DE INICIO RIVAL · ZONA DE CREACIÓN ·
-//     ZONA DE FINALIZACIÓN
+// 9 TIPOS DE TAREA PRINCIPALES, en el ORDEN EXACTO del esquema, con sus
+// SUB-TAREAS PREDEFINIDAS (las que el esquema dibuja colgadas de cada fase):
+//   ▶ TAREAS DE CALENTAMIENTO / ACTIVACIÓN (sub-tarea nueva a golpe de clic)
+//   ▶ FASE OFENSIVA: Juegos de posición · Juegos de posesión · Juegos de
+//     progresión · Juegos de finalización
+//   ▶ TRANSICIÓN DEFENSIVA: Zona baja (zona de inicio) · Zona de creación ·
+//     Zona de finalización
+//   ▶ FASE DEFENSIVA: Tareas posicionales · Tareas de repliegue · Tareas de
+//     presión · Tareas de basculación defensiva · Tareas de defensa del área
+//   ▶ TRANSICIÓN OFENSIVA: Zona de inicio rival · Zona de creación · Zona de
+//     finalización
 //   ▶ RONDOS · ▶ TAREAS EN ESPACIOS REDUCIDOS (SSG) · ▶ PARTIDOS
-//     CONDICIONADOS · ▶ TAREAS PARA A.B.P.
-// El esquema dibujaba 12 TIPOS DE TAREA PRINCIPALES; el míster completa los
-// CUATRO MOMENTOS DEL JUEGO (mismo orden que PHASE_ORDER de la biblioteca):
-//   ⚽ FASE OFENSIVA: Ataque posicional · Construcción · Circulación ·
-//     Ampliación · Finalización
-//   🛡️ FASE DEFENSIVA: (los 5 del esquema)
-//   🚀 TRANSICIÓN OFENSIVA: (las 3 zonas del esquema)
-//   🛑 TRANSICIÓN DEFENSIVA: Pressing tras pérdida · Reequilibrio ·
-//     Reorganización defensiva
-//   🎯 + las formas de siempre sin fase fija: Rondos · SSG · Partidos
-//     condicionados · A.B.P.
-// En total 20 TIPOS PRINCIPALES y TODOS se comportan igual: desplegable con
-// sus SUB-TAREAS y botón «+ Añadir sub-tarea» para ir incorporándolas; el
-// botón «+ Nueva tarea» de cada tipo queda EXTERIOR, siempre a la vista.
-// Task.family guarda el id del TIPO principal; las SUB-TAREAS (con nombre
-// propio, creadas por el míster desde el propio desplegable) viven en la
-// tabla TaskSubTarea y se referencian desde Task.subTareaId. Los ids son
-// texto validado contra TASK_FAMILY_IDS — sin enum para poder crecer sin
-// migrar la columna.
+//     CONDICIONADOS · ▶ TAREAS PARA A.B.P. (sub-tarea nueva a golpe de clic)
+// Cada tipo tiene su desplegable con las SUB-TAREAS (el «SUB-TAREA NUEVA»
+// rojo del esquema: las 15 predefinidas se SIEMBRAN como globales de la
+// Cátedra y se pueden añadir más desde el propio árbol) y su botón «+ Tarea»
+// EXTERIOR, siempre visible sin expandir. Task.family guarda el id del TIPO
+// principal; las SUB-TAREAS viven en la tabla TaskSubTarea y se referencian
+// desde Task.subTareaId. Los ids son texto validado contra TASK_FAMILY_IDS —
+// sin enum para poder crecer sin migrar la columna.
 // Complementaria a la taxonomía de subprincipios (por fases del juego): una
 // tarea pertenece a UN tipo oficial (+ una sub-tarea opcional) y resuelve
 // VARIOS subprincipios (recetas del motor).
@@ -37,192 +30,96 @@
 export type TaskTipo = {
   /** Id estable que se persiste en Task.family */
   id: string;
-  /** Nombre exacto del esquema del míster */
+  /** Nombre exacto del esquema definitivo del míster */
   name: string;
   /** Descriptor corto (tooltip / ayudas) */
   hint: string;
   emoji: string;
 };
 
-export type TaskSeccion = {
-  id: string;
-  name: string;
-  hint: string;
-  emoji: string;
-  tipos: TaskTipo[];
-};
-
-export const TASK_SECCIONES: TaskSeccion[] = [
+/** Los 9 TIPOS PRINCIPALES en el orden EXACTO del esquema definitivo */
+export const TASK_TIPOS: TaskTipo[] = [
   {
-    id: "fase-ofensiva",
+    id: "CAL",
+    name: "Tareas de calentamiento / activación",
+    hint: "Activar el cuerpo antes del trabajo principal: movilidad, activación y preparación física",
+    emoji: "🔥",
+  },
+  {
+    id: "FASE_OFENSIVA",
     name: "Fase Ofensiva",
-    hint: "Atacar organizados con el balón: ataque posicional, construcción, circulación, ampliación y finalización",
+    hint: "Atacar organizados con el balón: juegos de posición, posesión, progresión y finalización",
     emoji: "⚽",
-    tipos: [
-      {
-        id: "OF_POSICIONALES",
-        name: "Tareas de ataque posicional",
-        hint: "Ataque posicional: ocupar y atacar los espacios con el balón",
-        emoji: "🧭",
-      },
-      {
-        id: "OF_CONSTRUCCION",
-        name: "Tareas de construcción",
-        hint: "Salida desde el portero y los centrales para progresar desde atrás",
-        emoji: "🧱",
-      },
-      {
-        id: "OF_CIRCULACION",
-        name: "Tareas de circulación",
-        hint: "Mover el balón de lado a lado para desordenar el bloque rival",
-        emoji: "🔄",
-      },
-      {
-        id: "OF_AMPLIACION",
-        name: "Tareas de ampliación",
-        hint: "Anchura y largura para abrir y romper el bloque rival",
-        emoji: "↔️",
-      },
-      {
-        id: "OF_FINALIZACION",
-        name: "Tareas de finalización",
-        hint: "Último pase, llegada al área y remate",
-        emoji: "🥅",
-      },
-    ],
   },
   {
-    id: "fase-defensiva",
-    name: "Fase Defensiva",
-    hint: "Defender ordenados: posicionales, repliegue, presión, basculación y defensa del área",
-    emoji: "🛡️",
-    tipos: [
-      {
-        id: "DEF_POSICIONALES",
-        name: "Tareas posicionales",
-        hint: "Ocupación del espacio y posicionamiento para defender",
-        emoji: "📍",
-      },
-      {
-        id: "DEF_REPLIEGUE",
-        name: "Tareas de repliegue",
-        hint: "Vuelta ordenada a nuestra zona tras perder el balón",
-        emoji: "↩️",
-      },
-      {
-        id: "DEF_PRESION",
-        name: "Tareas de presión",
-        hint: "Presión tras pérdida y caza del balón",
-        emoji: "⚡",
-      },
-      {
-        id: "DEF_BASCULACION",
-        name: "Tareas de basculación defensiva",
-        hint: "Desplazamientos colectivos y cobertura de espacios",
-        emoji: "🔁",
-      },
-      {
-        id: "DEF_DEFENSA_AREA",
-        name: "Tareas de defensa del área",
-        hint: "Defender el área: cruces, remates y segundas jugadas",
-        emoji: "🥅",
-      },
-    ],
-  },
-  {
-    id: "transicion-ofensiva",
-    name: "Transición Ofensiva",
-    hint: "Zonas de la transición al ataque: inicio rival, creación y finalización",
-    emoji: "🚀",
-    tipos: [
-      {
-        id: "TRA_INICIO_RIVAL",
-        name: "Zona de inicio rival",
-        hint: "Transición ofensiva en su zona de inicio",
-        emoji: "🏁",
-      },
-      {
-        id: "TRA_CREACION",
-        name: "Zona de creación",
-        hint: "Transición ofensiva en zona de creación",
-        emoji: "🧠",
-      },
-      {
-        id: "TRA_FINALIZACION",
-        name: "Zona de finalización",
-        hint: "Transición ofensiva en zona de finalización",
-        emoji: "⚽",
-      },
-    ],
-  },
-  {
-    id: "transicion-defensiva",
+    id: "TRANSICION_DEFENSIVA",
     name: "Transición Defensiva",
-    hint: "Reacción tras perder el balón: pressing, reequilibrio y reorganización defensiva",
+    hint: "Reacción tras perder el balón, por zonas: zona baja (inicio), creación y finalización",
     emoji: "🛑",
-    tipos: [
-      {
-        id: "TD_PRESSING",
-        name: "Tareas de pressing tras pérdida",
-        hint: "Cazar el balón de inmediato tras la pérdida (los 5 segundos)",
-        emoji: "⏱️",
-      },
-      {
-        id: "TD_REEQUILIBRIO",
-        name: "Tareas de reequilibrio",
-        hint: "Cobertura y equilibrio detrás del balón mientras se presiona",
-        emoji: "⚖️",
-      },
-      {
-        id: "TD_REORGANIZACION",
-        name: "Tareas de reorganización defensiva",
-        hint: "Pasar de atacar a defender ordenados en bloque",
-        emoji: "🧩",
-      },
-    ],
   },
   {
-    id: "otros",
-    name: "Otros tipos de tarea",
-    hint: "Las formas de siempre del método, sin fase fija",
-    emoji: "🎯",
-    tipos: [
-      {
-        id: "RONDOS",
-        name: "Rondos",
-        hint: "Circulación y presión en círculo (4v2, 5v2, 6v3…)",
-        emoji: "⭕",
-      },
-      {
-        id: "SSG",
-        name: "Tareas en espacios reducidos (SSG)",
-        hint: "Formatos reducidos con porterías pequeñas",
-        emoji: "⚔️",
-      },
-      {
-        id: "PARTIDOS_CONDICIONADOS",
-        name: "Partidos condicionados",
-        hint: "El juego real con reglas de provocación",
-        emoji: "🚦",
-      },
-      {
-        id: "ABP",
-        name: "Tareas para A.B.P.",
-        hint: "Córners, faltas, penaltis y saques ensayados",
-        emoji: "🚩",
-      },
-    ],
+    id: "FASE_DEFENSIVA",
+    name: "Fase Defensiva",
+    hint: "Defender organizados sin el balón: posicionales, repliegue, presión, basculación y defensa del área",
+    emoji: "🛡️",
+  },
+  {
+    id: "TRANSICION_OFENSIVA",
+    name: "Transición Ofensiva",
+    hint: "Transición al ataque por zonas: inicio rival, creación y finalización",
+    emoji: "🚀",
+  },
+  {
+    id: "RONDOS",
+    name: "Rondos",
+    hint: "Circulación y presión en círculo (4v2, 5v2, 6v3…)",
+    emoji: "⭕",
+  },
+  {
+    id: "SSG",
+    name: "Tareas en espacios reducidos (SSG)",
+    hint: "Formatos reducidos con porterías pequeñas",
+    emoji: "⚔️",
+  },
+  {
+    id: "PARTIDOS_CONDICIONADOS",
+    name: "Partidos condicionados",
+    hint: "El juego real con reglas de provocación",
+    emoji: "🚦",
+  },
+  {
+    id: "ABP",
+    name: "Tareas para A.B.P.",
+    hint: "Córners, faltas, penaltis y saques ensayados",
+    emoji: "🚩",
   },
 ];
 
-/** Las secciones que agrupan visualmente en el árbol (los 4 momentos del
- *  juego como cabeceras plegables; los «otros» cuelgan directos). */
-export const TASK_SECCIONES_ARBOL: TaskSeccion[] = TASK_SECCIONES.filter(
-  (s) => s.id !== "otros",
-);
-
-/** Los 20 tipos principales en orden oficial (flat, para validar y contar) */
-export const TASK_TIPOS: TaskTipo[] = TASK_SECCIONES.flatMap((s) => s.tipos);
+/** Las 15 SUB-TAREAS PREDEFINIDAS del esquema definitivo, por tipo. Se SIEMBRAN
+ *  una vez como globales de la Cátedra (migración de datos) y desde entonces
+ *  viven como cualquier sub-tarea: el míster puede añadir más («SUB-TAREA
+ *  NUEVA») o borrar las vacías desde el propio árbol. */
+export const TASK_SUBTAREAS_SEMILLA: ReadonlyArray<{ family: string; name: string }> = [
+  // FASE OFENSIVA (4 juegos)
+  { family: "FASE_OFENSIVA", name: "Juegos de posición" },
+  { family: "FASE_OFENSIVA", name: "Juegos de posesión" },
+  { family: "FASE_OFENSIVA", name: "Juegos de progresión" },
+  { family: "FASE_OFENSIVA", name: "Juegos de finalización" },
+  // TRANSICIÓN DEFENSIVA (3 zonas)
+  { family: "TRANSICION_DEFENSIVA", name: "Zona baja (zona de inicio)" },
+  { family: "TRANSICION_DEFENSIVA", name: "Zona de creación" },
+  { family: "TRANSICION_DEFENSIVA", name: "Zona de finalización" },
+  // FASE DEFENSIVA (5 tareas)
+  { family: "FASE_DEFENSIVA", name: "Tareas posicionales" },
+  { family: "FASE_DEFENSIVA", name: "Tareas de repliegue" },
+  { family: "FASE_DEFENSIVA", name: "Tareas de presión" },
+  { family: "FASE_DEFENSIVA", name: "Tareas de basculación defensiva" },
+  { family: "FASE_DEFENSIVA", name: "Tareas de defensa del área" },
+  // TRANSICIÓN OFENSIVA (3 zonas)
+  { family: "TRANSICION_OFENSIVA", name: "Zona de inicio rival" },
+  { family: "TRANSICION_OFENSIVA", name: "Zona de creación" },
+  { family: "TRANSICION_OFENSIVA", name: "Zona de finalización" },
+];
 
 /** Ids válidos para Task.family (validación en el server action y en la API) */
 export const TASK_FAMILY_IDS = new Set(TASK_TIPOS.map((t) => t.id));
@@ -230,22 +127,28 @@ export const TASK_FAMILY_IDS = new Set(TASK_TIPOS.map((t) => t.id));
 export const TASK_FAMILY_COUNT = TASK_TIPOS.length;
 
 // ============================================================================
-// CANONICALIZACIÓN DE FAMILIAS LEGACY (en lectura, sin tocar la BD)
+// CANONICALIZACIÓN DE FAMILIAS LEGACY (en lectura y en escritura, sin migrar
+// el texto de la BD)
 // ----------------------------------------------------------------------------
-// Dos generaciones anteriores de ids siguen pudiendo llegar desde la BD:
-//   · 7 formas × 4 dimensiones (<FORMA>_<DIM>: POS_TEC, RON_FIS…) —
-//     las que tienen lugar inequívoco en el esquema nuevo se traducen:
-//     POS → Tareas posicionales (mismo nombre), RON → Rondos, RED → SSG,
-//     PAR → Partidos condicionados, ABP → A.B.P.
+// Tres generaciones anteriores de ids siguen pudiendo llegar desde la BD:
+//   · los 20 tipos de la generación anterior (4 momentos del juego: OF_* ·
+//     DEF_* · TRA_* · TD_*) — cada uno tiene lugar inequívoco en la
+//     organización definitiva: OF_* → FASE_OFENSIVA, DEF_* → FASE_DEFENSIVA,
+//     TRA_* → TRANSICION_OFENSIVA, TD_* → TRANSICION_DEFENSIVA.
+//   · 7 formas × 4 dimensiones (<FORMA>_<DIM>: POS_TEC, RON_FIS…) y las formas
+//     a secas — los JUEGOS de posición y conservación son ofensivos en el
+//     esquema definitivo (FASE OFENSIVA); Rondos, SSG, Partidos condicionados
+//     y A.B.P. son tipos propios.
 //   · la taxonomía previa de 5 bloques (TAC_ABP, INT_RONDOS_POSICION…).
-// Conservación y Situaciones reales no tienen tipo equivalente inequívoco en
-// el esquema nuevo → quedan «Sin clasificar» a un clic de re-clasificar desde
-// el editor o la rama SIN CLASIFICAR del árbol. Nunca se inventa una
-// ubicación arbitraria. Al guardar desde el editor, el id queda oficial nuevo.
+// «Situaciones reales» (reales, SIT_*) no tiene tipo equivalente inequívoco
+// en el esquema definitivo → queda «Sin clasificar» a un clic de re-clasificar
+// desde el editor o la rama SIN CLASIFICAR del árbol. Nunca se inventa una
+// ubicación arbitraria.
 // ============================================================================
 
 const LEGACY_FORMA_A_TIPO: Record<string, string> = {
-  POS: "DEF_POSICIONALES",
+  POS: "FASE_OFENSIVA",
+  CON: "FASE_OFENSIVA",
   RON: "RONDOS",
   RED: "SSG",
   PAR: "PARTIDOS_CONDICIONADOS",
@@ -253,12 +156,30 @@ const LEGACY_FORMA_A_TIPO: Record<string, string> = {
 };
 
 const LEGACY_FAMILY_MAP: Record<string, string> = {
+  // Generación anterior: los 20 tipos de los 4 momentos del juego
+  OF_POSICIONALES: "FASE_OFENSIVA",
+  OF_CONSTRUCCION: "FASE_OFENSIVA",
+  OF_CIRCULACION: "FASE_OFENSIVA",
+  OF_AMPLIACION: "FASE_OFENSIVA",
+  OF_FINALIZACION: "FASE_OFENSIVA",
+  DEF_POSICIONALES: "FASE_DEFENSIVA",
+  DEF_REPLIEGUE: "FASE_DEFENSIVA",
+  DEF_PRESION: "FASE_DEFENSIVA",
+  DEF_BASCULACION: "FASE_DEFENSIVA",
+  DEF_DEFENSA_AREA: "FASE_DEFENSIVA",
+  TRA_INICIO_RIVAL: "TRANSICION_OFENSIVA",
+  TRA_CREACION: "TRANSICION_OFENSIVA",
+  TRA_FINALIZACION: "TRANSICION_OFENSIVA",
+  TD_PRESSING: "TRANSICION_DEFENSIVA",
+  TD_REEQUILIBRIO: "TRANSICION_DEFENSIVA",
+  TD_REORGANIZACION: "TRANSICION_DEFENSIVA",
   // Taxonomía de 5 bloques (ids con lugar inequívoco)
   TAC_ABP: "ABP",
   INT_RONDOS_POSICION: "RONDOS",
   INT_SSG_CONDICIONADOS: "SSG",
   // Ids de forma antiguos a secas (2ª generación)
-  posicion: "DEF_POSICIONALES",
+  posicion: "FASE_OFENSIVA",
+  conservacion: "FASE_OFENSIVA",
   rondos: "RONDOS",
   reducidos: "SSG",
   condicionados: "PARTIDOS_CONDICIONADOS",
@@ -278,15 +199,9 @@ export function canonicalFamilyId(family: string | null | undefined): string | n
 }
 
 /** Meta de un tipo principal por id (null si el id no es de la taxonomía oficial) */
-export function taskTipoMeta(
-  id: string | null | undefined,
-): { tipo: TaskTipo; seccion: TaskSeccion } | null {
+export function taskTipoMeta(id: string | null | undefined): TaskTipo | null {
   if (!id) return null;
-  for (const sec of TASK_SECCIONES) {
-    const tipo = sec.tipos.find((t) => t.id === id);
-    if (tipo) return { tipo, seccion: sec };
-  }
-  return null;
+  return TASK_TIPOS.find((t) => t.id === id) ?? null;
 }
 
 // ============================================================================
@@ -389,8 +304,8 @@ export function taskLevel3Meta(id: string): TaskLevel3Category | null {
 //      catálogo (el catálogo manda, no el orden de selección).
 //   2) Si no, y tiene clasificación oficial vigente (los ids legacy se
 //      canonicalizan primero) → la hoja int_* del TIPO cuando existe
-//      (Posicionales, Rondos, SSG, Partidos condicionados, A.B.P.) + las
-//      hojas que salen de las palabras clave del título/objetivo.
+//      (Fase Ofensiva→Juegos de posición, Rondos, SSG, Partidos condicionados,
+//      A.B.P.) + las hojas que salen de las palabras clave del título/objetivo.
 //   3) Sin clasificación reconocible → heurística pura de texto sobre las 28 hojas.
 //   4) Si nada encaja → [] y la tarea aparece en «Sin clasificar», a un clic
 //      de re-clasificar desde el editor.
@@ -412,7 +327,7 @@ function level3Haystack(s: string): string {
 /** Hoja int_* del catálogo Nivel 3 que corresponde a cada TIPO oficial
  *  (solo los que tienen equivalencia inequívoca con la forma de siempre) */
 const TIPO_INT_LEVEL3: Record<string, string> = {
-  DEF_POSICIONALES: "int_posicion",
+  FASE_OFENSIVA: "int_posicion",
   RONDOS: "int_rondos",
   SSG: "int_reducidos",
   PARTIDOS_CONDICIONADOS: "int_condicionados",

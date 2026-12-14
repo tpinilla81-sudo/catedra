@@ -51,7 +51,6 @@ import { TRAINING_GEAR, equipmentChips, type TaskEquipment } from "@/lib/trainin
 import {
   ETAPAS_FORMACION,
   LEVEL3_BLOQUES,
-  TASK_SECCIONES,
   TASK_TIPOS,
   TASK_TAXONOMY_LEVEL3,
   deriveLevel3Ids,
@@ -600,41 +599,37 @@ export function TaskEditor({
           })}
         </div>
 
-        {/* ---------- CLASIFICACIÓN PRINCIPAL: 20 tipos del esquema del míster (4 fases + formas) ---------- */}
+        {/* ---------- CLASIFICACIÓN PRINCIPAL: los 9 tipos del esquema definitivo del míster ---------- */}
         <SectionTitle>
           Clasificación principal ({TASK_TIPOS.length} tipos de tarea · sub-tareas dentro de cada
           tipo · opcional)
         </SectionTitle>
         <div className="rounded-2xl bg-cream-dark/70 px-3 py-2.5" data-testid="editor-family">
-          {TASK_SECCIONES.map((sec, i) => (
-            <div key={sec.id} className={i > 0 ? "mt-2.5" : ""}>
-              <p className="text-[9px] font-black text-[#6c8070] uppercase tracking-widest">
-                <span aria-hidden>{sec.emoji}</span> {sec.name}
-              </p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {sec.tipos.map((tipo) => {
-                  const active = draft.family === tipo.id;
-                  return (
-                    <button
-                      key={tipo.id}
-                      type="button"
-                      title={`${tipo.name} (${tipo.hint})`}
-                      onClick={() => pickTipo(tipo.id)}
-                      aria-pressed={active}
-                      data-testid={`editor-family-${tipo.id}`}
-                      className={`rounded-full border px-2.5 py-1.5 text-[11px] font-bold transition ${
-                        active
-                          ? "border-brand-600 bg-brand-600 text-white"
-                          : "border-cream-border-strong bg-cream text-[#3d5844] hover:border-brand-500"
-                      }`}
-                    >
-                      {tipo.name}
-                    </button>
-                  );
-                })}
-              </div>
+          <div>
+            <div className="flex flex-wrap gap-1.5">
+              {TASK_TIPOS.map((tipo) => {
+                const active = draft.family === tipo.id;
+                return (
+                  <button
+                    key={tipo.id}
+                    type="button"
+                    title={`${tipo.name} (${tipo.hint})`}
+                    onClick={() => pickTipo(tipo.id)}
+                    aria-pressed={active}
+                    data-testid={`editor-family-${tipo.id}`}
+                    className={`rounded-full border px-2.5 py-1.5 text-[11px] font-bold transition ${
+                      active
+                        ? "border-brand-600 bg-brand-600 text-white"
+                        : "border-cream-border-strong bg-cream text-[#3d5844] hover:border-brand-500"
+                    }`}
+                  >
+                    <span aria-hidden className="mr-1">{tipo.emoji}</span>
+                    {tipo.name}
+                  </button>
+                );
+              })}
             </div>
-          ))}
+          </div>
           {draft.family !== "" && (
             <div className="mt-2.5">
               <label
@@ -664,12 +659,12 @@ export function TaskEditor({
           )}
           {taskTipoMeta(draft.family) && (
             <p className="mt-2 text-[10px] font-bold text-brand-600" data-testid="editor-family-current">
-              Clasificada como: {taskTipoMeta(draft.family)!.tipo.name}
+              Clasificada como: {taskTipoMeta(draft.family)!.name}
               {subsDelTipo.find((st) => st.id === draft.subTareaId)
                 ? ` · ${subsDelTipo.find((st) => st.id === draft.subTareaId)!.name}`
                 : ""}
               {" — "}
-              {taskTipoMeta(draft.family)!.tipo.hint}
+              {taskTipoMeta(draft.family)!.hint}
             </p>
           )}
         </div>

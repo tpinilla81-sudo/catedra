@@ -34,7 +34,7 @@ import { FIELD_ZONE_DEFAULT, FIELD_ZONE_VALUES } from "@/lib/field-zone";
 import { normalizeEquipment } from "@/lib/training-gear";
 import { ETAPAS_FORMACION, TASK_FAMILY_IDS, TASK_TAXONOMY_LEVEL3, canonicalFamilyId, deriveLevel3Ids } from "@/lib/task-taxonomy";
 
-/** Ids de los 20 tipos principales para el mensaje de error del API */
+/** Ids de los 9 tipos principales para el mensaje de error del API */
 const FAMILY_IDS_LIST = [...TASK_FAMILY_IDS].join(", ");
 
 type DbT = ReturnType<typeof createTenantClient>;
@@ -258,12 +258,21 @@ export function normalizeTaskPayload(
   }
 
   // ---------- Clasificación oficial: TIPO principal (Task.family) ----------
+  // Los ids legacy (generaciones anteriores) se aceptan y se canonicalizan
+  // AL GUARDAR; solo se rechaza lo que no tiene lugar en la organización
+  // definitiva.
   if (!partial || has("family")) {
     const rawFamily = body.family;
     if (rawFamily === undefined || rawFamily === null || rawFamily === "") {
       data.family = null;
-    } else if (typeof rawFamily === "string" && TASK_FAMILY_IDS.has(rawFamily)) {
-      data.family = rawFamily;
+    } else if (typeof rawFamily === "string") {
+      const canon = canonicalFamilyId(rawFamily);
+      if (!canon) {
+        return {
+          error: json400(`Tipo de tarea no válido. Usa uno de: ${FAMILY_IDS_LIST}.`),
+        };
+      }
+      data.family = canon;
     } else {
       return {
         error: json400(`Tipo de tarea no válido. Usa uno de: ${FAMILY_IDS_LIST}.`),
@@ -429,7 +438,7 @@ export function taskJSON(row: TaskWithRecipes) {
     id: row.id,
     clubId: row.clubId,
     title: row.title,
-    // TIPO principal oficial vigente (20 tipos: 4 fases del juego + formas): los
+    // TIPO principal oficial vigente (los 9 tipos del esquema definitivo): los
     // ids legacy se canonicalizan EN LECTURA; null si aún está sin clasificar
     family: canonicalFamilyId(row.family),
     // Sub-tarea del míster dentro del tipo (TaskSubTarea)

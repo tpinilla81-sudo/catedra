@@ -239,7 +239,7 @@ export function TasksTab({
         </button>
       </div>
 
-      {/* ÁRBOL OFICIAL: raíz → 1. CLASIFICACIÓN GENERAL → bloques → categorías → tareas */}
+      {/* ÁRBOL OFICIAL (esquema definitivo): 9 tipos principales → sub-tareas → tareas */}
       {filtered.length === 0 && tokens.length > 0 ? (
         <div className="rounded-3xl border border-dashed border-cream-border px-6 py-10 text-center">
           <p className="text-[#6c8070]">
@@ -374,8 +374,8 @@ export function TaskDetailSheet({
         const meta = canon ? taskTipoMeta(canon) : null;
         if (!meta) return "Sin clasificar";
         return task.subTareaName
-          ? `${meta.tipo.name} · ${task.subTareaName}`
-          : meta.tipo.name;
+          ? `${meta.name} · ${task.subTareaName}`
+          : meta.name;
       })()
     : "";
 

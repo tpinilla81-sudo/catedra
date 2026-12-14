@@ -32,7 +32,7 @@ import { getSessionUser } from "@/lib/session";
 import { createTenantClient } from "@/lib/tenant";
 import { db } from "@/lib/db";
 import { parseAnimacionGuardada } from "@/lib/animacion-guardada";
-import { TASK_FAMILY_IDS, ETAPAS_FORMACION, TASK_TAXONOMY_LEVEL3 } from "@/lib/task-taxonomy";
+import { ETAPAS_FORMACION, TASK_TAXONOMY_LEVEL3, canonicalFamilyId } from "@/lib/task-taxonomy";
 import {
   INTENSITIES,
   MSG_CATEDRA_READONLY,
@@ -291,9 +291,10 @@ export async function saveTask(input: TaskInput): Promise<ActionResult> {
   const diagramUrl = optStr(input.diagramUrl, 300);
   const videoUrl = optStr(input.videoUrl, 300);
   const intensity = cleanStr(input.intensity, 20);
-  // Tipo principal de la TAXONOMÍA OFICIAL: solo ids válidos; lo demás → sin clasificar
-  const family =
-    input.family && TASK_FAMILY_IDS.has(input.family) ? input.family : null;
+  // Tipo principal de la TAXONOMÍA OFICIAL (los 9 tipos del esquema
+  // definitivo): los ids legacy se canonicalizan AL GUARDAR; lo demás → sin
+  // clasificar
+  const family = canonicalFamilyId(input.family);
   // Sub-tarea del míster DENTRO del tipo: debe existir (visible por el tenant
   // guard), ser de MI club o global (la Cátedra solo usa sub-tareas globales)
   // y pertenecer al tipo elegido — igual que las recetas, sin sorpresas.
@@ -502,7 +503,8 @@ export async function saveSubTarea(input: {
   const { db, clubId, user } = await requireLibraryContext();
 
   const name = cleanStr(input.name, 80);
-  const family = input.family && TASK_FAMILY_IDS.has(input.family) ? input.family : null;
+  // Los ids legacy se canonicalizan AL GUARDAR (la sub-tarea nace oficial)
+  const family = canonicalFamilyId(input.family);
   const id = optStr(input.id, 64);
 
   if (name.length < 2) return fail("El nombre de la sub-tarea necesita al menos 2 caracteres.");

@@ -1,18 +1,19 @@
 #!/bin/bash
-# E2E UI LOCAL — SECCIÓN TAREAS: ÁRBOL OFICIAL NUEVO + BUSCADOR REFORZADO
-#   [ TAREAS DE ENTRENAMIENTO EN FÚTBOL ] → ⚽ FASE OFENSIVA (5) · 🛡️ FASE
-#   DEFENSIVA (5) · 🚀 TRANSICIÓN OFENSIVA (3) · 🛑 TRANSICIÓN DEFENSIVA (3) ·
-#   Rondos · SSG · Partidos condicionados · A.B.P. — y DENTRO de cada tipo el
-#   desplegable de SUB-TAREAS del míster con «+ Añadir sub-tarea» y el «+
-#   Tarea» EXTERIOR junto al nombre (feedback 14-12-2026; esquema 14-12-2026)
+# E2E UI LOCAL — SECCIÓN TAREAS: ÁRBOL OFICIAL + BUSCADOR REFORZADO
+#   [ TAREAS DE ENTRENAMIENTO EN FÚTBOL ] → 9 TIPOS PRINCIPALES a la RAÍZ
+#   (🔥 Calentamiento · ⚽ FASE OFENSIVA · 🛑 TRANSICIÓN DEFENSIVA · 🛡️ FASE
+#   DEFENSIVA · 🚀 TRANSICIÓN OFENSIVA · ⭕ Rondos · ⚔️ SSG · 🚦 Partidos
+#   condicionados · 🚩 A.B.P. — esquema definitivo 14-12-2026) y DENTRO de
+#   cada tipo el desplegable de SUB-TAREAS del míster (las 15 predefinidas
+#   sembradas) con «+ Añadir sub-tarea» y el «+ Tarea» EXTERIOR junto al nombre
 # · SIN pestañas ni cuadros de estadísticas — el árbol ES la vista única
 # · BUSCADOR REFORZADO: multi-palabra Y orden libre, sin acentos, en TODA la
 #   ficha (task-search.ts) · barra sticky · contador · ✕ · atajo «/» · Esc ·
 #   resaltado <mark> · busca por tipo y sub-tarea
 # · contadores vivos (raíz = BD) · expandir/colapsar · SIN CLASIFICAR real
 # · ficha: CLASIFICACIÓN (tipo · sub-tarea) + «Definición del Trabajo» + «Etapa»
-# · creación desde el árbol («+ Nueva tarea en Rondos») → la tarea aterriza
-#   bajo el TIPO Rondos (data-tipo=RONDOS) y en BD family=RONDOS
+# · creación desde el árbol («+ Tarea» exterior) → la tarea aterriza bajo el
+#   TIPO Rondos (data-tipo=RONDOS) y en BD family=RONDOS
 # · Suite (Análisis Cualitativo) intacta · capturas móvil/desktop · auto-limpieza
 set -uo pipefail
 cd /home/z/my-project
@@ -82,11 +83,10 @@ check "sin pestaña Maestra" "$(ev "!Array.from(document.querySelectorAll('butto
 check "buscador reforzado presente (sticky)" "$(ev "!!document.querySelector('[data-testid=library-search]')")"
 ROOT=$(ev "((document.querySelector('[data-testid=tree-root]')||{}).textContent||'').toUpperCase()")
 echo "$ROOT" | rg -q "TAREAS DE ENTRENAMIENTO EN FÚTBOL" && ok "raíz «TAREAS DE ENTRENAMIENTO EN FÚTBOL»" || bad "raíz ('$ROOT')"
-echo "$ROOT" | rg -q "20 TIPOS DE TAREA → SUB-TAREAS DENTRO DE CADA TIPO" && ok "línea raíz con la clasificación oficial nueva (20 tipos)" || bad "línea raíz de la clasificación ausente"
-check "sección «FASE OFENSIVA» (5 tipos · faltaba en el esquema)" "$(ev "!!document.querySelector('[data-testid=tree-seccion][data-seccion=fase-ofensiva]')")"
-check "sección «FASE DEFENSIVA» (5 tipos)" "$(ev "!!document.querySelector('[data-testid=tree-seccion][data-seccion=fase-defensiva]')")"
-check "sección «TRANSICIÓN OFENSIVA» (3 zonas)" "$(ev "!!document.querySelector('[data-testid=tree-seccion][data-seccion=transicion-ofensiva]')")"
-check "sección «TRANSICIÓN DEFENSIVA» (3 tipos · faltaba en el esquema)" "$(ev "!!document.querySelector('[data-testid=tree-seccion][data-seccion=transicion-defensiva]')")"
+echo "$ROOT" | rg -q "9 TIPOS DE TAREA → SUB-TAREAS DENTRO DE CADA TIPO" && ok "línea raíz con la organización definitiva (9 tipos)" || bad "línea raíz de la clasificación ausente"
+ORDEN=$(ev "(()=>{const ids=[...document.querySelectorAll('[data-testid=tree-tipo]')].map(e=>e.getAttribute('data-tipo')).join(',');return ids==='CAL,FASE_OFENSIVA,TRANSICION_DEFENSIVA,FASE_DEFENSIVA,TRANSICION_OFENSIVA,RONDOS,SSG,PARTIDOS_CONDICIONADOS,ABP'})()")
+check "los 9 TIPOS a la RAÍZ, en el orden EXACTO del esquema definitivo" "$ORDEN"
+check "sin capa de secciones anterior (tree-seccion)" "$(ev "!document.querySelector('[data-testid=tree-seccion]')")"
 check "el grid plano anterior YA NO existe" "$(ev "!document.querySelector('section[aria-label=\"Catálogo de tareas\"]')")"
 
 echo "=== 3 · contadores vivos (raíz = BD) ==="
@@ -96,33 +96,33 @@ const{PrismaClient}=require('@prisma/client');const p=new PrismaClient();
 p.task.count().then(c=>{console.log(c);process.exit(0)})" 2>/dev/null)
 if [ -n "$ROOTCNT" ] && [ "$ROOTCNT" = "$DBCNT" ]; then ok "contador de la raíz = tareas en BD ($ROOTCNT)"; else bad "contador raíz ($ROOTCNT) vs BD ($DBCNT)"; fi
 
-echo "=== 4 · expansión: secciones, tipos, sub-tareas y controles ==="
-ev "(()=>{const t=document.querySelector('[data-testid=tree-seccion][data-seccion=fase-defensiva] button[aria-expanded]');if(t&&t.getAttribute('aria-expanded')!=='true')t.click();return 'ok'})()" >/dev/null 2>&1
+echo "=== 4 · expansión: tipos, sub-tareas sembradas y controles ==="
+ev "(()=>{const t=document.querySelector('[data-testid=tree-tipo][data-tipo=FASE_DEFENSIVA] button[aria-expanded]');if(t&&t.getAttribute('aria-expanded')!=='true')t.click();return 'ok'})()" >/dev/null 2>&1
 sleep 0.5
-NTIPO=$(ev "[...document.querySelectorAll('[data-testid=tree-seccion][data-seccion=fase-defensiva] [data-testid=tree-tipo]')].length" | tr -d '[:space:]')
-check "FASE DEFENSIVA expandida muestra sus 5 tipos" "$([ "$NTIPO" = "5" ] && echo 1)"
+NSUB=$(ev "[...document.querySelectorAll('[data-testid=tree-tipo][data-tipo=FASE_DEFENSIVA] [data-testid=tree-subtarea]')].length" | tr -d '[:space:]')
+check "FASE DEFENSIVA expandida muestra sus 5 sub-tareas sembradas ($NSUB)" "$([ "$NSUB" = "5" ] && echo 1)"
 TOG=$(ev "(()=>{const t=document.querySelector('[data-testid=tree-tipo][data-tipo=RONDOS] button[aria-expanded]');if(!t)return 'no';const before=t.getAttribute('aria-expanded');t.click();return before})()" )
 sleep 0.5
 TOGNOW=$(ev "(()=>{const t=document.querySelector('[data-testid=tree-tipo][data-tipo=RONDOS] button[aria-expanded]');return t?t.getAttribute('aria-expanded'):'no'})()")
 [ "$TOG" = "false" ] && [ "$TOGNOW" = "true" ] && ok "tipo «Rondos» expande/collapse con toggle aria" || bad "toggle tipo Rondos ($TOG→$TOGNOW)"
 $AB eval "document.querySelector('[data-testid=tree-expand-all]').click()" >/dev/null 2>&1
 sleep 0.8
-OPENALL=$(ev "(()=>{const bs=[...document.querySelectorAll('[data-testid=tree-seccion] > div > div > button[aria-expanded]')];return bs.length===4&&bs.every(b=>b.getAttribute('aria-expanded')==='true')})()")
-check "«Expandir todo» abre las 4 secciones" "$OPENALL"
+OPENALL=$(ev "(()=>{const bs=[...document.querySelectorAll('[data-testid=tree-tipo] > div > div > button[aria-expanded]')];return bs.length===9&&bs.every(b=>b.getAttribute('aria-expanded')==='true')})()")
+check "«Expandir todo» abre los 9 tipos" "$OPENALL"
 NTIPOS=$(ev "[...document.querySelectorAll('[data-testid=tree-tipo]')].length" | tr -d '[:space:]')
-check "los 20 tipos visibles al expandir todo ($NTIPOS)" "$([ "$NTIPOS" = "20" ] && echo 1)"
+check "los 9 tipos visibles al expandir todo ($NTIPOS)" "$([ "$NTIPOS" = "9" ] && echo 1)"
 NADD=$(ev "[...document.querySelectorAll('button[data-testid^=tree-subtarea-add-]')].length" | tr -d '[:space:]')
-check "20 desplegables con «+ Añadir sub-tarea» ($NADD)" "$([ "$NADD" = "20" ] && echo 1)"
+check "9 desplegables con «+ Añadir sub-tarea» ($NADD)" "$([ "$NADD" = "9" ] && echo 1)"
 NNUEVA=$(ev "[...document.querySelectorAll('button[data-testid^=tree-tipo-nueva-]')].length" | tr -d '[:space:]')
-check "20 «+ Tarea» EXTERIORES (el árbol es el lanzador) ($NNUEVA)" "$([ "$NNUEVA" = "20" ] && echo 1)"
+check "9 «+ Tarea» EXTERIORES (el árbol es el lanzador) ($NNUEVA)" "$([ "$NNUEVA" = "9" ] && echo 1)"
 EXTVIS=$(ev "(()=>{const b=document.querySelector('button[data-testid=tree-tipo-nueva-RONDOS]');if(!b)return 'no';const r=b.getBoundingClientRect();return String(r.width>0&&r.height>0)})()")
 check "el «+ Tarea» de Rondos es EXTERIOR (visible junto al nombre)" "$EXTVIS"
 NTARJ=$(ev "document.querySelectorAll('[data-testid=tasks-tree] button[aria-label^=\"Abrir ficha de la tarea\"]').length" | tr -d '[:space:]')
 [ -n "$NTARJ" ] && [ "$NTARJ" -ge 1 ] 2>/dev/null && ok "tarjetas del catálogo colgadas del árbol ($NTARJ visibles)" || bad "sin tarjetas en el árbol"
 $AB eval "document.querySelector('[data-testid=tree-collapse-all]').click()" >/dev/null 2>&1
 sleep 0.5
-COLLAPSED=$(ev "(()=>{const bs=[...document.querySelectorAll('[data-testid=tree-seccion] > div > div > button[aria-expanded]')];return bs.length===4&&bs.every(b=>b.getAttribute('aria-expanded')==='false')})()")
-check "«Contraer todo» cierra las secciones" "$COLLAPSED"
+COLLAPSED=$(ev "(()=>{const bs=[...document.querySelectorAll('[data-testid=tree-tipo] > div > div > button[aria-expanded]')];return bs.length===9&&bs.every(b=>b.getAttribute('aria-expanded')==='false')})()")
+check "«Contraer todo» cierra los 9 tipos" "$COLLAPSED"
 EXTCOLL=$(ev "!!document.querySelector('button[data-testid=tree-tipo-nueva-RONDOS]')")
 check "colapsado: el «+ Tarea» exterior SIGUE visible (creación sin expandir)" "$EXTCOLL"
 

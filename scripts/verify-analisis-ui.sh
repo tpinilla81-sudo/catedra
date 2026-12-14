@@ -86,10 +86,10 @@ check "login completado" "$([ "$L" = "true" ] && echo 1)"
 echo "=== 2 · sidebar: «Análisis Cualitativo» + «Análisis Cuantitativo» ==="
 OLD=$(ev "Array.from(document.querySelectorAll('nav a')).some(a=>a.textContent.includes('Suite Táctica'))")
 check "la etiqueta «Suite Táctica» ya NO existe" "$([ "$OLD" = "false" ] && echo 1)"
-CUAL=$(ev "(()=>{const a=Array.from(document.querySelectorAll('nav a')).find(a=>a.textContent.includes('Análisis Cualitativo'));return a?((a.getAttribute('href')==='/dashboard/analisis-cualitativo')+'|'+(!!a.querySelector('svg'))):'no'})()")
-echo "$CUAL" | rg -q "^true\|true$" && ok "«Análisis Cualitativo» → /dashboard/analisis-cualitativo (con icono)" || bad "cualitativo ('$CUAL')"
-CUANT=$(ev "(()=>{const links=Array.from(document.querySelectorAll('nav a'));const i=links.findIndex(a=>a.textContent.includes('Análisis Cualitativo'));const n=links[i+1];return n?(n.textContent.includes('Análisis Cuantitativo')&&n.getAttribute('href')==='/dashboard/analisis-cuantitativo')+'|'+(!!n.querySelector('svg')):'no'})()")
-echo "$CUANT" | rg -q "^true\|true$" && ok "«Análisis Cuantitativo» JUSTO DEBAJO (con icono)" || bad "cuantitativo ('$CUANT')"
+CUAL=$(ev "(()=>{const a=Array.from(document.querySelectorAll('nav a')).find(a=>a.getAttribute('href')==='/dashboard/analisis-cualitativo');return a?((a.textContent.includes('Análisis'))+'|'+(!!a.querySelector('svg'))):'no'})()")
+echo "$CUAL" | rg -q "^true\|true$" && ok "«Análisis» (Cualitativo) → /dashboard/analisis-cualitativo (con icono)" || bad "cualitativo ('$CUAL')"
+CUANT=$(ev "(()=>{const a=Array.from(document.querySelectorAll('nav a')).filter(x=>x.textContent.trim()==='Análisis');return a.length===1&&a[0].getAttribute('href')==='/dashboard/analisis-cualitativo'})()")
+check "sidebar con UNA sola entrada «Análisis» (Cualitativo); Cuantitativo por URL" "$CUANT"
 
 echo "=== 3 · /dashboard/suite redirige al Análisis Cualitativo (Suite intacta) ==="
 $AB open "$BASE/dashboard/suite" >/dev/null 2>&1
@@ -98,8 +98,8 @@ sleep 1.5
 URL1=$(ev "location.pathname")
 [ "$URL1" = "/dashboard/analisis-cualitativo" ] && ok "redirección a $URL1" || bad "ruta ('$URL1')"
 check "suite-root monta" "$(ev "!!document.querySelector('[data-testid=suite-root]')")"
-NTABS=$(ev "['directo','biblioteca','plantilla','abp'].filter(t=>!!document.querySelector('[data-testid=suite-tab-'+t+']')).length")
-check "4 pestañas de la nav maestra intactas" "$([ "$NTABS" = "4" ] && echo 1)"
+NTABS=$(ev "['directo','plantilla','abp'].filter(t=>!!document.querySelector('[data-testid=suite-tab-'+t+']')).length")
+check "3 pestañas de la nav maestra intactas (directo/plantilla/abp)" "$([ "$NTABS" = "3" ] && echo 1)"
 $AB eval "document.querySelector('[data-testid=suite-crono-toggle]').click()" >/dev/null 2>&1
 sleep 2.2
 RUN=$(ev "(document.querySelector('[data-testid=suite-crono]')||{}).textContent||''")
@@ -139,7 +139,7 @@ E0=$(ev "(document.querySelector('[data-testid=editor-etapa-0]')||{}).textConten
 echo "$E0" | rg -q "Fase de Iniciación \(Benjamín y Alevín\)" && ok "etapa EXACTA del mock (Iniciación)" || bad "etapa 0 ('$E0')"
 NN3=$(ev "Object.keys(TASK_TAXONOMY_LEVEL3||{}).length" )
 NCHIPS=$(ev "document.querySelectorAll('[data-testid^=editor-nivel3-]').length")
-check "27 chips de Taxonomía Nivel 3" "$([ "$NCHIPS" = "27" ] && echo 1)"
+check "28 chips de Taxonomía Nivel 3" "$([ "$NCHIPS" = "28" ] && echo 1)"
 
 # rellenar y guardar
 $AB eval "(()=>{const inp=document.querySelector('input[placeholder^=\"Título\"]');const setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;setter.call(inp,'Tarea $UNIQ Prueba Rondos');inp.dispatchEvent(new Event('input',{bubbles:true}));return 'ok'})()" >/dev/null 2>&1
@@ -273,8 +273,8 @@ $AB eval "document.querySelector('[aria-label=\"Añadir jugador nuevo\"]').click
 waitfor "document.querySelector('#primary-position')" 12
 POOPT=$(ev "(()=>{const sel=document.querySelector('#primary-position');const o=sel&&Array.from(sel.options).find(x=>x.value==='PO');return o?o.textContent.trim():'no'})()")
 [ "$POOPT" = "PO · Pivote ofensivo" ] && ok "opción PO en el selector ($POOPT)" || bad "PO ('$POOPT')"
-PDOPT=$(ev "(()=>{const sel=document.querySelector('#primary-position');const o=sel&&Array.from(sel.options).find(x=>x.value==='DM');return o?o.textContent.trim():'no'})()")
-[ "$PDOPT" = "DM · Pivote defensivo" ] && ok "PD resuelve como DM (Pivote defensivo)" || bad "DM ('$PDOPT')"
+PDOPT=$(ev "(()=>{const sel=document.querySelector('#primary-position');const o=sel&&Array.from(sel.options).find(x=>x.value==='PD');return o?o.textContent.trim():'no'})()")
+[ "$PDOPT" = "PD · Pivote defensivo" ] && ok "PD · Pivote defensivo en el picker (PO también)" || bad "PD ('$PDOPT')"
 $AB press Escape >/dev/null 2>&1
 sleep 0.8
 CNT_POST=$(export DATABASE_URL="$DBURL"; node -e "

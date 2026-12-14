@@ -18,8 +18,6 @@ import {
   RELEVANCE_META,
 } from "@/lib/taxonomy";
 import {
-  TASK_SECCIONES,
-  TASK_SECCIONES_ARBOL,
   TASK_TIPOS,
   canonicalFamilyId,
 } from "@/lib/task-taxonomy";
@@ -161,16 +159,19 @@ export function TaskCardItem({
 }
 
 // ============================================================================
-// ÁRBOL OFICIAL — organización del míster (esquema 14-12-2026 + feedback:
-//   «falta Fase Ofensiva y Transición Defensiva» + «cambiar Organización por
-//   Fase en los 2» + «el botón de crear tareas exterior, junto a cada grupo»):
-//   ⚽ FASE OFENSIVA (5) · 🛡️ FASE DEFENSIVA (5) · 🚀 TRANSICIÓN OFENSIVA (3) ·
-//   🛑 TRANSICIÓN DEFENSIVA (3) · Rondos · SSG · Partidos condicionados ·
-//   A.B.P. — y DENTRO de cada tipo, el desplegable de SUB-TAREAS del míster
-//   con el botón «+ Añadir sub-tarea» para ir incorporándolas. El árbol es a
-//   la vez catálogo y lanzador: el botón «+ Nueva tarea» de cada tipo es
-//   EXTERIOR (siempre visible sin expandir, junto al nombre) y cada sub-tarea
-//   ofrece «+ Nueva tarea» ya clasificada (canCreate).
+// ÁRBOL OFICIAL — ORGANIZACIÓN DEFINITIVA (esquema del míster 14-12-2026:
+//   «esta es la organización definitiva, a ver cómo la plasmas»):
+//   🔥 Tareas de calentamiento / activación · ⚽ FASE OFENSIVA (Juegos de
+//   posición · posesión · progresión · finalización) · 🛑 TRANSICIÓN DEFENSIVA
+//   (Zona baja · Creación · Finalización) · 🛡️ FASE DEFENSIVA (Posicionales ·
+//   Repliegue · Presión · Basculación · Defensa del área) · 🚀 TRANSICIÓN
+//   OFENSIVA (Inicio rival · Creación · Finalización) · ⭕ Rondos · ⚔️ SSG ·
+//   🚦 Partidos condicionados · 🚩 A.B.P. — 9 TIPOS PRINCIPALES a la RAÍZ del
+//   árbol, cada uno con su desplegable de SUB-TAREAS (las 15 predefinidas del
+//   esquema se siembran como globales de la Cátedra; el botón rojo «+ Añadir
+//   sub-tarea» es el «SUB-TAREA NUEVA» del esquema) y su botón «+ Tarea»
+//   EXTERIOR (siempre visible sin expandir, junto al nombre). El árbol es a la
+//   vez catálogo y lanzador: cada sub-tarea también ofrece «+ Nueva tarea».
 // ============================================================================
 
 export type TreeCreatePreset = { tipoId?: string; subTareaId?: string };
@@ -350,8 +351,6 @@ export function TasksTree({
   onAddSubTarea?: (tipoId: string, name: string) => Promise<{ ok: boolean; error?: string }>;
   onDeleteSubTarea?: (id: string) => Promise<{ ok: boolean; error?: string }>;
 }) {
-  const secOtros = TASK_SECCIONES.find((s) => s.id === "otros");
-
   // Cada tarea cae en UN tipo oficial vía Task.family canonicalizada (en su
   // sub-tarea si la tiene) — sin clasificación reconocible → «Sin clasificar».
   const { byTipo, bySub, unclassified } = useMemo(() => {
@@ -390,14 +389,7 @@ export function TasksTree({
     const init = new Set<string>();
     // Abierto por defecto SOLO lo que tiene tareas (a golpe de vista: filas
     // compactas con conteo; el interior se abre al tocarlas).
-    for (const sec of TASK_SECCIONES_ARBOL) {
-      const conTareas = sec.tipos.some((tipo) => (byTipo.get(tipo.id)?.length ?? 0) > 0);
-      if (conTareas) init.add(`sec:${sec.id}`);
-      for (const tipo of sec.tipos) {
-        if ((byTipo.get(tipo.id)?.length ?? 0) > 0) init.add(`tipo:${tipo.id}`);
-      }
-    }
-    for (const tipo of secOtros?.tipos ?? []) {
+    for (const tipo of TASK_TIPOS) {
       if ((byTipo.get(tipo.id)?.length ?? 0) > 0) init.add(`tipo:${tipo.id}`);
     }
     if (unclassified.length > 0) init.add("unc");
@@ -415,7 +407,6 @@ export function TasksTree({
   const expandAll = () =>
     setExpanded((prev) => {
       const next = new Set(prev);
-      for (const sec of TASK_SECCIONES_ARBOL) next.add(`sec:${sec.id}`);
       for (const tipo of TASK_TIPOS) next.add(`tipo:${tipo.id}`);
       for (const st of subTareas) next.add(`sub:${st.id}`);
       if (unclassified.length > 0) next.add("unc");
@@ -460,19 +451,24 @@ export function TasksTree({
   const tipoCount = (id: string) => byTipo.get(id)?.length ?? 0;
   const hideEmpty = filtersActive;
 
-  // ---------- Rama de un TIPO principal: sub-tareas dentro + acciones ----------
-  // El «+ Nueva tarea» es EXTERIOR (feedback del míster: «el botón de crear
-  // tareas exterior, junto a cada grupo»): siempre visible junto al nombre
-  // del tipo, sin necesidad de expandir el desplegable.
-  const renderTipo = (tipo: (typeof TASK_TIPOS)[number], depth: number) => {
+  // Rama de un TIPO principal (los 9 del esquema definitivo, a la RAÍZ del
+  // árbol): sub-tareas dentro + acciones. El «+ Nueva tarea» es EXTERIOR
+  // (feedback del míster: «el botón de crear tareas exterior, junto a cada
+  // grupo»): siempre visible junto al nombre del tipo, sin expandir.
+  const renderTipo = (tipo: (typeof TASK_TIPOS)[number], emphasized = true) => {
     const tareasTipo = byTipo.get(tipo.id) ?? [];
     const subs = subsByTipo.get(tipo.id) ?? [];
-    const directas = tareasTipo.filter((t) => !t.subTareaId);
+    const subIdsVisibles = new Set(subs.map((s) => s.id));
+    // Tareas del tipo sin sub-tarea visible: las directamente sin sub-tarea +
+    // las que apuntan a una sub-tarea que no se pinta (p. ej. fuera de
+    // ámbito) — nunca se pierde una tarea del catálogo.
+    const directas = tareasTipo.filter((t) => !t.subTareaId || !subIdsVisibles.has(t.subTareaId));
     if (hideEmpty && tareasTipo.length === 0) return null;
     return (
       <div key={tipo.id} data-testid="tree-tipo" data-tipo={tipo.id}>
         <TreeBranch
-          depth={depth}
+          emphasized={emphasized}
+          depth={0}
           trailing={
             canCreate ? (
               <button
@@ -503,7 +499,7 @@ export function TasksTree({
                       key={st.id}
                       st={st}
                       tareas={bySub.get(st.id) ?? []}
-                      depth={depth + 1}
+                      depth={1}
                       open={open(`sub:${st.id}`)}
                       onToggle={() => toggle(`sub:${st.id}`)}
                       canCreate={canCreate}
@@ -605,9 +601,7 @@ export function TasksTree({
     );
   };
 
-  const allOpen =
-    TASK_SECCIONES_ARBOL.every((s) => expanded.has(`sec:${s.id}`)) &&
-    TASK_TIPOS.every((t) => expanded.has(`tipo:${t.id}`));
+  const allOpen = TASK_TIPOS.every((t) => expanded.has(`tipo:${t.id}`));
 
   return (
     <div data-testid="tasks-tree" className="space-y-2">
@@ -650,32 +644,8 @@ export function TasksTree({
           </div>
         </div>
 
-        {TASK_SECCIONES_ARBOL.map((sec) => {
-          const secN = sec.tipos.reduce((n, t) => n + tipoCount(t.id), 0);
-          if (hideEmpty && secN === 0) return null;
-          return (
-            <div key={sec.id} data-testid="tree-seccion" data-seccion={sec.id}>
-              <TreeBranch
-                emphasized
-                depth={0}
-                row={{
-                  label: `${sec.emoji} ${sec.name.toUpperCase()}`,
-                  hint: sec.hint,
-                  count: secN,
-                  open: open(`sec:${sec.id}`),
-                  onToggle: () => toggle(`sec:${sec.id}`),
-                  children: (
-                    <div className="space-y-1.5 pt-1.5">
-                      {sec.tipos.map((tipo) => renderTipo(tipo, 1))}
-                    </div>
-                  ),
-                }}
-              />
-            </div>
-          );
-        })}
-
-        {secOtros?.tipos.map((tipo) => renderTipo(tipo, 0))}
+        {/* Los 9 TIPOS PRINCIPALES del esquema definitivo, a la RAÍZ del árbol */}
+        {TASK_TIPOS.map((tipo) => renderTipo(tipo))}
 
         {unclassified.length > 0 && (
           <TreeBranch

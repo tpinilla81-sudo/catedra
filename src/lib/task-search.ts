@@ -24,9 +24,9 @@ import type { TaskCard } from "@/components/library/types";
 
 /** Todo el texto buscable de una tarea, normalizado (minúsculas, sin acentos) */
 export function taskHaystack(t: TaskCard): string {
-  // Clasificación oficial: id + nombre del TIPO + nombre de la sección (p. ej.
-  // «rondos otros tipos de tarea») y la sub-tarea del míster si la tiene, para
-  // buscar por «rondos», «fase defensiva» o el nombre de la sub-tarea.
+  // Clasificación oficial: id + nombre del TIPO (p. ej. «Rondos», «Fase
+  // Defensiva») y la sub-tarea del míster si la tiene, para buscar por
+  // «rondos», «fase defensiva» o el nombre de la sub-tarea.
   const tipoCanon = canonicalFamilyId(t.family);
   const tipoMeta = tipoCanon ? taskTipoMeta(tipoCanon) : null;
   const parts: string[] = [
@@ -34,9 +34,7 @@ export function taskHaystack(t: TaskCard): string {
     t.objective,
     t.definicionTrabajo ?? "",
     t.workComments ?? "",
-    tipoMeta
-      ? `${tipoCanon} ${tipoMeta.tipo.name} ${tipoMeta.seccion.name}`
-      : t.family ?? "",
+    tipoMeta ? `${tipoCanon} ${tipoMeta.name}` : t.family ?? "",
     t.subTareaName ?? "",
     ...t.etapasFormacion,
     ...t.rulesOfProvocation,

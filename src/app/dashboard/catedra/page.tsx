@@ -13,6 +13,7 @@ import type { LibraryData, RecipeLink, SPNode, SubTareaNode, TaskCard } from "@/
 import { requirePlatformContext } from "@/lib/session";
 import { parseAnimacionGuardada } from "@/lib/animacion-guardada";
 import { normalizeEquipment } from "@/lib/training-gear";
+import { canonicalFamilyId } from "@/lib/task-taxonomy";
 
 export const dynamic = "force-dynamic";
 
@@ -78,12 +79,16 @@ export default async function CatedraPage() {
     recipesByTask.set(l.taskId, list);
   }
 
-  const subTareaNodes: SubTareaNode[] = subTareas.map((st) => ({
-    id: st.id,
-    clubId: st.clubId,
-    family: st.family,
-    name: st.name,
-  }));
+  const subTareaNodes: SubTareaNode[] = subTareas
+    .map((st) => ({
+      id: st.id,
+      clubId: st.clubId,
+      // Familia canonicalizada EN LECTURA (ids de generaciones anteriores);
+      // si no tiene lugar en la organización definitiva, no se pinta.
+      family: canonicalFamilyId(st.family) ?? "",
+      name: st.name,
+    }))
+    .filter((st) => st.family !== "");
 
   const taskData: TaskCard[] = tasks.map((t) => ({
     id: t.id,
