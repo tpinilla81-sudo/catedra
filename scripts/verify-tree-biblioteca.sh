@@ -81,7 +81,7 @@ check "tasks-tree monta SIN pulsar nada (vista única)" "$(ev "!!document.queryS
 check "sin cuadros de estadísticas (Subprincipios/Recetas/Fases)" "$(ev "!Array.from(document.querySelectorAll('p')).some(p=>['Subprincipios','Recetas','Fases cubiertas'].includes(p.textContent.trim()))")"
 check "sin pestaña Taxonomía" "$(ev "!Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='Taxonomía'||b.textContent.trim().startsWith('Taxonomía '))")"
 check "sin pestaña Maestra" "$(ev "!Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='Maestra'||b.textContent.trim().startsWith('Maestra '))")"
-check "buscador reforzado presente (sticky)" "$(ev "!!document.querySelector('[data-testid=library-search]')")"
+check "SIN buscador (library-search fuera: «no sirven»)" "$(ev "!document.querySelector('[data-testid=library-search]')")"
 ROOT=$(ev "((document.querySelector('[data-testid=tree-root]')||{}).textContent||'').toUpperCase()")
 echo "$ROOT" | rg -q "TAREAS DE ENTRENAMIENTO EN FÚTBOL" && ok "raíz «TAREAS DE ENTRENAMIENTO EN FÚTBOL»" || bad "raíz ('$ROOT')"
 echo "$ROOT" | rg -q "9 TIPOS DE TAREA → SUB-TAREAS DENTRO DE CADA TIPO" && ok "línea raíz con la organización definitiva (9 tipos)" || bad "línea raíz de la clasificación ausente"
@@ -146,70 +146,16 @@ check "ficha (tarea sin rellenar): «Etapa — Proceso de Formación» visible a
 $AB eval "document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))" >/dev/null 2>&1
 sleep 0.8
 
-echo "=== 6 · BUSCADOR REFORZADO: multi-palabra, sin acentos, resaltado, contador ==="
-type_search() {
-  $AB eval "(()=>{const inp=document.querySelector('[data-testid=library-search]');const s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;s.call(inp,$1);inp.dispatchEvent(new Event('input',{bubbles:true}));return 'ok'})()" >/dev/null 2>&1
-}
-TITLE=$(export DATABASE_URL="$DBURL"; node -e "
-const{PrismaClient}=require('@prisma/client');const p=new PrismaClient();
-p.task.findFirst({where:{title:{contains:'Rondo'}},orderBy:{createdAt:'asc'},select:{title:true}})
-.then(r=>{console.log(r?r.title:'NONE');process.exit(0)}).catch(()=>console.log('NONE'))" 2>/dev/null)
-if [ -n "$TITLE" ] && [ "$TITLE" != "NONE" ]; then ok "tarea legacy para el buscador (${TITLE:0:36}…)"; else bad "sin tarea legacy en BD"; fi
-type_search "${TITLE@Q}"
-sleep 1.2
-check "contador de resultados visible (search-count)" "$(ev "!!document.querySelector('[data-testid=search-count]')")"
-SEARCHHIT=$(ev "(()=>{const cards=[...document.querySelectorAll('[data-testid=tasks-tree] button[aria-label^=\"Abrir ficha de la tarea\"]')];return cards.some(c=>c.getAttribute('aria-label').includes(${TITLE@Q}))})()")
-check "búsqueda auto-expande y localiza «${TITLE:0:30}…»" "$SEARCHHIT"
-check "coincidencias resaltadas con <mark>" "$(ev "document.querySelectorAll('[data-testid=search-mark]').length > 0")"
-# búsqueda por CLASIFICACIÓN: «rondos» encuentra por el tipo oficial (haystack)
-type_search "'rondos presion'"
-sleep 1.0
-BYTIPO=$(ev "(()=>{const c=document.querySelector('[data-testid=search-count]');if(!c)return 'x';const t=c.textContent;return t.includes('Sin resultados')?'0':'n'})()")
-check "el buscador ve la clasificación oficial (tipo en el heno)" "$([ "$BYTIPO" != "0" ] && [ "$BYTIPO" != "x" ] && echo 1)"
-T1=$(python3 -c "import sys;t=sys.argv[1].split();print(next((w for w in t if len(w)>=4), t[0] if t else ''))" "$TITLE" 2>/dev/null)
-O1=$(export DATABASE_URL="$DBURL"; node -e "
-const{PrismaClient}=require('@prisma/client');const p=new PrismaClient();
-p.task.findFirst({where:{title:{contains:'Rondo'}},orderBy:{createdAt:'asc'},select:{objective:true}})
-.then(r=>{const o=r?r.objective:'';const ws=o.split().map(w=>w.replace(/[.,;:()«»\"']/g,'')).filter(w=>w.length>=5);console.log(ws[0]||'conservacion');process.exit(0)}).catch(()=>console.log('conservacion'))" 2>/dev/null)
-[ -n "$T1" ] && [ -n "$O1" ] && ok "tokens multi-campo extraídos (título: $T1 · objetivo: $O1)" || bad "sin tokens para multi-palabra"
-type_search "'$T1 $O1'"
-sleep 1.0
-MWC=$(ev "(()=>{const c=document.querySelector('[data-testid=search-count]');if(!c)return 'x';const t=c.textContent;return t.includes('Sin resultados')?'0':parseInt(t,10)||'x'})()")
-[ "$MWC" != "x" ] && [ "$MWC" != "0" ] 2>/dev/null && ok "multi-palabra Y: «$T1 $O1» encuentra $MWC" || bad "multi-palabra ($MWC)"
-type_search "'$O1 $T1'"
-sleep 1.0
-MWC2=$(ev "(()=>{const c=document.querySelector('[data-testid=search-count]');if(!c)return 'x';const t=c.textContent;return t.includes('Sin resultados')?'0':parseInt(t,10)||'x'})()")
-[ "$MWC2" = "$MWC" ] 2>/dev/null && ok "orden libre: «$O1 $T1» = $MWC2 (igual)" || bad "orden libre ($MWC vs $MWC2)"
-type_search "'$T1 zzqxvv'"
-sleep 1.0
-check "token inexistente → «Sin resultados» + CTA limpiar" "$(ev "(()=>{const c=document.querySelector('[data-testid=search-count]');return c?c.textContent.includes('Sin resultados'):false})() && !!Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Limpiar búsqueda')")"
-# sin acentos: palabra ACENTUADA del propio título/objetivo buscada SIN acentos
-ACCW=$(export DATABASE_URL="$DBURL"; node -e "
-const{PrismaClient}=require('@prisma/client');const p=new PrismaClient();
-p.task.findFirst({where:{title:{contains:'Rondo'}},orderBy:{createdAt:'asc'},select:{title:true,objective:true}})
-.then(r=>{const txt=((r?r.title:'')+' '+(r&&r.objective?r.objective:''));const ws=txt.split().map(w=>w.replace(/[.,;:()«»\"'?¿]/g,'')).filter(w=>w.length>=5);const st=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'');console.log(ws.find(w=>st(w)!==w)||'');process.exit(0)}).catch(()=>console.log(''))" 2>/dev/null)
-if [ -n "$ACCW" ]; then
-  ACCS=$(python3 -c "import sys,unicodedata;print(''.join(c for c in unicodedata.normalize('NFD',sys.argv[1]) if not unicodedata.combining(c)))" "$ACCW")
-  type_search "'$ACCS'"
-  sleep 1.0
-  NOACC=$(ev "(()=>{const c=document.querySelector('[data-testid=search-count]');if(!c)return 'x';const t=c.textContent;return t.includes('Sin resultados')?'0':parseInt(t,10)||'x'})()")
-  [ "$NOACC" != "x" ] && [ "$NOACC" != "0" ] 2>/dev/null && ok "sin acentos: «$ACCS» encuentra $NOACC" || bad "búsqueda sin acentos ($NOACC)"
-else
-  type_search "'rondo'"
-  sleep 1.0
-  NOACC=$(ev "(()=>{const c=document.querySelector('[data-testid=search-count]');if(!c)return 'x';const t=c.textContent;return t.includes('Sin resultados')?'0':parseInt(t,10)||'x'})()")
-  [ "$NOACC" != "x" ] && [ "$NOACC" != "0" ] 2>/dev/null && ok "búsqueda de reserva «rondo» encuentra $NOACC (sin palabra acentuada en BD)" || bad "búsqueda de reserva ($NOACC)"
-fi
-$AB eval "document.querySelector('[data-testid=search-clear]').click()" >/dev/null 2>&1
-sleep 0.6
-check "botón ✕ vacía la búsqueda (y quita el contador)" "$(ev "document.querySelector('[data-testid=library-search]').value === '' && !document.querySelector('[data-testid=search-count]')")"
-FOC=$(ev "(()=>{document.activeElement&&document.activeElement.blur();document.dispatchEvent(new KeyboardEvent('keydown',{key:'/',bubbles:true}));return !!document.activeElement&&document.activeElement.getAttribute('data-testid')==='library-search'})()")
-check "atajo «/» enfoca el buscador" "$FOC"
-type_search "'$T1'"
-sleep 0.6
-$AB eval "document.querySelector('[data-testid=library-search]').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))" >/dev/null 2>&1
-sleep 0.5
-check "Esc vacía la búsqueda" "$(ev "document.querySelector('[data-testid=library-search]').value === '' && !document.querySelector('[data-testid=search-count]')")"
+echo "=== 6 · FUERA búsqueda y filtros: el árbol es la única interfaz (míster 15-12) ==="
+check "SIN caja de búsqueda (library-search fuera)" "$(ev "!document.querySelector('[data-testid=library-search]')")"
+check "SIN contador de resultados (search-count fuera)" "$(ev "!document.querySelector('[data-testid=search-count]')")"
+check "SIN botón limpiar búsqueda (search-clear fuera)" "$(ev "!document.querySelector('[data-testid=search-clear]')")"
+check "SIN chips de filtro por TIPO (filtro-tipos fuera)" "$(ev "!document.querySelector('[data-testid=filtro-tipos]')")"
+check "SIN select de sub-tarea de filtro (filtro-subtarea fuera)" "$(ev "!document.querySelector('[data-testid=filtro-subtarea]')")"
+check "SIN botones de origen («Cátedra»/«Mi club» como chips)" "$(ev "![...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Cátedra')&&![...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Mi club')")"
+check "sin resaltados <mark> (search-mark fuera con el buscador)" "$(ev "document.querySelectorAll('[data-testid=search-mark]').length === 0")"
+NTB=$(ev "[...document.querySelectorAll('[data-testid=tree-tipo]')].length" | tr -d '[:space:]')
+check "árbol completo SIN filtrar: los 9 tipos ($NTB)" "$([ "$NTB" = "9" ] && echo 1)"
 
 echo "=== 7 · creación desde el ÁRBOL → aterriza bajo su TIPO (Rondos) ==="
 NT0=$(export DATABASE_URL="$DBURL"; node -e "

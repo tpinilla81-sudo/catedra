@@ -4,7 +4,7 @@
 #    plasmas» · feedback 15-12: «NO PUEDE HABER SIN CLASIFICAR, AHORA MÉTELAS
 #    EN LA MÁS APROPIADA Y ELIMINA SIN CLASIFICAR, NO PUEDE EXISTIR» ·
 #    «QUITAR FILTROS DE INTENSIDAD» · «LA BÚSQUEDA TAMPOCO SI NO ES
-#    INTELIGENTE»)
+#    INTELIGENTE» · «FUERA LAS BUSQUEDAS Y FILTROS, NO SIRVEN»)
 # · 9 TIPOS PRINCIPALES a la RAÍZ del árbol, en el orden exacto del esquema:
 #   🔥 Tareas de calentamiento / activación · ⚽ FASE OFENSIVA · 🛑 TRANSICIÓN
 #   DEFENSIVA · 🛡️ FASE DEFENSIVA · 🚀 TRANSICIÓN OFENSIVA · ⭕ Rondos · ⚔️ SSG ·
@@ -17,10 +17,8 @@
 # · «SIN CLASIFICAR» NO PUEDE EXISTIR: la BD no tiene NINGUNA tarea sin family
 #   (migración 20261215000000 + escritura nunca-nula), la rama desapareció del
 #   árbol y la ficha siempre muestra un TIPO oficial
-# · FILTROS en el idioma del esquema: TIPO (los 9) → SUB-TAREA dentro del tipo
-#   → Origen; fuera Intensidad y fuera los chips de Fase
-# · BUSCADOR INTELIGENTE: sin acentos, multi-palabra, singular/plural y
-#   sinónimos de fútbol (pressing→presión, calentar→activación, rondos→rondo)
+# · FUERA la búsqueda y los filtros: SIN buscador, SIN chips de TIPO, SIN
+#   select de sub-tarea, SIN origen — el ÁRBOL es la única interfaz
 # · EDITOR: clasificación OBLIGATORIA + PRELLENADO por título (escribir
 #   «Rondo…» activa la píldora de Rondos)
 # · las tareas llevan family=<TIPO> + subTareaId · los ids legacy se
@@ -212,56 +210,19 @@ check "la ficha dice «Rondos · $SUBNAME»" "$(ev "(()=>{const ds=[...document.
 $AB key Escape >/dev/null 2>&1
 sleep 1
 
-echo "=== 7 · el buscador sigue vivo sobre el árbol nuevo ==="
-$AB find first '[data-testid=library-search]' fill "$TITULO" >/dev/null 2>&1
-sleep 1.5
-CNT=$(ev "(document.querySelector('[data-testid=search-count]')||{textContent:''}).textContent")
-check "buscador: la tarea creada aparece con contador («$CNT»)" "$(echo "$CNT" | grep -q "tarea encontrada" && echo 1)"
-check "con búsqueda activa solo queda el camino con resultados (sub-tarea visible)" "$(ev "[...document.querySelectorAll('[data-testid=tree-subtarea]')].some(s=>s.textContent.includes('$SUBNAME')&&s.textContent.includes('$TITULO'))")"
-$AB find first '[data-testid=library-search]' fill "zzqxvv" >/dev/null 2>&1
-sleep 1.5
-check "sin resultados para absurdo + botón «Limpiar búsqueda»" "$(ev "document.body.innerText.includes('Sin resultados')&&!!document.querySelector('[data-testid=search-clear]')")"
-click '[data-testid=search-clear]'
-sleep 1.5
-check "«Limpiar búsqueda» vacía el buscador" "$(ev "document.querySelector('[data-testid=library-search]').value===''")"
-
-echo "=== 7b · BUSCADOR INTELIGENTE: singular/plural y sinónimos de fútbol ==="
-$AB find first '[data-testid=library-search]' fill "rondos" >/dev/null 2>&1
-sleep 1.5
-check "plural «rondos» encuentra el singular «Rondo 6v2»" "$(ev "[...document.querySelectorAll('button[aria-label^=\"Abrir ficha de la tarea\"]')].some(b=>b.textContent.includes('Rondo 6v2'))")"
-$AB find first '[data-testid=library-search]' fill "pressing" >/dev/null 2>&1
-sleep 1.5
-check "sinónimo «pressing» encuentra «Presión alta sincronizada»" "$(ev "[...document.querySelectorAll('button[aria-label^=\"Abrir ficha de la tarea\"]')].some(b=>b.textContent.includes('Presión alta sincronizada'))")"
-$AB find first '[data-testid=library-search]' fill "calentar" >/dev/null 2>&1
-sleep 1.5
-check "sinónimo «calentar» encuentra «Activación pre-partido»" "$(ev "[...document.querySelectorAll('button[aria-label^=\"Abrir ficha de la tarea\"]')].some(b=>b.textContent.includes('Activación pre-partido'))")"
-$AB find first '[data-testid=library-search]' fill "juegos posesion" >/dev/null 2>&1
-sleep 1.5
-check "multi-palabra inteligente «juegos posesion» (sin acento) encuentra «Posesión 6v6+3»" "$(ev "[...document.querySelectorAll('button[aria-label^=\"Abrir ficha de la tarea\"]')].some(b=>b.textContent.includes('Posesión 6v6+3'))")"
-click '[data-testid=search-clear]'
-sleep 1.5
-check "buscador limpio tras las pruebas inteligentes" "$(ev "document.querySelector('[data-testid=library-search]').value===''")"
-
-echo "=== 7c · FILTROS en el idioma del esquema: TIPO → SUB-TAREA → Origen (fuera Intensidad/Fase) ==="
-NCHIPS=$(ev "[...document.querySelectorAll('[data-testid=filtro-tipos] button')].length" | tr -d '[:space:]')
-check "chips de filtro por TIPO: «Todos» + los 9 ($NCHIPS)" "$([ "$NCHIPS" = "10" ] && echo 1)"
-check "FILTRO DE INTENSIDAD FUERA («Toda intensidad» ya no existe)" "$(ev "!document.body.innerText.includes('Toda intensidad')")"
-check "FILTROS DE FASE FUERA («Todas las fases» ya no existe)" "$(ev "!document.body.innerText.includes('Todas las fases')")"
-click '[data-testid=filtro-tipo-RONDOS]'
-sleep 1
-check "filtro TIPO Rondos: solo ese tipo queda visible en el árbol" "$(ev "(()=>{const v=[...document.querySelectorAll('[data-testid=tree-tipo]')];return v.length===1&&v[0].getAttribute('data-tipo')==='RONDOS'})()")"
-check "con un tipo con sub-tareas, el select de SUB-TAREA aparece" "$(ev "(()=>{const s=document.querySelector('[data-testid=filtro-subtarea]');return !!s&&s.textContent.includes('Todas las sub-tareas')})()")"
-SUBOPT=$(ev "[...document.querySelectorAll('[data-testid=filtro-subtarea] option')].map(o=>o.textContent.trim()).join('|')" | tr -d '[:space:]')
-check "el select de sub-tarea trae la E2E del tipo Rondos" "$(echo "$SUBOPT" | grep -q "Rondos5v2" && echo 1)"
-click '[data-testid=filtro-tipo-CAL]'
-sleep 1
-check "tipo SIN sub-tareas (Calentamiento): el select NO aparece" "$(ev "!document.querySelector('[data-testid=filtro-subtarea]')")"
-check "y solo queda Calentamiento visible en el árbol" "$(ev "(()=>{const v=[...document.querySelectorAll('[data-testid=tree-tipo]')];return v.length===1&&v[0].getAttribute('data-tipo')==='CAL'})()")"
-click '[data-testid=filtro-tipo-ALL]'
-sleep 1
+echo "=== 7 · FUERA búsqueda y filtros: el árbol es la única interfaz (míster 15-12: «no sirven») ==="
+check "SIN caja de búsqueda (library-search fuera)" "$(ev "!document.querySelector('[data-testid=library-search]')")"
+check "SIN contador de resultados (search-count fuera)" "$(ev "!document.querySelector('[data-testid=search-count]')")"
+check "SIN botón limpiar búsqueda (search-clear fuera)" "$(ev "!document.querySelector('[data-testid=search-clear]')")"
+check "SIN chips de filtro por TIPO (filtro-tipos fuera)" "$(ev "!document.querySelector('[data-testid=filtro-tipos]')")"
+check "SIN select de sub-tarea de filtro (filtro-subtarea fuera)" "$(ev "!document.querySelector('[data-testid=filtro-subtarea]')")"
+check "SIN botones de origen («Cátedra»/«Mi club» como chips)" "$(ev "![...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Cátedra')&&![...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Mi club')")"
+check "FILTRO DE INTENSIDAD FUERA («Toda intensidad» no existe)" "$(ev "!document.body.innerText.includes('Toda intensidad')")"
+check "FILTROS DE FASE FUERA («Todas las fases» no existe)" "$(ev "!document.body.innerText.includes('Todas las fases')")"
 NT2=$(ev "[...document.querySelectorAll('[data-testid=tree-tipo]')].length" | tr -d '[:space:]')
-check "«Todos los tipos» restaura el árbol ($NT2 tipos)" "$([ "$NT2" = "9" ] && echo 1)"
-check "Origen: «Cátedra» y «Mi club» siguen disponibles" "$(ev "[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Cátedra')&&[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Mi club')")"
+check "el árbol entero SIN filtrar: los 9 tipos visibles ($NT2)" "$([ "$NT2" = "9" ] && echo 1)"
+NTARJ7=$(ev "document.querySelectorAll('[data-testid=tasks-tree] button[aria-label^=\"Abrir ficha de la tarea\"]').length" | tr -d '[:space:]')
+[ -n "$NTARJ7" ] && [ "$NTARJ7" -ge 1 ] 2>/dev/null && ok "sin buscador, el catálogo sigue a la vista ($NTARJ7 tarjetas en los tipos abiertos)" || bad "sin tarjetas visibles en el árbol"
 
 echo "=== 8 · NAV: UNA sola entrada «Tareas», fuera «Biblioteca» ==="
 $AB set viewport 1440 900 >/dev/null 2>&1
@@ -271,7 +232,7 @@ sleep 2
 check "/dashboard/library REDIRIGE a /dashboard/tareas (unificación)" "$(ev "location.pathname==='/dashboard/tareas' && !!document.querySelector('[data-testid=tasks-tree]')")"
 check "sin entrada «Biblioteca» en el menú lateral" "$(ev "![...document.querySelectorAll('nav a')].some(a=>a.textContent.trim()==='Biblioteca')")"
 check "«Tareas» marcada como página actual (aria-current=page)" "$(ev "[...document.querySelectorAll('nav a')].some(a=>a.textContent.trim()==='Tareas'&&a.getAttribute('aria-current')==='page')")"
-check "en desktop la sección única muestra árbol + buscador + filtros" "$(ev "!!document.querySelector('[data-testid=tasks-tree]')&&!!document.querySelector('[data-testid=library-search]')")"
+check "en desktop la sección única muestra el árbol SIN buscador ni filtros" "$(ev "!!document.querySelector('[data-testid=tasks-tree]')&&!document.querySelector('[data-testid=library-search]')&&!document.querySelector('[data-testid=filtro-tipos]')")"
 $AB set viewport 414 896 >/dev/null 2>&1
 
 echo "=== 9 · auto-limpieza REAL por UI: la BD queda igual ==="

@@ -111,13 +111,13 @@ APIN="$(echo "$UNIQS" | sed 's/^\[//;s/\]$//' | cut -d, -f1)"
 UIN="$(echo "$UNIQS" | sed 's/^\[//;s/\]$//' | cut -d, -f2)"
 check "títulos únicos en el árbol ($UIN) == títulos únicos en la API ($APIN)" "$([ -n "$UIN" ] && [ "$UIN" = "$APIN" ] && echo 1)"
 
-echo "=== 2b · SECCIÓN ÚNICA: redirección, buscador y FILTROS en el idioma del esquema ==="
-check "buscador en la misma página (library-search)" "$(ev "!!document.querySelector('[data-testid=library-search]')")"
-NCHIPS="$(ev "[...document.querySelectorAll('[data-testid=filtro-tipos] button')].length" | tr -d '[:space:]')"
-check "chips de filtro por TIPO: «Todos» + los 9 ($NCHIPS)" "$([ "$NCHIPS" = "10" ] && echo 1)"
+echo "=== 2b · SECCIÓN ÚNICA: redirección + FUERA búsqueda y filtros (míster 15-12: «no sirven») ==="
+check "SIN buscador en la página (library-search fuera)" "$(ev "!document.querySelector('[data-testid=library-search]')")"
+check "SIN chips de filtro por TIPO (filtro-tipos fuera)" "$(ev "!document.querySelector('[data-testid=filtro-tipos]')")"
+check "SIN select de sub-tarea de filtro (filtro-subtarea fuera)" "$(ev "!document.querySelector('[data-testid=filtro-subtarea]')")"
 check "FILTRO DE INTENSIDAD FUERA («Toda intensidad» ya no existe)" "$(ev "!document.body.innerText.includes('Toda intensidad')")"
 check "FILTROS DE FASE FUERA («Todas las fases» ya no existe)" "$(ev "!document.body.innerText.includes('Todas las fases')")"
-check "Origen: «Cátedra» y «Mi club» disponibles" "$(ev "[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Cátedra')&&[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Mi club')")"
+check "SIN botones de origen («Cátedra»/«Mi club» como chips)" "$(ev "![...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Cátedra')&&![...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Mi club')")"
 $AB open "$PROD/dashboard/library" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 3
@@ -144,29 +144,11 @@ $AB press Escape >/dev/null 2>&1
 sleep 1.5
 check "editor cerrado sin guardar (nada escrito en la BD)" "$(ev "!document.querySelector('[data-testid=editor-definicion-trabajo]')")"
 
-echo "=== 4 · BUSCADOR (client-side, sin escrituras) ==="
-PT1="$(ev "fetch('/api/pilar2/tasks').then(r=>r.json()).then(d=>((d.tasks||[])[0]||{}).title||'')" | python3 -c 'import sys,re;w=re.findall(r"[0-9A-Za-zÁÉÍÓÚáéíóúñÑüÜ]+",sys.stdin.read().strip());print(next((x for x in w if len(x)>=4), w[0] if w else ""))' 2>/dev/null)"
-type_search_prod() {
-  $AB eval "(()=>{const i=document.querySelector('[data-testid=library-search]');if(!i)return false;const s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;s.call(i,$1);i.dispatchEvent(new Event('input',{bubbles:true}));return true})()" >/dev/null 2>&1
-}
-type_search_prod "'$PT1'"
-sleep 2
-SC="$(ev "(()=>{const c=document.querySelector('[data-testid=search-count]');if(!c)return 'x';const t=c.textContent;return t.includes('Sin resultados')?'0':(parseInt(t,10)||'x')})()")"
-[ "$SC" != "x" ] && [ "$SC" != "0" ] 2>/dev/null && ok "búsqueda «$PT1» encuentra $SC (auto-expande el árbol)" || bad "búsqueda «$PT1» ($SC)"
-type_search_prod "'pressing'"
-sleep 2
-SCP="$(ev "(()=>{const c=document.querySelector('[data-testid=search-count]');if(!c)return 'x';const t=c.textContent;return t.includes('Sin resultados')?'0':(parseInt(t,10)||'x')})()")"
-[ "$SCP" != "x" ] && [ "$SCP" != "0" ] 2>/dev/null && ok "búsqueda inteligente: sinónimo «pressing» encuentra $SCP (presión)" || bad "sinónimo «pressing» ($SCP)"
-type_search_prod "'rondos'"
-sleep 2
-SCR="$(ev "(()=>{const c=document.querySelector('[data-testid=search-count]');if(!c)return 'x';const t=c.textContent;return t.includes('Sin resultados')?'0':(parseInt(t,10)||'x')})()")"
-[ "$SCR" != "x" ] && [ "$SCR" != "0" ] 2>/dev/null && ok "búsqueda inteligente: plural «rondos» encuentra $SCR (rondo)" || bad "plural «rondos» ($SCR)"
-type_search_prod "'zzqxvv'"
-sleep 1.5
-check "token inexistente → «Sin resultados» + botón Limpiar búsqueda" "$(ev "(()=>{const c=document.querySelector('[data-testid=search-count]');return c?c.textContent.includes('Sin resultados'):false})() && !![...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Limpiar búsqueda')")"
-$AB eval "document.querySelector('[data-testid=search-clear]').click()" >/dev/null 2>&1
-sleep 1.5
-check "botón ✕ vacía la búsqueda (árbol de nuevo en su sitio)" "$(ev "document.querySelector('[data-testid=library-search]').value === '' && !document.querySelector('[data-testid=search-count]')")"
+echo "=== 4 · SIN BUSCADOR en producción (fuera, según el míster 15-12) ==="
+check "no existe la caja de búsqueda" "$(ev "!document.querySelector('[data-testid=library-search]')")"
+check "no existe el contador de búsqueda" "$(ev "!document.querySelector('[data-testid=search-count]')")"
+check "no existe el botón limpiar búsqueda" "$(ev "!document.querySelector('[data-testid=search-clear]')")"
+check "el árbol sigue montado entero, sin filtrar (9 tipos)" "$(ev "document.querySelectorAll('[data-testid=tree-tipo]').length === 9")"
 
 echo "=== 5 · FICHA (solo lectura) + material en la pizarra si la tarea lleva herramientas ==="
 $AB find first '[data-testid=tree-expand-all]' click >/dev/null 2>&1
@@ -183,7 +165,8 @@ if [ "$EQJSON" != "NONE" ] && [ -n "$EQJSON" ]; then
   TIT="$(python3 -c "import json,sys;print(json.loads(sys.argv[1])['title'])" "$EQJSON" 2>/dev/null)"
   NEQ="$(python3 -c "import json,sys;print(json.loads(sys.argv[1])['n'])" "$EQJSON" 2>/dev/null)"
   TITJ="$(python3 -c "import json,sys;print(json.dumps(json.loads(sys.argv[1])['title']))" "$EQJSON" 2>/dev/null)"
-  type_search_prod "$TITJ"
+  # Sin buscador: se abre TODO el árbol y la tarjeta se localiza por su texto
+  $AB find first '[data-testid=tree-expand-all]' click >/dev/null 2>&1
   sleep 2
   $AB eval "(()=>{const b=[...document.querySelectorAll('button')].find(x=>(x.getAttribute('aria-label')||'').includes('Abrir ficha de la tarea')&&x.textContent.includes($TITJ));if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1
   sleep 2.5

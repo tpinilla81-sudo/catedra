@@ -1,25 +1,18 @@
 "use client";
 
 // ============================================================================
-// PILAR 1 — CATÁLOGO DE TAREAS: BUSCADOR REFORZADO + ÁRBOL OFICIAL (vista única)
+// PILAR 1 — CATÁLOGO DE TAREAS: ÁRBOL OFICIAL (vista única, SIN BUSCADOR)
 // ----------------------------------------------------------------------------
-// • Búsqueda de DEPÓSITO e INTELIGENTE: multi-palabra (Y, orden libre), sin
-//   acentos, singular/plural y sinónimos de fútbol en TODA la ficha vía
-//   task-search.ts (título, objetivo, comentarios, reglas, co-achéo,
-//   materiales, categorías Nivel 3, subprincipios, tipos, sub-tareas…).
-//   Barra sticky: siempre visible mientras se recorre el árbol, con contador
-//   de resultados, botón limpiar, atajo «/» y Esc para vaciar.
-// • Resaltado <mark> de las coincidencias en título y objetivo.
-// • Filtros de un toque EN EL IDIOMA DEL ESQUEMA DEFINITIVO: TIPO (los 9
-//   principales) → SUB-TAREA dentro del tipo → Origen (Cátedra vs. club).
-//   Fuera Intensidad (feedback del míster: «quitar filtros de intensidad, no
-//   aportan nada») y fuera los chips de Fase (el TIPO ya organiza por fase).
+// • FUERA la búsqueda y los filtros (feedback del míster 15-12-2026: «fuera
+//   las busquedas y filtros, no sirven»). El ÁRBOL es la única interfaz: los
+//   9 TIPOS DEL ESQUEMA con sus sub-tareas dentro son a la vez clasificación
+//   y camino de lectura — nada de cajas de texto ni chips por encima.
 // • TaskDetailSheet: ficha COMPLETA (espacio, carga, reglas de provocación,
 //   co-achéo, materiales) + recetas bidireccionales + trazabilidad de uso
 //   ("prescrita N veces por el motor").
 // ============================================================================
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   CalendarClock,
@@ -34,23 +27,18 @@ import {
   Network,
   PenLine,
   Ruler,
-  Search,
   Trash2,
   Users,
   Video,
-  X,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { fieldZoneLabel } from "@/lib/field-zone";
 import { equipmentChips } from "@/lib/training-gear";
 import {
-  TASK_TIPOS,
   resolveTipoId,
   taskLevel3Meta,
   taskTipoMeta,
 } from "@/lib/task-taxonomy";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -79,13 +67,12 @@ import {
   RELEVANCE_META,
 } from "@/lib/taxonomy";
 import type { LibraryData, TaskCard } from "@/components/library/types";
-import { taskHaystack, taskMatches, queryTokens } from "@/lib/task-search";
 import { seleccionarAnimacion } from "@/lib/animaciones-ejercicio";
 import { PizarraAnimada } from "@/components/library/pizarra-animada";
 import { TasksTree, type TreeCreatePreset } from "@/components/library/tasks-tree";
 import { useToast } from "@/hooks/use-toast";
 
-// ---------- Vista única: buscador reforzado + árbol oficial ----------
+// ---------- Vista única: árbol oficial (sin buscador ni filtros) ----------
 
 export function TasksTab({
   data,
@@ -110,196 +97,19 @@ export function TasksTab({
   onAddSubTarea?: (tipoId: string, name: string) => Promise<{ ok: boolean; error?: string }>;
   onDeleteSubTarea?: (id: string) => Promise<{ ok: boolean; error?: string }>;
 }) {
-  const [q, setQ] = useState("");
-  // Filtros EN EL IDIOMA DE LA ORGANIZACIÓN DEFINITIVA: TIPO (los 9) →
-  // SUB-TAREA dentro del tipo → Origen. La intensidad desaparece («no aporta
-  // nada» — feedback del míster) y los chips de Fase también (el TIPO ya
-  // organiza por fase: no dos filtros para lo mismo).
-  const [tipo, setTipo] = useState("ALL");
-  const [subTareaF, setSubTareaF] = useState("ALL");
-  const [origin, setOrigin] = useState<"ALL" | "cathedral" | "club">("ALL");
-  const searchRef = useRef<HTMLInputElement>(null);
-
-  // Atajo «/»: enfoca el buscador desde cualquier punto de la Biblioteca
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
-      const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) {
-        return;
-      }
-      e.preventDefault();
-      searchRef.current?.focus();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  // Con cualquier filtro activo el árbol se auto-expande (hojas con resultados)
-  const tokens = useMemo(() => queryTokens(q), [q]);
-  const filtersActive =
-    tokens.length > 0 || tipo !== "ALL" || subTareaF !== "ALL" || origin !== "ALL";
-
-  // Sub-tareas visibles del TIPO activo (para el filtro dependiente): si el
-  // tipo no tiene sub-tareas (Rondos, SSG, CAL…), el select ni se muestra.
-  const subsDelTipoFiltro = useMemo(
-    () => (tipo === "ALL" ? [] : data.subTareas.filter((st) => st.family === tipo)),
-    [data.subTareas, tipo],
-  );
-
-  // BUSCADOR REFORZADO: cada palabra debe aparecer en ALGÚN campo de la ficha
-  // completa (título, objetivo, comentarios, reglas, co-achéo, materiales,
-  // categorías Nivel 3, subprincipios, tipos, sub-tareas…) — sin acentos,
-  // orden libre, singular/plural y sinónimos de fútbol.
-  const filtered = useMemo(() => {
-    return data.tasks.filter((t) => {
-      if (tipo !== "ALL" && resolveTipoId(t.family, t.title, t.objective) !== tipo) return false;
-      if (subTareaF !== "ALL" && t.subTareaId !== subTareaF) return false;
-      if (origin === "cathedral" && t.clubId !== null) return false;
-      if (origin === "club" && t.clubId === null) return false;
-      if (tokens.length > 0 && !taskMatches(taskHaystack(t), tokens)) return false;
-      return true;
-    });
-  }, [data.tasks, data.subTareas, tokens, tipo, subTareaF, origin]);
-
-  const chip = (active: boolean) =>
-    `shrink-0 min-h-[44px] px-3.5 py-2 rounded-full border text-sm font-bold transition ${
-      active
-        ? "bg-brand-600/15 border-emerald-500/50 text-brand-600"
-        : "bg-white border-cream-border text-[#5d7263] hover:text-[#2a4630]"
-    }`;
-
+  // Catálogo COMPLETO, siempre entero: sin búsqueda ni filtros — el ÁRBOL con
+  // los 9 tipos y sus sub-tareas es la única interfaz (feedback del míster
+  // 15-12-2026: «fuera las busquedas y filtros, no sirven»). Con el catálogo
+  // vacío, CTA de creación directa.
   return (
     <div className="space-y-4">
-      {/* Búsqueda REFORZADA — barra fija mientras se recorre el árbol */}
-      <div className="sticky top-0 z-20 -mx-4 px-4 pt-1 pb-2.5 -mt-1 bg-white/95 backdrop-blur border-b border-cream-border/70">
-        <div className="relative">
-          <Search
-            className="w-4 h-4 text-[#6c8070] absolute left-3.5 top-1/2 -translate-y-1/2"
-            aria-hidden
-          />
-          <Input
-            ref={searchRef}
-            data-testid="library-search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && q) {
-                e.stopPropagation();
-                setQ("");
-              }
-            }}
-            placeholder="Buscar tarea, objetivo, material, categoría…"
-            aria-label="Buscar en toda la ficha: título, objetivo, reglas, materiales, categorías y subprincipios (pulsa / para ir aquí)"
-            title="Búsqueda inteligente: mira TODA la ficha, sin acentos, singular/plural y sinónimos · pulsa / para buscar"
-            className="min-h-[48px] pl-10 pr-11 rounded-2xl bg-white border-cream-border text-peel placeholder:text-[#6c8070]"
-          />
-          {q !== "" && (
-            <button
-              type="button"
-              data-testid="search-clear"
-              onClick={() => setQ("")}
-              aria-label="Limpiar búsqueda"
-              title="Limpiar búsqueda"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-cream border border-cream-border-strong text-[#5d7263] hover:text-[#2a4630] flex items-center justify-center transition"
-            >
-              <X className="w-4 h-4" aria-hidden />
-            </button>
-          )}
-        </div>
-        {tokens.length > 0 && (
-          <p data-testid="search-count" className="mt-1.5 px-1 text-[11px] font-bold text-[#6c8070]">
-            {filtered.length === 0
-              ? `Sin resultados para «${q.trim()}»`
-              : `${filtered.length} ${filtered.length === 1 ? "tarea encontrada" : "tareas encontradas"} para «${q.trim()}»`}
-            <span className="font-semibold text-[#8a9a8d]">
-              {" "}
-              · búsqueda inteligente: sin acentos, singular/plural y sinónimos
-            </span>
-          </p>
-        )}
-      </div>
-
-      {/* Filtros: TIPO (los 9 del esquema definitivo — el filtro que faltaba) */}
-      <div
-        className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-        data-testid="filtro-tipos"
-      >
-        <button onClick={() => setTipo("ALL")} aria-pressed={tipo === "ALL"} className={chip(tipo === "ALL")} data-testid="filtro-tipo-ALL">
-          Todos los tipos
-        </button>
-        {TASK_TIPOS.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => {
-              setTipo(t.id);
-              setSubTareaF("ALL");
-            }}
-            aria-pressed={tipo === t.id}
-            className={chip(tipo === t.id)}
-            title={`${t.name} — ${t.hint}`}
-            data-testid={`filtro-tipo-${t.id}`}
-          >
-            <span aria-hidden className="mr-1">{t.emoji}</span>
-            {t.short}
-          </button>
-        ))}
-      </div>
-
-      {/* Filtros: SUB-TAREA dentro del tipo (aparece solo si el tipo tiene)
-          + origen (Cátedra global vs. club) */}
-      <div className="flex gap-2 items-center overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-        {tipo !== "ALL" && subsDelTipoFiltro.length > 0 && (
-          <select
-            value={subTareaF}
-            onChange={(e) => setSubTareaF(e.target.value)}
-            aria-label="Filtrar por sub-tarea dentro del tipo"
-            data-testid="filtro-subtarea"
-            className="shrink-0 min-h-[44px] rounded-full border border-cream-border bg-white px-3.5 text-sm font-bold text-[#3d5844] focus:outline-none focus:border-brand-500"
-          >
-            <option value="ALL">Todas las sub-tareas</option>
-            {subsDelTipoFiltro.map((st) => (
-              <option key={st.id} value={st.id}>
-                {st.name}
-              </option>
-            ))}
-          </select>
-        )}
-        <button
-          onClick={() => setOrigin("cathedral")}
-          aria-pressed={origin === "cathedral"}
-          className={chip(origin === "cathedral")}
-        >
-          Cátedra
-        </button>
-        <button onClick={() => setOrigin("club")} aria-pressed={origin === "club"} className={chip(origin === "club")}>
-          Mi club
-        </button>
-      </div>
-
-      {/* ÁRBOL OFICIAL (esquema definitivo): 9 tipos principales → sub-tareas → tareas */}
-      {filtered.length === 0 && tokens.length > 0 ? (
+      {data.tasks.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-cream-border px-6 py-10 text-center">
           <p className="text-[#6c8070]">
-            Sin resultados para «{q.trim()}». El buscador mira TODA la ficha — título, objetivo,
-            reglas, materiales, categorías Nivel 3 y subprincipios — sin acentos.{" "}
-            <span className="text-[#5d7263]">Prueba con menos palabras.</span>
-          </p>
-          <Button
-            variant="outline"
-            onClick={() => setQ("")}
-            className="mt-4 min-h-[44px] rounded-2xl border-cream-border-strong bg-cream text-[#2a4630] font-black"
-          >
-            Limpiar búsqueda
-          </Button>
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-cream-border px-6 py-10 text-center">
-          <p className="text-[#6c8070]">
-            No hay tareas con estos filtros.{" "}
+            Aún no hay tareas en el catálogo.{" "}
             {canWrite ? (
               <span className="text-[#5d7263]">
-                Crea una nueva con el botón «+ Tarea» de la cabecera.
+                Crea la primera con el botón «+ Tarea» de la clasificación.
               </span>
             ) : (
               <span className="text-[#5d7263]">
@@ -318,11 +128,9 @@ export function TasksTab({
         </div>
       ) : (
         <TasksTree
-          tasks={filtered}
+          tasks={data.tasks}
           subTareas={data.subTareas}
           onOpenTask={onOpenTask}
-          filtersActive={filtersActive}
-          tokens={tokens}
           canCreate={canWrite}
           onCreateTask={onCreateTask}
           onAddSubTarea={onAddSubTarea}

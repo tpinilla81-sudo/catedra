@@ -87,7 +87,8 @@ echo "=== 4 · el vídeo (mini pizarra de la tarjeta) dibuja el material ==="
 $AB open "$BASE/dashboard/tareas" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 2
-buscar() { $AB find first "[data-testid=library-search]" fill "$1" >/dev/null 2>&1; sleep 1.2; }
+# Sin buscador (fuera por el míster 15-12): «Expandir todo» deja el catálogo entero a la vista
+buscar() { $AB eval "(()=>{const b=document.querySelector('[data-testid=tree-expand-all]');if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1; sleep 1.2; }
 buscar "$TITULO"
 CARD="(() => { const b=[...document.querySelectorAll('button')].find(x=>x.textContent.includes('$TITULO')); if(!b) return null; return b; })()"
 check "tarjeta de la tarea visible en el árbol" "$(ev "[...document.querySelectorAll('button')].some(x=>x.textContent.includes('$TITULO'))")"

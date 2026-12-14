@@ -22,40 +22,15 @@ import {
   resolveTipoId,
 } from "@/lib/task-taxonomy";
 import type { SubTareaNode, TaskCard } from "@/components/library/types";
-import { highlightRanges } from "@/lib/task-search";
 import { seleccionarAnimacion } from "@/lib/animaciones-ejercicio";
 import { PizarraAnimada } from "@/components/library/pizarra-animada";
-
-export function Marked({ text, tokens }: { text: string; tokens: string[] }) {
-  const ranges = useMemo(() => highlightRanges(text, tokens), [text, tokens]);
-  if (ranges.length === 0) return <>{text}</>;
-  const out: React.ReactNode[] = [];
-  let cursor = 0;
-  for (const [s, e] of ranges) {
-    if (s > cursor) out.push(text.slice(cursor, s));
-    out.push(
-      <mark
-        key={`${s}-${e}`}
-        className="rounded-[4px] bg-[#ffe9a8] px-0.5 text-[#2a4630]"
-        data-testid="search-mark"
-      >
-        {text.slice(s, e)}
-      </mark>,
-    );
-    cursor = e;
-  }
-  if (cursor < text.length) out.push(text.slice(cursor));
-  return <>{out}</>;
-}
 
 export function TaskCardItem({
   task,
   onOpen,
-  tokens = [],
 }: {
   task: TaskCard;
   onOpen: (t: TaskCard) => void;
-  tokens?: string[];
 }) {
   const origin = task.clubId === null ? ORIGIN_META.cathedral : ORIGIN_META.club;
   const intensity = INTENSITY_META[task.intensity] ?? INTENSITY_META.MEDIUM;
@@ -70,7 +45,7 @@ export function TaskCardItem({
     >
       <div className="flex items-start justify-between gap-2">
         <p className="font-bold text-peel leading-snug">
-          <Marked text={task.title} tokens={tokens} />
+          {task.title}
         </p>
         <span
           className={`shrink-0 rounded-lg border px-1.5 py-0.5 text-[10px] font-black ${origin.chip}`}
@@ -81,7 +56,7 @@ export function TaskCardItem({
       </div>
 
       <p className="text-sm text-[#5d7263] mt-1 line-clamp-2 leading-snug">
-        <Marked text={task.objective} tokens={tokens} />
+        {task.objective}
       </p>
 
       <div className="mt-2.5">
@@ -248,7 +223,6 @@ function SubTareaBranch({
   onDelete,
   onCreateTask,
   onOpenTask,
-  tokens,
 }: {
   st: SubTareaNode;
   tareas: TaskCard[];
@@ -259,7 +233,6 @@ function SubTareaBranch({
   onDelete?: (id: string) => void;
   onCreateTask?: (preset?: TreeCreatePreset) => void;
   onOpenTask: (t: TaskCard) => void;
-  tokens: string[];
 }) {
   return (
     <div
@@ -305,7 +278,7 @@ function SubTareaBranch({
           {tareas.length > 0 ? (
             <div className="grid grid-cols-1 gap-2.5 pt-1 lg:grid-cols-2 xl:grid-cols-3">
               {tareas.map((t) => (
-                <TaskCardItem key={`${st.id}:${t.id}`} task={t} onOpen={onOpenTask} tokens={tokens} />
+                <TaskCardItem key={`${st.id}:${t.id}`} task={t} onOpen={onOpenTask} />
               ))}
             </div>
           ) : (
@@ -333,8 +306,6 @@ export function TasksTree({
   tasks,
   subTareas = [],
   onOpenTask,
-  filtersActive,
-  tokens = [],
   canCreate = false,
   onCreateTask,
   onAddSubTarea,
@@ -343,8 +314,6 @@ export function TasksTree({
   tasks: TaskCard[];
   subTareas?: SubTareaNode[];
   onOpenTask: (t: TaskCard) => void;
-  filtersActive: boolean;
-  tokens?: string[];
   /** RBAC de presentación (el guard real vive en las Server Actions) */
   canCreate?: boolean;
   onCreateTask?: (preset?: TreeCreatePreset) => void;
@@ -442,9 +411,7 @@ export function TasksTree({
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const open = (id: string) => filtersActive || expanded.has(id);
-  const tipoCount = (id: string) => byTipo.get(id)?.length ?? 0;
-  const hideEmpty = filtersActive;
+  const open = (id: string) => expanded.has(id);
 
   // Rama de un TIPO principal (los 9 del esquema definitivo, a la RAÍZ del
   // árbol): sub-tareas dentro + acciones. El «+ Nueva tarea» es EXTERIOR
@@ -458,7 +425,6 @@ export function TasksTree({
     // las que apuntan a una sub-tarea que no se pinta (p. ej. fuera de
     // ámbito) — nunca se pierde una tarea del catálogo.
     const directas = tareasTipo.filter((t) => !t.subTareaId || !subIdsVisibles.has(t.subTareaId));
-    if (hideEmpty && tareasTipo.length === 0) return null;
     return (
       <div key={tipo.id} data-testid="tree-tipo" data-tipo={tipo.id}>
         <TreeBranch
@@ -488,7 +454,6 @@ export function TasksTree({
             children: (
               <div className="space-y-1.5 pt-1.5 pb-1">
                 {subs
-                  .filter((st) => !hideEmpty || (bySub.get(st.id)?.length ?? 0) > 0)
                   .map((st) => (
                     <SubTareaBranch
                       key={st.id}
@@ -505,7 +470,6 @@ export function TasksTree({
                       }
                       onCreateTask={onCreateTask}
                       onOpenTask={onOpenTask}
-                      tokens={tokens}
                     />
                   ))}
 
@@ -516,7 +480,7 @@ export function TasksTree({
                     </p>
                     <div className="grid grid-cols-1 gap-2.5 pt-1.5 pb-1 lg:grid-cols-2 xl:grid-cols-3">
                       {directas.map((t) => (
-                        <TaskCardItem key={t.id} task={t} onOpen={onOpenTask} tokens={tokens} />
+                        <TaskCardItem key={t.id} task={t} onOpen={onOpenTask} />
                       ))}
                     </div>
                   </div>
@@ -644,7 +608,7 @@ export function TasksTree({
 
         {tasks.length === 0 && (
           <p className="px-2 py-6 text-center text-sm font-semibold text-[#6c8070]">
-            No hay tareas con estos filtros.
+            Aún no hay tareas en el catálogo.
           </p>
         )}
       </div>
