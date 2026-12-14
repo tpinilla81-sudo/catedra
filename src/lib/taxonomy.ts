@@ -387,14 +387,14 @@ export const PHASE_META: Record<
   { label: string; icon: LucideIcon; chip: string; solid: string; desc: string }
 > = {
   OFFENSIVE: {
-    label: "Organización Ofensiva",
+    label: "Fase Ofensiva",
     icon: Swords,
     chip: "bg-brand-600/15 text-brand-600 border-brand-600/40",
     solid: "text-brand-600",
     desc: "Ataque posicional: creación y ocupación de espacios con el balón.",
   },
   DEFENSIVE: {
-    label: "Organización Defensiva",
+    label: "Fase Defensiva",
     icon: Shield,
     chip: "bg-sky-500/15 text-[#0369a1] border-sky-500/40",
     solid: "text-[#0369a1]",

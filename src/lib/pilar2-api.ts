@@ -34,7 +34,7 @@ import { FIELD_ZONE_DEFAULT, FIELD_ZONE_VALUES } from "@/lib/field-zone";
 import { normalizeEquipment } from "@/lib/training-gear";
 import { ETAPAS_FORMACION, TASK_FAMILY_IDS, TASK_TAXONOMY_LEVEL3, canonicalFamilyId, deriveLevel3Ids } from "@/lib/task-taxonomy";
 
-/** Ids de los 12 tipos principales para el mensaje de error del API */
+/** Ids de los 20 tipos principales para el mensaje de error del API */
 const FAMILY_IDS_LIST = [...TASK_FAMILY_IDS].join(", ");
 
 type DbT = ReturnType<typeof createTenantClient>;
@@ -429,7 +429,7 @@ export function taskJSON(row: TaskWithRecipes) {
     id: row.id,
     clubId: row.clubId,
     title: row.title,
-    // TIPO principal oficial vigente (12 tipos del esquema del míster): los
+    // TIPO principal oficial vigente (20 tipos: 4 fases del juego + formas): los
     // ids legacy se canonicalizan EN LECTURA; null si aún está sin clasificar
     family: canonicalFamilyId(row.family),
     // Sub-tarea del míster dentro del tipo (TaskSubTarea)

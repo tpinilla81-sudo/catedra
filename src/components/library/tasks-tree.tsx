@@ -161,12 +161,16 @@ export function TaskCardItem({
 }
 
 // ============================================================================
-// ÁRBOL OFICIAL — organización del míster (esquema 14-12-2026):
-//   FASE DEFENSIVA (5 tipos) · TRANSICIÓN OFENSIVA (3 zonas) · Rondos · SSG ·
-//   Partidos condicionados · A.B.P. — y DENTRO de cada tipo, el desplegable
-//   de SUB-TAREAS del míster con el botón «+ Añadir sub-tarea» para ir
-//   incorporándolas. El árbol es a la vez catálogo y lanzador: cada tipo y
-//   cada sub-tarea ofrecen «+ Nueva tarea» ya clasificada (canCreate).
+// ÁRBOL OFICIAL — organización del míster (esquema 14-12-2026 + feedback:
+//   «falta Fase Ofensiva y Transición Defensiva» + «cambiar Organización por
+//   Fase en los 2» + «el botón de crear tareas exterior, junto a cada grupo»):
+//   ⚽ FASE OFENSIVA (5) · 🛡️ FASE DEFENSIVA (5) · 🚀 TRANSICIÓN OFENSIVA (3) ·
+//   🛑 TRANSICIÓN DEFENSIVA (3) · Rondos · SSG · Partidos condicionados ·
+//   A.B.P. — y DENTRO de cada tipo, el desplegable de SUB-TAREAS del míster
+//   con el botón «+ Añadir sub-tarea» para ir incorporándolas. El árbol es a
+//   la vez catálogo y lanzador: el botón «+ Nueva tarea» de cada tipo es
+//   EXTERIOR (siempre visible sin expandir, junto al nombre) y cada sub-tarea
+//   ofrece «+ Nueva tarea» ya clasificada (canCreate).
 // ============================================================================
 
 export type TreeCreatePreset = { tipoId?: string; subTareaId?: string };
@@ -184,42 +188,49 @@ function TreeBranch({
   row,
   depth,
   emphasized,
+  trailing,
 }: {
   row: TreeRow;
   depth: number;
   emphasized?: boolean;
+  /** Acción EXTRA al lado del desplegable (fuera del botón plegable): el
+   *  «+ Tarea» exterior de cada tipo — visible sin expandir el grupo. */
+  trailing?: React.ReactNode;
 }) {
   return (
     <div className={depth > 0 ? "ml-3 border-l-2 border-cream-border/70 pl-2.5" : ""}>
-      <button
-        onClick={row.onToggle}
-        aria-expanded={row.open}
-        title={row.hint}
-        className={`group flex w-full items-center gap-2 rounded-2xl px-2.5 py-2 min-h-[44px] text-left transition ${
-          row.open ? "bg-cream-dark/50" : "hover:bg-cream-dark/30"
-        }`}
-      >
-        {row.open ? (
-          <ChevronDown className="w-4 h-4 shrink-0 text-[#6c8070]" aria-hidden />
-        ) : (
-          <ChevronRight className="w-4 h-4 shrink-0 text-[#6c8070]" aria-hidden />
-        )}
-        <span
-          className={`truncate ${
-            emphasized
-              ? "text-[13px] font-black text-[#2a4630]"
-              : "text-sm font-bold text-[#3d5844]"
+      <div className="flex items-stretch gap-0.5">
+        <button
+          onClick={row.onToggle}
+          aria-expanded={row.open}
+          title={row.hint}
+          className={`group flex min-w-0 flex-1 items-center gap-2 rounded-2xl px-2.5 py-2 min-h-[44px] text-left transition ${
+            row.open ? "bg-cream-dark/50" : "hover:bg-cream-dark/30"
           }`}
         >
-          {row.label}
-        </span>
-        <span
-          className="ml-auto shrink-0 rounded-md bg-white border border-cream-border px-1.5 py-0.5 text-[10px] font-black text-[#3d5844]"
-          aria-label={`${row.count} tareas`}
-        >
-          {row.count}
-        </span>
-      </button>
+          {row.open ? (
+            <ChevronDown className="w-4 h-4 shrink-0 text-[#6c8070]" aria-hidden />
+          ) : (
+            <ChevronRight className="w-4 h-4 shrink-0 text-[#6c8070]" aria-hidden />
+          )}
+          <span
+            className={`truncate ${
+              emphasized
+                ? "text-[13px] font-black text-[#2a4630]"
+                : "text-sm font-bold text-[#3d5844]"
+            }`}
+          >
+            {row.label}
+          </span>
+          <span
+            className="ml-auto shrink-0 rounded-md bg-white border border-cream-border px-1.5 py-0.5 text-[10px] font-black text-[#3d5844]"
+            aria-label={`${row.count} tareas`}
+          >
+            {row.count}
+          </span>
+        </button>
+        {trailing}
+      </div>
       {row.open && row.children}
     </div>
   );
@@ -450,6 +461,9 @@ export function TasksTree({
   const hideEmpty = filtersActive;
 
   // ---------- Rama de un TIPO principal: sub-tareas dentro + acciones ----------
+  // El «+ Nueva tarea» es EXTERIOR (feedback del míster: «el botón de crear
+  // tareas exterior, junto a cada grupo»): siempre visible junto al nombre
+  // del tipo, sin necesidad de expandir el desplegable.
   const renderTipo = (tipo: (typeof TASK_TIPOS)[number], depth: number) => {
     const tareasTipo = byTipo.get(tipo.id) ?? [];
     const subs = subsByTipo.get(tipo.id) ?? [];
@@ -459,6 +473,21 @@ export function TasksTree({
       <div key={tipo.id} data-testid="tree-tipo" data-tipo={tipo.id}>
         <TreeBranch
           depth={depth}
+          trailing={
+            canCreate ? (
+              <button
+                type="button"
+                data-testid={`tree-tipo-nueva-${tipo.id}`}
+                onClick={() => onCreateTask?.({ tipoId: tipo.id })}
+                aria-label={`Nueva tarea en ${tipo.name}`}
+                title={`Nueva tarea en ${tipo.name}`}
+                className="shrink-0 rounded-2xl border border-brand-500/50 bg-brand-600/10 px-2.5 inline-flex items-center justify-center gap-1 text-[11px] font-black text-brand-700 hover:bg-brand-600/20 transition"
+              >
+                <Plus className="w-4 h-4" aria-hidden />
+                <span aria-hidden className="hidden md:inline">Tarea</span>
+              </button>
+            ) : undefined
+          }
           row={{
             label: `${tipo.emoji} ${tipo.name.toUpperCase()}`,
             hint: tipo.hint,
@@ -566,14 +595,6 @@ export function TasksTree({
                         <Plus className="w-4 h-4" aria-hidden /> Añadir sub-tarea
                       </button>
                     )}
-                    <button
-                      type="button"
-                      data-testid={`tree-tipo-nueva-${tipo.id}`}
-                      onClick={() => onCreateTask?.({ tipoId: tipo.id })}
-                      className="w-full rounded-2xl border border-dashed border-brand-500/50 bg-brand-600/5 px-3 py-2 min-h-[40px] text-[12px] font-bold text-brand-700 hover:bg-brand-600/10 transition inline-flex items-center justify-center gap-1.5"
-                    >
-                      <Plus className="w-4 h-4" aria-hidden /> Nueva tarea en {tipo.name}
-                    </button>
                   </div>
                 )}
               </div>

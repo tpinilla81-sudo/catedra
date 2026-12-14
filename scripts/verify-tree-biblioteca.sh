@@ -1,9 +1,10 @@
 #!/bin/bash
 # E2E UI LOCAL — SECCIÓN TAREAS: ÁRBOL OFICIAL NUEVO + BUSCADOR REFORZADO
-#   [ TAREAS DE ENTRENAMIENTO EN FÚTBOL ] → FASE DEFENSIVA (5 tipos) ·
-#   TRANSICIÓN OFENSIVA (3 zonas) · Rondos · SSG · Partidos condicionados ·
-#   A.B.P. — y DENTRO de cada tipo el desplegable de SUB-TAREAS del míster con
-#   «+ Añadir sub-tarea» y «+ Nueva tarea» (esquema 14-12-2026)
+#   [ TAREAS DE ENTRENAMIENTO EN FÚTBOL ] → ⚽ FASE OFENSIVA (5) · 🛡️ FASE
+#   DEFENSIVA (5) · 🚀 TRANSICIÓN OFENSIVA (3) · 🛑 TRANSICIÓN DEFENSIVA (3) ·
+#   Rondos · SSG · Partidos condicionados · A.B.P. — y DENTRO de cada tipo el
+#   desplegable de SUB-TAREAS del míster con «+ Añadir sub-tarea» y el «+
+#   Tarea» EXTERIOR junto al nombre (feedback 14-12-2026; esquema 14-12-2026)
 # · SIN pestañas ni cuadros de estadísticas — el árbol ES la vista única
 # · BUSCADOR REFORZADO: multi-palabra Y orden libre, sin acentos, en TODA la
 #   ficha (task-search.ts) · barra sticky · contador · ✕ · atajo «/» · Esc ·
@@ -81,9 +82,11 @@ check "sin pestaña Maestra" "$(ev "!Array.from(document.querySelectorAll('butto
 check "buscador reforzado presente (sticky)" "$(ev "!!document.querySelector('[data-testid=library-search]')")"
 ROOT=$(ev "((document.querySelector('[data-testid=tree-root]')||{}).textContent||'').toUpperCase()")
 echo "$ROOT" | rg -q "TAREAS DE ENTRENAMIENTO EN FÚTBOL" && ok "raíz «TAREAS DE ENTRENAMIENTO EN FÚTBOL»" || bad "raíz ('$ROOT')"
-echo "$ROOT" | rg -q "12 TIPOS DE TAREA → SUB-TAREAS DENTRO DE CADA TIPO" && ok "línea raíz con la clasificación oficial nueva" || bad "línea raíz de la clasificación ausente"
+echo "$ROOT" | rg -q "20 TIPOS DE TAREA → SUB-TAREAS DENTRO DE CADA TIPO" && ok "línea raíz con la clasificación oficial nueva (20 tipos)" || bad "línea raíz de la clasificación ausente"
+check "sección «FASE OFENSIVA» (5 tipos · faltaba en el esquema)" "$(ev "!!document.querySelector('[data-testid=tree-seccion][data-seccion=fase-ofensiva]')")"
 check "sección «FASE DEFENSIVA» (5 tipos)" "$(ev "!!document.querySelector('[data-testid=tree-seccion][data-seccion=fase-defensiva]')")"
 check "sección «TRANSICIÓN OFENSIVA» (3 zonas)" "$(ev "!!document.querySelector('[data-testid=tree-seccion][data-seccion=transicion-ofensiva]')")"
+check "sección «TRANSICIÓN DEFENSIVA» (3 tipos · faltaba en el esquema)" "$(ev "!!document.querySelector('[data-testid=tree-seccion][data-seccion=transicion-defensiva]')")"
 check "el grid plano anterior YA NO existe" "$(ev "!document.querySelector('section[aria-label=\"Catálogo de tareas\"]')")"
 
 echo "=== 3 · contadores vivos (raíz = BD) ==="
@@ -104,20 +107,24 @@ TOGNOW=$(ev "(()=>{const t=document.querySelector('[data-testid=tree-tipo][data-
 [ "$TOG" = "false" ] && [ "$TOGNOW" = "true" ] && ok "tipo «Rondos» expande/collapse con toggle aria" || bad "toggle tipo Rondos ($TOG→$TOGNOW)"
 $AB eval "document.querySelector('[data-testid=tree-expand-all]').click()" >/dev/null 2>&1
 sleep 0.8
-OPENALL=$(ev "(()=>{const bs=[...document.querySelectorAll('[data-testid=tree-seccion] > div > button[aria-expanded]')];return bs.length===2&&bs.every(b=>b.getAttribute('aria-expanded')==='true')})()")
-check "«Expandir todo» abre las 2 secciones" "$OPENALL"
+OPENALL=$(ev "(()=>{const bs=[...document.querySelectorAll('[data-testid=tree-seccion] > div > div > button[aria-expanded]')];return bs.length===4&&bs.every(b=>b.getAttribute('aria-expanded')==='true')})()")
+check "«Expandir todo» abre las 4 secciones" "$OPENALL"
 NTIPOS=$(ev "[...document.querySelectorAll('[data-testid=tree-tipo]')].length" | tr -d '[:space:]')
-check "los 12 tipos visibles al expandir todo ($NTIPOS)" "$([ "$NTIPOS" = "12" ] && echo 1)"
+check "los 20 tipos visibles al expandir todo ($NTIPOS)" "$([ "$NTIPOS" = "20" ] && echo 1)"
 NADD=$(ev "[...document.querySelectorAll('button[data-testid^=tree-subtarea-add-]')].length" | tr -d '[:space:]')
-check "12 desplegables con «+ Añadir sub-tarea» ($NADD)" "$([ "$NADD" = "12" ] && echo 1)"
+check "20 desplegables con «+ Añadir sub-tarea» ($NADD)" "$([ "$NADD" = "20" ] && echo 1)"
 NNUEVA=$(ev "[...document.querySelectorAll('button[data-testid^=tree-tipo-nueva-]')].length" | tr -d '[:space:]')
-check "12 «+ Nueva tarea» (el árbol es el lanzador) ($NNUEVA)" "$([ "$NNUEVA" = "12" ] && echo 1)"
+check "20 «+ Tarea» EXTERIORES (el árbol es el lanzador) ($NNUEVA)" "$([ "$NNUEVA" = "20" ] && echo 1)"
+EXTVIS=$(ev "(()=>{const b=document.querySelector('button[data-testid=tree-tipo-nueva-RONDOS]');if(!b)return 'no';const r=b.getBoundingClientRect();return String(r.width>0&&r.height>0)})()")
+check "el «+ Tarea» de Rondos es EXTERIOR (visible junto al nombre)" "$EXTVIS"
 NTARJ=$(ev "document.querySelectorAll('[data-testid=tasks-tree] button[aria-label^=\"Abrir ficha de la tarea\"]').length" | tr -d '[:space:]')
 [ -n "$NTARJ" ] && [ "$NTARJ" -ge 1 ] 2>/dev/null && ok "tarjetas del catálogo colgadas del árbol ($NTARJ visibles)" || bad "sin tarjetas en el árbol"
 $AB eval "document.querySelector('[data-testid=tree-collapse-all]').click()" >/dev/null 2>&1
 sleep 0.5
-COLLAPSED=$(ev "(()=>{const bs=[...document.querySelectorAll('[data-testid=tree-seccion] > div > button[aria-expanded]')];const ts=[...document.querySelectorAll('[data-testid=tree-tipo] > div > button[aria-expanded]')];return bs.length===2&&bs.every(b=>b.getAttribute('aria-expanded')==='false')})()")
+COLLAPSED=$(ev "(()=>{const bs=[...document.querySelectorAll('[data-testid=tree-seccion] > div > div > button[aria-expanded]')];return bs.length===4&&bs.every(b=>b.getAttribute('aria-expanded')==='false')})()")
 check "«Contraer todo» cierra las secciones" "$COLLAPSED"
+EXTCOLL=$(ev "!!document.querySelector('button[data-testid=tree-tipo-nueva-RONDOS]')")
+check "colapsado: el «+ Tarea» exterior SIGUE visible (creación sin expandir)" "$EXTCOLL"
 
 echo "=== 5 · tareas sin familia colgadas de SIN CLASIFICAR + ficha abrible ==="
 UNC=$(ev "(()=>{const b=[...document.querySelectorAll('[data-testid=tasks-tree] button')].find(x=>x.textContent.includes('SIN CLASIFICAR'));const s=b&&b.querySelector('span[aria-label\$=\" tareas\"]');return s?s.getAttribute('aria-label').replace(/[^0-9]/g,''):'no'})()")
@@ -125,9 +132,9 @@ echo "  · SIN CLASIFICAR en el árbol = $UNC · BD = $DBCNT"
 check "el nodo SIN CLASIFICAR muestra el conteo REAL (BD)" "$([ "$UNC" != "no" ] && [ "$UNC" = "$DBCNT" ] && echo 1)"
 $AB eval "(()=>{const b=[...document.querySelectorAll('[data-testid=tasks-tree] button')].find(x=>x.textContent.includes('SIN CLASIFICAR'));if(b){b.click();return 'ok'}return 'no'})()" >/dev/null 2>&1
 sleep 0.6
-NTARJ_UNC=$(ev "(()=>{const b=[...document.querySelectorAll('[data-testid=tasks-tree] button')].find(x=>x.textContent.includes('SIN CLASIFICAR'));const grid=b&&b.parentElement.querySelector('div[class*=grid]');return grid?grid.querySelectorAll('button[aria-label^=\"Abrir ficha de la tarea\"]').length:-1})()")
+NTARJ_UNC=$(ev "(()=>{const b=[...document.querySelectorAll('[data-testid=tasks-tree] button')].find(x=>x.textContent.includes('SIN CLASIFICAR'));const grid=b&&b.parentElement.parentElement.querySelector('div[class*=grid]');return grid?grid.querySelectorAll('button[aria-label^=\"Abrir ficha de la tarea\"]').length:-1})()")
 [ -n "$NTARJ_UNC" ] && [ "$NTARJ_UNC" -ge 1 ] 2>/dev/null && ok "tareas sin familia colgadas de SIN CLASIFICAR ($NTARJ_UNC visibles)" || bad "sin tarjetas bajo SIN CLASIFICAR ($NTARJ_UNC)"
-$AB eval "(()=>{const b=[...document.querySelectorAll('[data-testid=tasks-tree] button')].find(x=>x.textContent.includes('SIN CLASIFICAR'));const card=b&&b.parentElement.querySelector('button[aria-label^=\"Abrir ficha de la tarea\"]');if(card){card.click();return 'ok'}return 'no'})()" >/dev/null 2>&1
+$AB eval "(()=>{const b=[...document.querySelectorAll('[data-testid=tasks-tree] button')].find(x=>x.textContent.includes('SIN CLASIFICAR'));const card=b&&b.parentElement.parentElement.querySelector('button[aria-label^=\"Abrir ficha de la tarea\"]');if(card){card.click();return 'ok'}return 'no'})()" >/dev/null 2>&1
 DET_OPEN=$(waitfor "document.querySelector('[data-testid=task-detail-comentarios], [data-slot=sheet-content]')" 10; echo $?)
 check "ficha de la tarea abre desde el árbol" "$([ "$DET_OPEN" = "0" ] && echo 1)"
 check "ficha: MetaBox «CLASIFICACIÓN» con «Sin clasificar»" "$(ev "(()=>{const ds=[...document.querySelectorAll('[role=dialog]')];const d=ds[ds.length-1];return !!d&&d.textContent.toUpperCase().includes('CLASIFICACIÓN')&&d.textContent.includes('Sin clasificar')})()")"
@@ -173,10 +180,23 @@ MWC2=$(ev "(()=>{const c=document.querySelector('[data-testid=search-count]');if
 type_search "'$T1 zzqxvv'"
 sleep 1.0
 check "token inexistente → «Sin resultados» + CTA limpiar" "$(ev "(()=>{const c=document.querySelector('[data-testid=search-count]');return c?c.textContent.includes('Sin resultados'):false})() && !!Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Limpiar búsqueda')")"
-type_search "'organizacion'"
-sleep 1.0
-NOACC=$(ev "(()=>{const c=document.querySelector('[data-testid=search-count]');if(!c)return 'x';const t=c.textContent;return t.includes('Sin resultados')?'0':parseInt(t,10)||'x'})()")
-[ "$NOACC" != "x" ] && [ "$NOACC" != "0" ] 2>/dev/null && ok "sin acentos: «organizacion» encuentra $NOACC" || bad "búsqueda sin acentos ($NOACC)"
+# sin acentos: palabra ACENTUADA del propio título/objetivo buscada SIN acentos
+ACCW=$(export DATABASE_URL="$DBURL"; node -e "
+const{PrismaClient}=require('@prisma/client');const p=new PrismaClient();
+p.task.findFirst({where:{title:{contains:'Rondo'}},orderBy:{createdAt:'asc'},select:{title:true,objective:true}})
+.then(r=>{const txt=((r?r.title:'')+' '+(r&&r.objective?r.objective:''));const ws=txt.split().map(w=>w.replace(/[.,;:()«»\"'?¿]/g,'')).filter(w=>w.length>=5);const st=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'');console.log(ws.find(w=>st(w)!==w)||'');process.exit(0)}).catch(()=>console.log(''))" 2>/dev/null)
+if [ -n "$ACCW" ]; then
+  ACCS=$(python3 -c "import sys,unicodedata;print(''.join(c for c in unicodedata.normalize('NFD',sys.argv[1]) if not unicodedata.combining(c)))" "$ACCW")
+  type_search "'$ACCS'"
+  sleep 1.0
+  NOACC=$(ev "(()=>{const c=document.querySelector('[data-testid=search-count]');if(!c)return 'x';const t=c.textContent;return t.includes('Sin resultados')?'0':parseInt(t,10)||'x'})()")
+  [ "$NOACC" != "x" ] && [ "$NOACC" != "0" ] 2>/dev/null && ok "sin acentos: «$ACCS» encuentra $NOACC" || bad "búsqueda sin acentos ($NOACC)"
+else
+  type_search "'rondo'"
+  sleep 1.0
+  NOACC=$(ev "(()=>{const c=document.querySelector('[data-testid=search-count]');if(!c)return 'x';const t=c.textContent;return t.includes('Sin resultados')?'0':parseInt(t,10)||'x'})()")
+  [ "$NOACC" != "x" ] && [ "$NOACC" != "0" ] 2>/dev/null && ok "búsqueda de reserva «rondo» encuentra $NOACC (sin palabra acentuada en BD)" || bad "búsqueda de reserva ($NOACC)"
+fi
 $AB eval "document.querySelector('[data-testid=search-clear]').click()" >/dev/null 2>&1
 sleep 0.6
 check "botón ✕ vacía la búsqueda (y quita el contador)" "$(ev "document.querySelector('[data-testid=library-search]').value === '' && !document.querySelector('[data-testid=search-count]')")"
@@ -210,7 +230,7 @@ ev "(()=>{const b=document.querySelector('button[data-testid=tree-tipo-nueva-RON
 waitfor "document.querySelector('[data-testid=editor-seccion-trabajo]')" 15
 $AB eval "(()=>{const inp=document.querySelector('input[placeholder^=\"Título\"]');const s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;s.call(inp,'Tarea $UNIQ Árbol');inp.dispatchEvent(new Event('input',{bubbles:true}));return 'ok'})()" >/dev/null 2>&1
 $AB eval "(()=>{const ta=document.querySelector('[data-testid=editor-para-que-sirve]');const s=Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set;s.call(ta,'Prueba E2E del árbol $UNIQ: rondo 4v2 con comodines.');ta.dispatchEvent(new Event('input',{bubbles:true}));return 'ok'})()" >/dev/null 2>&1
-$AB eval "(()=>{const sc=document.querySelector('[data-slot=sheet-content]');const b=sc&&Array.from(sc.querySelectorAll('button[aria-pressed]')).find(x=>x.textContent.includes('Organización Ofensiva'));if(b){b.click();return 'ok'}return 'nofase'})()" >/dev/null 2>&1
+$AB eval "(()=>{const sc=document.querySelector('[data-slot=sheet-content]');const b=sc&&Array.from(sc.querySelectorAll('button[aria-pressed]')).find(x=>x.textContent.includes('Fase Ofensiva'));if(b){b.click();return 'ok'}return 'nofase'})()" >/dev/null 2>&1
 FAMON=$(ev "(()=>{const b=document.querySelector('[data-testid=editor-family-RONDOS]');return !!b&&b.getAttribute('aria-pressed')==='true'})()")
 check "editor: TIPO «Rondos» YA marcado (preset desde el árbol)" "$FAMON"
 $AB eval "(()=>{const ta=document.querySelector('[data-testid=editor-definicion-trabajo]');if(!ta)return 'nofield';const s=Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set;s.call(ta,'Definición E2E $UNIQ: rondo de conservación con triple orientación.');ta.dispatchEvent(new Event('input',{bubbles:true}));return 'ok'})()" >/dev/null 2>&1

@@ -1,16 +1,21 @@
 #!/bin/bash
-# E2E UI LOCAL — SECCIÓN TAREAS · NUEVA ORGANIZACIÓN DEL MÍSTER (esquema 14-12-2026)
-#   «ahora tareas tiene otra organizacion» + «La clasificación tiene 9 tipos de
-#    tarea principales y cada una de ellas debe tener un desplegable con un
-#    botón de añadir sub-tarea para ir incorporando.»
-# · el esquema dibuja 12 TIPOS PRINCIPALES: FASE DEFENSIVA (Posicionales ·
-#   Repliegue · Presión · Basculación · Defensa del área), TRANSICIÓN OFENSIVA
-#   (Zona de inicio rival · Zona de creación · Zona de finalización) y las
-#   formas de siempre (Rondos · SSG · Partidos condicionados · A.B.P.)
+# E2E UI LOCAL — SECCIÓN TAREAS · NUEVA ORGANIZACIÓN DEL MÍSTER (esquema
+#   14-12-2026 + feedback: «falta Fase Ofensiva y Transición Defensiva»,
+#   «cambiar Organización por Fase en los 2» y «botón de crear tareas
+#   exterior, junto a cada grupo»)
+# · 20 TIPOS PRINCIPALES en 4 FASES DEL JUEGO + las formas de siempre:
+#   ⚽ FASE OFENSIVA (Ataque posicional · Construcción · Circulación ·
+#     Ampliación · Finalización) · 🛡️ FASE DEFENSIVA (Posicionales · Repliegue
+#     · Presión · Basculación · Defensa del área) · 🚀 TRANSICIÓN OFENSIVA
+#     (Zona de inicio rival · Zona de creación · Zona de finalización) ·
+#     🛑 TRANSICIÓN DEFENSIVA (Pressing tras pérdida · Reequilibrio ·
+#     Reorganización defensiva) · Rondos · SSG · Partidos condicionados · A.B.P.
 # · el árbol es catálogo Y lanzador: cada tipo tiene el desplegable con sus
-#   sub-tareas + «+ Añadir sub-tarea» (rojo) + «+ Nueva tarea» (verde)
+#   sub-tareas + «+ Añadir sub-tarea» (rojo) y el botón «+ Tarea» (verde)
+#   EXTERIOR, junto al nombre del tipo, visible SIN expandir
 # · las sub-tareas se guardan en BD (TaskSubTarea) y las tareas llevan
-#   family=<TIPO> + subTareaId
+#   family=<TIPO> + subTareaId · la fase del juego se marca como «Fase
+#   Ofensiva» (ya no «Organización Ofensiva»)
 # · round-trip completo: sub-tarea en Rondos → tarea creada DENTRO de la
 #   sub-tarea → BD family=RONDOS + subTareaId → árbol +1 → ficha muestra la
 #   clasificación → limpieza real por UI → BD igual (tareas y sub-tareas)
@@ -72,23 +77,25 @@ S_ANTES=$(ev "fetch('/api/pilar2/tasks').then(r=>r.json()).then(d=>d.count)")
 ANTES=$(echo "$S_ANTES" | tr -d '[:space:]')
 SUBS_ANTES=$(node scripts/familia-dbcheck.mjs subs RONDOS | tr -d '[:space:]')
 check "árbol oficial presente (tree-root)" "$(ev "!!document.querySelector('[data-testid=tree-root]')")"
-check "línea raíz: «12 tipos de tarea → sub-tareas dentro de cada tipo»" "$(ev "document.querySelector('[data-testid=tree-root]').innerText.includes('12 tipos de tarea → sub-tareas dentro de cada tipo')")"
+check "línea raíz: «20 tipos de tarea → sub-tareas dentro de cada tipo»" "$(ev "document.querySelector('[data-testid=tree-root]').innerText.includes('20 tipos de tarea → sub-tareas dentro de cada tipo')")"
+check "SECCIÓN «FASE OFENSIVA» presente (faltaba en el esquema)" "$(ev "!!document.querySelector('[data-testid=tree-seccion][data-seccion=fase-ofensiva]')")"
 check "SECCIÓN «FASE DEFENSIVA» presente" "$(ev "!!document.querySelector('[data-testid=tree-seccion][data-seccion=fase-defensiva]')")"
 check "SECCIÓN «TRANSICIÓN OFENSIVA» presente" "$(ev "!!document.querySelector('[data-testid=tree-seccion][data-seccion=transicion-ofensiva]')")"
+check "SECCIÓN «TRANSICIÓN DEFENSIVA» presente (faltaba en el esquema)" "$(ev "!!document.querySelector('[data-testid=tree-seccion][data-seccion=transicion-defensiva]')")"
 $AB find first '[data-testid=tree-expand-all]' click >/dev/null 2>&1
 sleep 1.5
 NTIPOS=$(ev "[...document.querySelectorAll('[data-testid=tree-tipo]')].length" | tr -d '[:space:]')
-check "los 12 TIPOS principales del esquema en el árbol (hay $NTIPOS)" "$([ "$NTIPOS" = "12" ] && echo 1)"
-TODOS=$(ev "(()=>{const ids=['DEF_POSICIONALES','DEF_REPLIEGUE','DEF_PRESION','DEF_BASCULACION','DEF_DEFENSA_AREA','TRA_INICIO_RIVAL','TRA_CREACION','TRA_FINALIZACION','RONDOS','SSG','PARTIDOS_CONDICIONADOS','ABP'];return ids.every(x=>!!document.querySelector('[data-testid=tree-tipo][data-tipo='+x+']'))})()")
-check "los 12 ids exactos del esquema (5 DEF + 3 TRA + Rondos/SSG/Partidos/ABP)" "$([ "$TODOS" = "true" ] && echo 1)"
-ETIQ=$(ev "(()=>{const t=document.body.innerText.toUpperCase();return ['TAREAS POSICIONALES','TAREAS DE REPLIEGUE','TAREAS DE PRESIÓN','TAREAS DE BASCULACIÓN DEFENSIVA','TAREAS DE DEFENSA DEL ÁREA','ZONA DE INICIO RIVAL','ZONA DE CREACIÓN','ZONA DE FINALIZACIÓN','RONDOS','TAREAS EN ESPACIOS REDUCIDOS (SSG)','PARTIDOS CONDICIONADOS','TAREAS PARA A.B.P.'].every(x=>t.includes(x))})()")
-check "las 12 etiquetas literales del esquema (renderizadas)" "$([ "$ETIQ" = "true" ] && echo 1)"
+check "los 20 TIPOS principales del esquema en el árbol (hay $NTIPOS)" "$([ "$NTIPOS" = "20" ] && echo 1)"
+TODOS=$(ev "(()=>{const ids=['OF_POSICIONALES','OF_CONSTRUCCION','OF_CIRCULACION','OF_AMPLIACION','OF_FINALIZACION','DEF_POSICIONALES','DEF_REPLIEGUE','DEF_PRESION','DEF_BASCULACION','DEF_DEFENSA_AREA','TRA_INICIO_RIVAL','TRA_CREACION','TRA_FINALIZACION','TD_PRESSING','TD_REEQUILIBRIO','TD_REORGANIZACION','RONDOS','SSG','PARTIDOS_CONDICIONADOS','ABP'];return ids.every(x=>!!document.querySelector('[data-testid=tree-tipo][data-tipo='+x+']'))})()")
+check "los 20 ids exactos (5 OF + 5 DEF + 3 TRA + 3 TD + Rondos/SSG/Partidos/ABP)" "$([ "$TODOS" = "true" ] && echo 1)"
+ETIQ=$(ev "(()=>{const t=document.body.innerText.toUpperCase();return ['TAREAS DE ATAQUE POSICIONAL','TAREAS DE CONSTRUCCIÓN','TAREAS DE CIRCULACIÓN','TAREAS DE AMPLIACIÓN','TAREAS DE FINALIZACIÓN','TAREAS POSICIONALES','TAREAS DE REPLIEGUE','TAREAS DE PRESIÓN','TAREAS DE BASCULACIÓN DEFENSIVA','TAREAS DE DEFENSA DEL ÁREA','ZONA DE INICIO RIVAL','ZONA DE CREACIÓN','ZONA DE FINALIZACIÓN','TAREAS DE PRESSING TRAS PÉRDIDA','TAREAS DE REEQUILIBRIO','TAREAS DE REORGANIZACIÓN DEFENSIVA','RONDOS','TAREAS EN ESPACIOS REDUCIDOS (SSG)','PARTIDOS CONDICIONADOS','TAREAS PARA A.B.P.'].every(x=>t.includes(x))})()")
+check "las 20 etiquetas literales (renderizadas)" "$([ "$ETIQ" = "true" ] && echo 1)"
 check "sin rastro del taxón anterior («7 formas integradas o globales»)" "$(ev "!document.body.innerText.includes('7 formas integradas o globales')")"
 check "sin rastro del lanzador de chips antiguo (factory-clasificacion)" "$(ev "!document.querySelector('[data-testid=factory-clasificacion]')")"
 ADDN=$(ev "[...document.querySelectorAll('button[data-testid^=tree-subtarea-add-]')].length" | tr -d '[:space:]')
-check "cada tipo tiene su «+ Añadir sub-tarea» ($ADDN)" "$([ "$ADDN" = "12" ] && echo 1)"
+check "cada tipo tiene su «+ Añadir sub-tarea» ($ADDN)" "$([ "$ADDN" = "20" ] && echo 1)"
 NUEVAN=$(ev "[...document.querySelectorAll('button[data-testid^=tree-tipo-nueva-]')].length" | tr -d '[:space:]')
-check "cada tipo tiene su «+ Nueva tarea» ($NUEVAN)" "$([ "$NUEVAN" = "12" ] && echo 1)"
+check "cada tipo tiene su «+ Tarea» EXTERIOR ($NUEVAN)" "$([ "$NUEVAN" = "20" ] && echo 1)"
 check "descriptores al tooltip del tipo (hint, no en pantalla)" "$(ev "(()=>{const b=document.querySelector('[data-testid=tree-tipo][data-tipo=RONDOS] button');return !!b&&(b.getAttribute('title')||'').includes('Circulación y presión en círculo')})()")"
 ROOTN=$(ev "((document.querySelector('[data-testid=tree-root-sub]')||{textContent:''}).textContent.match(/(\\d+) tareas? en el catálogo/)||[])[1]" | tr -d '[:space:]')
 check "contador del árbol ($ROOTN) = tareas del tenant ($ANTES)" "$([ -n "$ROOTN" ] && [ "$ROOTN" = "$ANTES" ] && echo 1)"
@@ -100,13 +107,16 @@ else
   check "sin rama «SIN CLASIFICAR» cuando nada queda fuera" "$(ev "![...document.querySelectorAll('[data-testid=tree-root] button')].some(x=>x.textContent.includes('SIN CLASIFICAR'))")"
 fi
 
-echo "=== 3 · el árbol es LANZADOR: «+ Nueva tarea» abre el editor YA clasificado ==="
+echo "=== 3 · el botón CREAR es EXTERIOR y el árbol es LANZADOR ==="
+$AB find first '[data-testid=tree-collapse-all]' click >/dev/null 2>&1
+sleep 0.8
+check "«+ Tarea» exterior junto al tipo, visible SIN expandir (todo colapsado)" "$(ev "!!document.querySelector('button[data-testid=tree-tipo-nueva-RONDOS]')")"
 click 'button[data-testid=tree-tipo-nueva-RONDOS]'
 sleep 2
-check "editor abierto desde el árbol" "$(ev "!!document.querySelector('[data-testid=editor-definicion-trabajo]')")"
-check "sección «CLASIFICACIÓN PRINCIPAL (12 TIPOS DE TAREA…» en el editor" "$(ev "document.body.innerText.toUpperCase().includes('CLASIFICACIÓN PRINCIPAL (12 TIPOS DE TAREA')")"
+check "editor abierto desde el botón exterior (sin expandir el tipo)" "$(ev "!!document.querySelector('[data-testid=editor-definicion-trabajo]')")"
+check "sección «CLASIFICACIÓN PRINCIPAL (20 TIPOS DE TAREA…» en el editor" "$(ev "document.body.innerText.toUpperCase().includes('CLASIFICACIÓN PRINCIPAL (20 TIPOS DE TAREA')")"
 PILLS=$(ev "[...document.querySelectorAll('[data-testid=editor-family] button[data-testid^=editor-family-]')].length" | tr -d '[:space:]')
-check "las 12 píldoras de TIPO en el editor ($PILLS)" "$([ "$PILLS" = "12" ] && echo 1)"
+check "las 20 píldoras de TIPO en el editor ($PILLS)" "$([ "$PILLS" = "20" ] && echo 1)"
 check "píldora «Rondos» ACTIVA en el editor (bg-brand-600)" "$(ev "(()=>{const b=document.querySelector('[data-testid=editor-family-RONDOS]');return !!b&&b.className.includes('bg-brand-600')&&b.className.includes('text-white')})()")"
 check "«Clasificada como: Rondos» visible" "$(ev "(document.querySelector('[data-testid=editor-family-current]')||{textContent:''}).textContent.includes('Rondos')")"
 check "select «Sub-tarea dentro del tipo» presente (— Sin sub-tarea —)" "$(ev "(document.querySelector('[data-testid=editor-subtarea]')||{textContent:''}).textContent.includes('Sin sub-tarea')")"
@@ -119,6 +129,8 @@ sleep 1
 check "editor cerrado sin guardar" "$(ev "!document.querySelector('[data-testid=editor-definicion-trabajo]')")"
 
 echo "=== 4 · SUB-TAREA: alta desde el desplegable del tipo (el «SUB-TAREA NUEVA» rojo) ==="
+ev "(()=>{const t=document.querySelector('[data-testid=tree-tipo][data-tipo=RONDOS] button[aria-expanded]');if(t&&t.getAttribute('aria-expanded')!=='true')t.click();return 'ok'})()" >/dev/null 2>&1
+sleep 0.6
 click 'button[data-testid=tree-subtarea-add-RONDOS]'
 sleep 0.5
 check "aparece el input con el nombre de la nueva sub-tarea" "$(ev "!!document.querySelector('input[data-testid=tree-subtarea-input-RONDOS]')")"
@@ -144,7 +156,7 @@ SELVAL=$(ev "(document.querySelector('[data-testid=editor-subtarea]')||{value:''
 check "el select ya trae la sub-tarea elegida" "$([ "$SELVAL" = "$SUBID" ] && echo 1)"
 $AB find first 'input[placeholder^="Título"]' fill "$TITULO" >/dev/null 2>&1
 $AB find first "#editor-para-que-sirve" fill "Rondo 5v2 de pases orientados para validar tipos y sub-tareas." >/dev/null 2>&1
-ev "(()=>{const ds=[...document.querySelectorAll('[role=dialog]')];const d=ds[ds.length-1];if(!d)return 'no';const b=[...d.querySelectorAll('button')].find(x=>x.textContent.trim()==='Organización Ofensiva');if(!b)return 'no2';b.click();return 'ok'})()" >/dev/null 2>&1
+ev "(()=>{const ds=[...document.querySelectorAll('[role=dialog]')];const d=ds[ds.length-1];if(!d)return 'no';const b=[...d.querySelectorAll('button')].find(x=>x.textContent.trim()==='Fase Ofensiva');if(!b)return 'no2';b.click();return 'ok'})()" >/dev/null 2>&1
 sleep 0.4
 ev "(()=>{const ds=[...document.querySelectorAll('[role=dialog]')];const d=ds[ds.length-1];if(!d)return 'no';const b=[...d.querySelectorAll('button')].find(x=>x.textContent.trim()==='Crear tarea');if(!b)return 'no2';b.click();return 'ok'})()" >/dev/null 2>&1
 sleep 4

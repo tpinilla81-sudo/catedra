@@ -145,10 +145,10 @@ check "27 chips de Taxonomía Nivel 3" "$([ "$NCHIPS" = "27" ] && echo 1)"
 $AB eval "(()=>{const inp=document.querySelector('input[placeholder^=\"Título\"]');const setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;setter.call(inp,'Tarea $UNIQ Prueba Rondos');inp.dispatchEvent(new Event('input',{bubbles:true}));return 'ok'})()" >/dev/null 2>&1
 $AB eval "(()=>{const ta=document.querySelector('[data-testid=editor-para-que-sirve]');const s=Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set;s.call(ta,'Automatizar el $UNIQ: objetivo de la prueba E2E del editor.');ta.dispatchEvent(new Event('input',{bubbles:true}));return 'ok'})()" >/dev/null 2>&1
 $AB eval "(()=>{const ta=document.querySelector('[data-testid=editor-comentarios]');const s=Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set;s.call(ta,'Comentarios del $UNIQ: variación con comodines y 2 toques por jugador.');ta.dispatchEvent(new Event('input',{bubbles:true}));return 'ok'})()" >/dev/null 2>&1
-# fase del juego (dentro del sheet, botón aria-pressed «Organización Ofensiva»)
-$AB eval "(()=>{const sc=document.querySelector('[data-slot=sheet-content]');const b=sc&&Array.from(sc.querySelectorAll('button[aria-pressed]')).find(x=>x.textContent.includes('Organización Ofensiva'));if(b){b.click();return 'ok'}return 'nofase'})()" >/dev/null 2>&1
-# familia Nivel 2 (regresión: sigue ahí)
-$AB eval "document.querySelector('[data-testid=editor-family-TEC_PASE_CONTROL]').click()" >/dev/null 2>&1
+# fase del juego (dentro del sheet, botón aria-pressed «Fase Ofensiva»)
+$AB eval "(()=>{const sc=document.querySelector('[data-slot=sheet-content]');const b=sc&&Array.from(sc.querySelectorAll('button[aria-pressed]')).find(x=>x.textContent.includes('Fase Ofensiva'));if(b){b.click();return 'ok'}return 'nofase'})()" >/dev/null 2>&1
+# tipo oficial (regresión: sigue ahí) — «Rondos» en la clasificación principal
+$AB eval "document.querySelector('[data-testid=editor-family-RONDOS]').click()" >/dev/null 2>&1
 # 2 etapas (0 y 2) — UNA por eval: los clics síncronos en bloque sufren el
 # stale-closure de React (cada onClick lee el draft de SU render) y el último
 # tapa a los demás.
@@ -188,7 +188,7 @@ try:
         "Fase de Perfeccionamiento (Cadete y Juvenil 1º año)",
     ], f"etapas: {t['etapasFormacion']}"
     assert t["nivel3Ids"] == ["fis_velocidad", "psi_confianza", "int_rondos"], f"nivel3 (orden del mock): {t['nivel3Ids']}"
-    assert t["family"] == "TEC_PASE_CONTROL", f"family: {t['family']}"
+    assert t["family"] == "RONDOS", f"family: {t['family']}"
     print("campos OK: objective + workComments + 2 etapas + 3 nivel3 (orden mock) + familia")
 except Exception as e:
     print(f"FALLO BD: {e}")

@@ -600,7 +600,7 @@ export function TaskEditor({
           })}
         </div>
 
-        {/* ---------- CLASIFICACIÓN PRINCIPAL: 12 tipos del esquema del míster ---------- */}
+        {/* ---------- CLASIFICACIÓN PRINCIPAL: 20 tipos del esquema del míster (4 fases + formas) ---------- */}
         <SectionTitle>
           Clasificación principal ({TASK_TIPOS.length} tipos de tarea · sub-tareas dentro de cada
           tipo · opcional)
