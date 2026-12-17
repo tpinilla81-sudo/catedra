@@ -18,8 +18,10 @@ import {
   RELEVANCE_META,
 } from "@/lib/taxonomy";
 import {
+  PLANIFICACION_METODOLOGICA,
   TASK_TIPOS,
   resolveTipoId,
+  type MethodologyNode,
 } from "@/lib/task-taxonomy";
 import type { SubTareaNode, TaskCard } from "@/components/library/types";
 import { seleccionarAnimacion } from "@/lib/animaciones-ejercicio";
@@ -133,22 +135,6 @@ export function TaskCardItem({
   );
 }
 
-// ============================================================================
-// ÁRBOL OFICIAL — ORGANIZACIÓN DEFINITIVA (esquema del míster 14-12-2026:
-//   «esta es la organización definitiva, a ver cómo la plasmas»):
-//   🔥 Tareas de calentamiento / activación · ⚽ FASE OFENSIVA (Juegos de
-//   posición · posesión · progresión · finalización) · 🛑 TRANSICIÓN DEFENSIVA
-//   (Zona baja · Creación · Finalización) · 🛡️ FASE DEFENSIVA (Posicionales ·
-//   Repliegue · Presión · Basculación · Defensa del área) · 🚀 TRANSICIÓN
-//   OFENSIVA (Inicio rival · Creación · Finalización) · ⭕ Rondos · ⚔️ SSG ·
-//   🚦 Partidos condicionados · 🚩 A.B.P. — 9 TIPOS PRINCIPALES a la RAÍZ del
-//   árbol, cada uno con su desplegable de SUB-TAREAS (las 15 predefinidas del
-//   esquema se siembran como globales de la Cátedra; el botón rojo «+ Añadir
-//   sub-tarea» es el «SUB-TAREA NUEVA» del esquema) y su botón «+ Tarea»
-//   EXTERIOR (siempre visible sin expandir, junto al nombre). El árbol es a la
-//   vez catálogo y lanzador: cada sub-tarea también ofrece «+ Nueva tarea».
-// ============================================================================
-
 export type TreeCreatePreset = { tipoId?: string; subTareaId?: string };
 
 type TreeRow = {
@@ -169,8 +155,6 @@ function TreeBranch({
   row: TreeRow;
   depth: number;
   emphasized?: boolean;
-  /** Acción EXTRA al lado del desplegable (fuera del botón plegable): el
-   *  «+ Tarea» exterior de cada tipo — visible sin expandir el grupo. */
   trailing?: React.ReactNode;
 }) {
   return (
@@ -212,7 +196,6 @@ function TreeBranch({
   );
 }
 
-/** Fila de SUB-TAREA: desplegable con sus tareas + «+ Nueva tarea» + × si está vacía */
 function SubTareaBranch({
   st,
   tareas,
@@ -302,6 +285,19 @@ function SubTareaBranch({
   );
 }
 
+function collectLeafIds(node: MethodologyNode): Set<string> {
+  const ids = new Set<string>();
+  const walk = (n: MethodologyNode) => {
+    if (!n.children || n.children.length === 0) {
+      ids.add(n.id);
+      return;
+    }
+    for (const c of n.children) walk(c);
+  };
+  walk(node);
+  return ids;
+}
+
 export function TasksTree({
   tasks,
   subTareas = [],
@@ -314,16 +310,17 @@ export function TasksTree({
   tasks: TaskCard[];
   subTareas?: SubTareaNode[];
   onOpenTask: (t: TaskCard) => void;
-  /** RBAC de presentación (el guard real vive en las Server Actions) */
   canCreate?: boolean;
   onCreateTask?: (preset?: TreeCreatePreset) => void;
   onAddSubTarea?: (tipoId: string, name: string) => Promise<{ ok: boolean; error?: string }>;
   onDeleteSubTarea?: (id: string) => Promise<{ ok: boolean; error?: string }>;
 }) {
-  // Cada tarea cae en UN tipo oficial vía resolveTipoId (id guardado →
-  // canonicalización legacy → palabras clave del título → por defecto):
-  // «SIN CLASIFICAR» NO PUEDE EXISTIR (míster 15-12) — la resolución nunca
-  // devuelve null, así que el catálogo completo cuelga de los 9 tipos.
+  const methodologyRootMap = useMemo(() => {
+    const m = new Map<string, MethodologyNode>();
+    for (const n of PLANIFICACION_METODOLOGICA) m.set(n.id, n);
+    return m;
+  }, []);
+
   const { byTipo, bySub } = useMemo(() => {
     const byTipo = new Map<string, TaskCard[]>();
     const bySub = new Map<string, TaskCard[]>();
@@ -353,8 +350,6 @@ export function TasksTree({
 
   const [expanded, setExpanded] = useState<Set<string>>(() => {
     const init = new Set<string>();
-    // Abierto por defecto SOLO lo que tiene tareas (a golpe de vista: filas
-    // compactas con conteo; el interior se abre al tocarlas).
     for (const tipo of TASK_TIPOS) {
       if ((byTipo.get(tipo.id)?.length ?? 0) > 0) init.add(`tipo:${tipo.id}`);
     }
@@ -370,16 +365,21 @@ export function TasksTree({
     });
 
   const expandAll = () =>
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      for (const tipo of TASK_TIPOS) next.add(`tipo:${tipo.id}`);
+    setExpanded(() => {
+      const next = new Set<string>();
+      for (const tipo of TASK_TIPOS) {
+        next.add(`tipo:${tipo.id}`);
+        const root = methodologyRootMap.get(tipo.id);
+        for (const child of root?.children ?? []) {
+          next.add(`group:${tipo.id}:${child.id}`);
+        }
+      }
       for (const st of subTareas) next.add(`sub:${st.id}`);
       return next;
     });
 
   const collapseAll = () => setExpanded(new Set());
 
-  // ---------- Alta de sub-tarea (el «SUB-TAREA NUEVA» del esquema) ----------
   const [addingFor, setAddingFor] = useState<string | null>(null);
   const [addValue, setAddValue] = useState("");
   const [addErr, setAddErr] = useState<string | null>(null);
@@ -413,18 +413,93 @@ export function TasksTree({
 
   const open = (id: string) => expanded.has(id);
 
-  // Rama de un TIPO principal (los 9 del esquema definitivo, a la RAÍZ del
-  // árbol): sub-tareas dentro + acciones. El «+ Nueva tarea» es EXTERIOR
-  // (feedback del míster: «el botón de crear tareas exterior, junto a cada
-  // grupo»): siempre visible junto al nombre del tipo, sin expandir.
+  const renderMethodologyGroup = (
+    tipoId: string,
+    group: MethodologyNode,
+    tareasTipo: TaskCard[],
+  ) => {
+    const leafIds = collectLeafIds(group);
+    const groupTasks = tareasTipo.filter(
+      (t) =>
+        (t.subTareaId && leafIds.has(t.subTareaId)) ||
+        (Array.isArray(t.nivel3Ids) && t.nivel3Ids.some((id) => leafIds.has(id))),
+    );
+    const groupKey = `group:${tipoId}:${group.id}`;
+
+    return (
+      <TreeBranch
+        key={group.id}
+        depth={1}
+        emphasized={false}
+        row={{
+          label: group.label,
+          count: groupTasks.length,
+          open: open(groupKey),
+          onToggle: () => toggle(groupKey),
+          children: (
+            <div className="space-y-1 pt-1 pb-1">
+              {(group.children ?? []).map((leaf) => {
+                const leafTasks = tareasTipo.filter(
+                  (t) =>
+                    t.subTareaId === leaf.id ||
+                    (Array.isArray(t.nivel3Ids) && t.nivel3Ids.includes(leaf.id)),
+                );
+                return (
+                  <div
+                    key={leaf.id}
+                    className="ml-3 border-l-2 border-cream-border/70 pl-2.5 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 rounded-xl bg-cream/70 px-2.5 py-1.5">
+                      <span className="text-xs font-bold text-[#3d5844]">{leaf.label}</span>
+                      <span className="rounded-md bg-white border border-cream-border px-1.5 py-0.5 text-[10px] font-black text-[#3d5844]">
+                        {leafTasks.length}
+                      </span>
+                    </div>
+                    {leafTasks.length > 0 && (
+                      <div className="grid grid-cols-1 gap-2.5 pt-0.5 lg:grid-cols-2 xl:grid-cols-3">
+                        {leafTasks.map((t) => (
+                          <TaskCardItem
+                            key={`${leaf.id}:${t.id}`}
+                            task={t}
+                            onOpen={onOpenTask}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              {groupTasks.length === 0 && (
+                <p className="px-2.5 py-1 text-[11px] font-semibold text-[#8a9a8d]">
+                  Sin tareas asignadas en este bloque todavía.
+                </p>
+              )}
+            </div>
+          ),
+        }}
+      />
+    );
+  };
+
   const renderTipo = (tipo: (typeof TASK_TIPOS)[number], emphasized = true) => {
     const tareasTipo = byTipo.get(tipo.id) ?? [];
     const subs = subsByTipo.get(tipo.id) ?? [];
+    const rootNode = methodologyRootMap.get(tipo.id);
+    const hasNestedMethodology = Boolean(
+      rootNode?.children && rootNode.children.length > 0,
+    );
+    const allMethodologyLeafIds = rootNode ? collectLeafIds(rootNode) : new Set<string>();
     const subIdsVisibles = new Set(subs.map((s) => s.id));
-    // Tareas del tipo sin sub-tarea visible: las directamente sin sub-tarea +
-    // las que apuntan a una sub-tarea que no se pinta (p. ej. fuera de
-    // ámbito) — nunca se pierde una tarea del catálogo.
-    const directas = tareasTipo.filter((t) => !t.subTareaId || !subIdsVisibles.has(t.subTareaId));
+
+    const directas = tareasTipo.filter((t) => {
+      if (t.subTareaId && subIdsVisibles.has(t.subTareaId)) return false;
+      if (t.subTareaId && allMethodologyLeafIds.has(t.subTareaId)) return false;
+      if (Array.isArray(t.nivel3Ids) && t.nivel3Ids.some((id) => allMethodologyLeafIds.has(id))) {
+        return false;
+      }
+      return true;
+    });
+
     return (
       <div key={tipo.id} data-testid="tree-tipo" data-tipo={tipo.id}>
         <TreeBranch
@@ -453,25 +528,29 @@ export function TasksTree({
             onToggle: () => toggle(`tipo:${tipo.id}`),
             children: (
               <div className="space-y-1.5 pt-1.5 pb-1">
-                {subs
-                  .map((st) => (
-                    <SubTareaBranch
-                      key={st.id}
-                      st={st}
-                      tareas={bySub.get(st.id) ?? []}
-                      depth={1}
-                      open={open(`sub:${st.id}`)}
-                      onToggle={() => toggle(`sub:${st.id}`)}
-                      canCreate={canCreate}
-                      onDelete={
-                        canCreate && onDeleteSubTarea
-                          ? (id) => setDeletingId(id)
-                          : undefined
-                      }
-                      onCreateTask={onCreateTask}
-                      onOpenTask={onOpenTask}
-                    />
-                  ))}
+                {hasNestedMethodology &&
+                  (rootNode?.children ?? []).map((group) =>
+                    renderMethodologyGroup(tipo.id, group, tareasTipo),
+                  )}
+
+                {subs.map((st) => (
+                  <SubTareaBranch
+                    key={st.id}
+                    st={st}
+                    tareas={bySub.get(st.id) ?? []}
+                    depth={1}
+                    open={open(`sub:${st.id}`)}
+                    onToggle={() => toggle(`sub:${st.id}`)}
+                    canCreate={canCreate}
+                    onDelete={
+                      canCreate && onDeleteSubTarea
+                        ? (id) => setDeletingId(id)
+                        : undefined
+                    }
+                    onCreateTask={onCreateTask}
+                    onOpenTask={onOpenTask}
+                  />
+                ))}
 
                 {directas.length > 0 && (
                   <div data-testid={`tree-tipo-directas-${tipo.id}`}>
@@ -486,11 +565,14 @@ export function TasksTree({
                   </div>
                 )}
 
-                {tareasTipo.length === 0 && subs.length === 0 && !canCreate && (
-                  <p className="px-2 py-1.5 text-[11px] font-semibold text-[#8a9a8d]">
-                    Sin tareas todavía — clasifica una desde el editor
-                  </p>
-                )}
+                {tareasTipo.length === 0 &&
+                  subs.length === 0 &&
+                  !hasNestedMethodology &&
+                  !canCreate && (
+                    <p className="px-2 py-1.5 text-[11px] font-semibold text-[#8a9a8d]">
+                      Sin tareas todavía — clasifica una desde el editor
+                    </p>
+                  )}
 
                 {canCreate && (
                   <div className="px-1 pt-1 space-y-1.5">
@@ -603,7 +685,6 @@ export function TasksTree({
           </div>
         </div>
 
-        {/* Los 9 TIPOS PRINCIPALES del esquema definitivo, a la RAÍZ del árbol */}
         {TASK_TIPOS.map((tipo) => renderTipo(tipo))}
 
         {tasks.length === 0 && (
@@ -613,7 +694,6 @@ export function TasksTree({
         )}
       </div>
 
-      {/* Confirmación de borrado de sub-tarea vacía (inline, sin diálogos) */}
       {deletingId && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4"
