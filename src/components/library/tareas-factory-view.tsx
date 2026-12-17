@@ -14,17 +14,12 @@ import { useToast } from "@/hooks/use-toast";
 // ============================================================================
 // TAREAS — SECCIÓN ÚNICA: ÁRBOL DE CLASIFICACIÓN + CATÁLOGO EN UNO
 // ----------------------------------------------------------------------------
-// Nueva organización (petición del míster con el esquema 14-12-2026: «ahora
-// tareas tiene otra organizacion» + «cada tipo debe tener un desplegable con
-// un botón de añadir sub-tarea para ir incorporando»): la clasificación
-// principal son los 12 TIPOS DE TAREA del esquema — FASE DEFENSIVA (5),
-// TRANSICIÓN OFENSIVA (3 zonas) y las formas de siempre (Rondos · SSG ·
-// Partidos condicionados · A.B.P.) — y DENTRO de cada tipo vive el
-// desplegable de SUB-TAREAS del míster con el botón rojo «+ Añadir sub-tarea».
-// El árbol es a la vez catálogo y lanzador: cada tipo y cada sub-tarea
-// ofrecen «+ Nueva tarea» ya clasificada, el buscador y los filtros de fase/
-// intensidad/origen siguen intactos y la ficha (TaskDetailSheet) y el editor
-// se COMPARTEN con un solo estado en esta vista.
+// Organización alineada con la Planificación Metodológica: los 9 bloques/tipos
+// principales (Activación, Fase Ofensiva con sus 4 bloques y sub-tareas,
+// Transición Defensiva, Fase Defensiva, Transición Ofensiva, Rondos, SSG,
+// Partidos Condicionados y Tareas para A.B.P.), cada uno con su desplegable
+// de sub-tareas y el botón de añadir sub-tarea. El árbol actúa como catálogo
+// y lanzador para crear/editar tareas y abrir su ficha completa.
 // ============================================================================
 
 export function TareasFactoryView({
@@ -98,7 +93,7 @@ export function TareasFactoryView({
             </div>
             <div className="min-w-0">
               <p className="text-[11px] text-[#6c8070] leading-tight truncate">
-                Taller de tareas · Tipos de tarea con sus sub-tareas dentro
+                Planificación metodológica · Tipos de tarea y sub-tareas
               </p>
               <h1 className="text-base font-black text-peel leading-tight truncate">
                 Tareas
@@ -121,12 +116,12 @@ export function TareasFactoryView({
             </div>
           )}
 
-          {/* Clasificación oficial + catálogo: el árbol con los desplegables
-              de sub-tareas de cada tipo y las fichas completas */}
+          {/* Clasificación oficial + catálogo: el árbol con los bloques/sub-tareas
+              de cada tipo y las fichas completas */}
           <section data-testid="factory-catalogo" aria-busy={addBusy}>
             <p className="text-[10px] font-black uppercase tracking-widest text-[#6c8070] inline-flex items-center gap-1.5 px-1 pb-1.5">
-              <ListTree className="w-3.5 h-3.5" aria-hidden /> La clasificación oficial · tipos con
-              sub-tareas dentro
+              <ListTree className="w-3.5 h-3.5" aria-hidden /> Planificación metodológica ·
+              tipos y sub-tareas
             </p>
             <TasksTab
               data={data}
