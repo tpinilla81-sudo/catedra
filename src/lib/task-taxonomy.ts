@@ -4,6 +4,21 @@ export type MethodologyNode = {
   children?: MethodologyNode[];
 };
 
+export type TaskTipoMeta = {
+  id: string;
+  name: string;
+  hint: string;
+  emoji: string;
+  color: string;
+};
+
+export type Level3Item = {
+  id: string;
+  nombre: string;
+  bloque: string;
+  parentId?: string;
+};
+
 export const PLANIFICACION_METODOLOGICA: MethodologyNode[] = [
   {
     id: "activacion",
@@ -122,3 +137,273 @@ export const PLANIFICACION_METODOLOGICA: MethodologyNode[] = [
     ],
   },
 ];
+
+export const ETAPAS_FORMACION = [
+  "Iniciación",
+  "Desarrollo",
+  "Perfeccionamiento",
+  "Rendimiento",
+] as const;
+
+export const TASK_TIPOS: TaskTipoMeta[] = [
+  {
+    id: "activacion",
+    name: "ACTIVACIÓN",
+    hint: "Calentamiento y puesta a punto inicial",
+    emoji: "🔥",
+    color: "#0c7a43",
+  },
+  {
+    id: "fase-ofensiva",
+    name: "FASE OFENSIVA",
+    hint: "Juegos de posición, posesión, progresión y finalización",
+    emoji: "⚽",
+    color: "#007a43",
+  },
+  {
+    id: "transicion-defensiva",
+    name: "TRANSICIÓN DEFENSIVA",
+    hint: "Reacción tras pérdida y repliegue",
+    emoji: "🛡️",
+    color: "#b45309",
+  },
+  {
+    id: "fase-defensiva",
+    name: "FASE DEFENSIVA",
+    hint: "Ocupación, basculación, presión y protección de portería",
+    emoji: "🧱",
+    color: "#1d4ed8",
+  },
+  {
+    id: "transicion-ofensiva",
+    name: "TRANSICIÓN OFENSIVA",
+    hint: "Contraataque y ataque rápido tras recuperación",
+    emoji: "⚡",
+    color: "#0f766e",
+  },
+  {
+    id: "rondos",
+    name: "RONDOS",
+    hint: "Básico, posicional, transición, direccional y táctico",
+    emoji: "🔄",
+    color: "#6d28d9",
+  },
+  {
+    id: "ssg",
+    name: "TAREAS EN ESPACIOS REDUCIDOS (SSG)",
+    hint: "Situaciones reducidas de alta densidad e intensidad",
+    emoji: "🎯",
+    color: "#be123c",
+  },
+  {
+    id: "partidos-condicionados",
+    name: "PARTIDOS CONDICIONADOS",
+    hint: "Partidos con reglas de provocación y objetivos tácticos",
+    emoji: "🏟️",
+    color: "#4338ca",
+  },
+  {
+    id: "abp",
+    name: "TAREAS PARA A.B.P.",
+    hint: "Saques de esquina, faltas frontales, escoradas, laterales y banda",
+    emoji: "🚩",
+    color: "#8a6206",
+  },
+];
+
+export const TASK_TIPO_DEFAULT = "fase-ofensiva";
+
+const TIPO_MAP = new Map<string, TaskTipoMeta>(TASK_TIPOS.map((t) => [t.id, t]));
+
+const LEGACY_FAMILY_ALIAS: Record<string, string> = {
+  activacion: "activacion",
+  calentamiento: "activacion",
+  ofensiva: "fase-ofensiva",
+  fase_ofensiva: "fase-ofensiva",
+  "fase-ofensiva": "fase-ofensiva",
+  ataque: "fase-ofensiva",
+  juegos_posicion: "fase-ofensiva",
+  juegos_posesion: "fase-ofensiva",
+  juegos_progresion: "fase-ofensiva",
+  juegos_finalizacion: "fase-ofensiva",
+  transicion_defensiva: "transicion-defensiva",
+  "transicion-defensiva": "transicion-defensiva",
+  defensiva: "fase-defensiva",
+  fase_defensiva: "fase-defensiva",
+  "fase-defensiva": "fase-defensiva",
+  defensa: "fase-defensiva",
+  transicion_ofensiva: "transicion-ofensiva",
+  "transicion-ofensiva": "transicion-ofensiva",
+  rondos: "rondos",
+  rondo: "rondos",
+  ssg: "ssg",
+  espacios_reducidos: "ssg",
+  partidos_condicionados: "partidos-condicionados",
+  "partidos-condicionados": "partidos-condicionados",
+  abp: "abp",
+  balon_parado: "abp",
+};
+
+export function canonicalFamilyId(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const key = raw.trim().toLowerCase().replace(/\s+/g, "_");
+  if (TIPO_MAP.has(key)) return key;
+  return LEGACY_FAMILY_ALIAS[key] ?? null;
+}
+
+export function taskTipoMeta(raw: string | null | undefined): TaskTipoMeta | undefined {
+  if (!raw) return undefined;
+  const id = canonicalFamilyId(raw);
+  return id ? TIPO_MAP.get(id) : undefined;
+}
+
+export function classifyTaskByTitle(title = "", objective = ""): string | null {
+  const normalized = `${title} ${objective}`.toLowerCase();
+  if (!normalized.trim()) return null;
+  if (normalized.includes("rondo")) return "rondos";
+  if (
+    normalized.includes("abp") ||
+    normalized.includes("córner") ||
+    normalized.includes("corner") ||
+    normalized.includes("falta") ||
+    normalized.includes("saque de esquina") ||
+    normalized.includes("saque de banda")
+  ) {
+    return "abp";
+  }
+  if (normalized.includes("ssg") || normalized.includes("reducido")) return "ssg";
+  if (normalized.includes("partido")) return "partidos-condicionados";
+  if (
+    normalized.includes("transición def") ||
+    normalized.includes("transicion def") ||
+    normalized.includes("tras pérdida") ||
+    normalized.includes("tras perdida") ||
+    normalized.includes("replegar")
+  ) {
+    return "transicion-defensiva";
+  }
+  if (
+    normalized.includes("transición of") ||
+    normalized.includes("transicion of") ||
+    normalized.includes("contraataque")
+  ) {
+    return "transicion-ofensiva";
+  }
+  if (
+    normalized.includes("defens") ||
+    normalized.includes("presión") ||
+    normalized.includes("presion") ||
+    normalized.includes("basculación") ||
+    normalized.includes("basculacion")
+  ) {
+    return "fase-defensiva";
+  }
+  if (
+    normalized.includes("activación") ||
+    normalized.includes("activacion") ||
+    normalized.includes("calentamiento")
+  ) {
+    return "activacion";
+  }
+  if (
+    normalized.includes("poses") ||
+    normalized.includes("posici") ||
+    normalized.includes("progres") ||
+    normalized.includes("finaliz") ||
+    normalized.includes("ofens") ||
+    normalized.includes("ataque")
+  ) {
+    return "fase-ofensiva";
+  }
+  return null;
+}
+
+export function resolveTipoId(
+  family: string | null | undefined,
+  title = "",
+  objective = "",
+): string {
+  return canonicalFamilyId(family) ?? classifyTaskByTitle(title, objective) ?? TASK_TIPO_DEFAULT;
+}
+
+function buildLevel3FromMethodology(): {
+  bloques: string[];
+  items: Level3Item[];
+} {
+  const bloques: string[] = [];
+  const items: Level3Item[] = [];
+
+  for (const root of PLANIFICACION_METODOLOGICA) {
+    if (!root.children || root.children.length === 0) continue;
+
+    const hasNestedGroups = root.children.some((c) => c.children && c.children.length > 0);
+    if (hasNestedGroups) {
+      for (const group of root.children) {
+        bloques.push(group.label);
+        for (const leaf of group.children ?? []) {
+          items.push({
+            id: leaf.id,
+            nombre: leaf.label,
+            bloque: group.label,
+            parentId: root.id,
+          });
+        }
+      }
+    } else {
+      bloques.push(root.label);
+      for (const leaf of root.children) {
+        items.push({
+          id: leaf.id,
+          nombre: leaf.label,
+          bloque: root.label,
+          parentId: root.id,
+        });
+      }
+    }
+  }
+
+  return { bloques, items };
+}
+
+const BUILT_L3 = buildLevel3FromMethodology();
+
+export const LEVEL3_BLOQUES: string[] = BUILT_L3.bloques;
+export const TASK_TAXONOMY_LEVEL3: Level3Item[] = BUILT_L3.items;
+
+const LEVEL3_MAP = new Map<string, Level3Item>(
+  TASK_TAXONOMY_LEVEL3.map((item) => [item.id, item]),
+);
+
+export function taskLevel3Meta(id: string | null | undefined): Level3Item | undefined {
+  if (!id) return undefined;
+  return LEVEL3_MAP.get(id);
+}
+
+export function deriveLevel3Ids(
+  existing: string[] | null | undefined,
+  family: string | null | undefined,
+  textHint = "",
+): string[] {
+  if (Array.isArray(existing) && existing.length > 0) {
+    return existing.filter(Boolean);
+  }
+  const resolved = resolveTipoId(family, textHint);
+  const hint = textHint.toLowerCase();
+
+  if (resolved === "fase-ofensiva") {
+    if (hint.includes("finaliz")) return ["jf-contextualizadas"];
+    if (hint.includes("progres")) return ["jpr-superacion-lineas"];
+    if (hint.includes("poses") || hint.includes("conserv")) return ["jpos-posicional"];
+    return ["jp-ubicacion-ocupacion"];
+  }
+  if (resolved === "fase-defensiva") {
+    return ["fd-ocupacion-distribucion"];
+  }
+  if (resolved === "rondos") {
+    return ["rondo-posicional"];
+  }
+  if (resolved === "abp") {
+    return ["abp-saque-esquina"];
+  }
+  return [];
+}
