@@ -211,6 +211,8 @@ export const TASK_TIPOS: TaskTipoMeta[] = [
   },
 ];
 
+export const TASK_FAMILY_IDS: string[] = TASK_TIPOS.map((t) => t.id);
+
 export const TASK_TIPO_DEFAULT = "fase-ofensiva";
 
 const TIPO_MAP = new Map<string, TaskTipoMeta>(TASK_TIPOS.map((t) => [t.id, t]));
