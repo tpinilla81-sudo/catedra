@@ -4,19 +4,12 @@ import { useMemo, useState } from "react";
 import {
   ChevronDown,
   ChevronRight,
-  Clock,
+  ChevronUp,
   ListTree,
-  Network,
   Plus,
-  Users,
   X,
 } from "lucide-react";
-import {
-  INTENSITY_META,
-  ORIGIN_META,
-  PHASE_META,
-  RELEVANCE_META,
-} from "@/lib/taxonomy";
+import { ORIGIN_META } from "@/lib/taxonomy";
 import {
   PLANIFICACION_METODOLOGICA,
   TASK_TIPOS,
@@ -33,74 +26,26 @@ export function TaskCardItem({
   onOpen: (t: TaskCard) => void;
 }) {
   const origin = task.clubId === null ? ORIGIN_META.cathedral : ORIGIN_META.club;
-  const intensity = INTENSITY_META[task.intensity] ?? INTENSITY_META.MEDIUM;
-  const topRecipes = [...task.recipes].sort((a, b) => b.relevance - a.relevance).slice(0, 2);
 
   return (
     <button
       type="button"
       onClick={() => onOpen(task)}
-      className="w-full rounded-2xl border border-cream-border bg-white px-3.5 py-2.5 text-left transition hover:border-[#b9b49c] hover:bg-cream/40 active:scale-[0.995] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
+      className="w-full rounded-xl border border-cream-border bg-white px-3 py-2 min-h-[42px] text-left flex items-center justify-between gap-2 transition hover:border-brand-500 hover:bg-cream/50 active:scale-[0.995] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
       aria-label={`Abrir ficha de la tarea ${task.title}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="font-bold text-sm text-peel truncate leading-snug">
-            {task.title}
-          </p>
-          {task.objective && (
-            <p className="text-xs text-[#5d7263] truncate leading-tight mt-0.5">
-              {task.objective}
-            </p>
-          )}
-        </div>
+      <span className="text-sm font-bold text-peel truncate">
+        {task.title}
+      </span>
+      <span className="shrink-0 flex items-center gap-1.5">
         <span
-          className={`shrink-0 rounded-lg border px-1.5 py-0.5 text-[10px] font-black ${origin.chip}`}
+          className={`rounded-md border px-1.5 py-0.5 text-[10px] font-black ${origin.chip}`}
           title={origin.hint}
         >
           {origin.label}
         </span>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1.5 mt-2">
-        {task.phases.map((p) => {
-          const meta = PHASE_META[p] ?? PHASE_META.OFFENSIVE;
-          return (
-            <span
-              key={p}
-              className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${meta.chip}`}
-            >
-              {meta.label}
-            </span>
-          );
-        })}
-        <span
-          className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold inline-flex items-center gap-1 ${intensity.chip}`}
-        >
-          <span className={`w-1.5 h-1.5 rounded-full ${intensity.dot}`} aria-hidden />
-          {intensity.label}
-        </span>
-        <span className="rounded-md bg-cream-dark px-1.5 py-0.5 text-[10px] font-bold text-[#3d5844] inline-flex items-center gap-1">
-          <Clock className="w-3 h-3" aria-hidden /> {task.durationMin}′
-        </span>
-        <span className="rounded-md bg-cream-dark px-1.5 py-0.5 text-[10px] font-bold text-[#3d5844] inline-flex items-center gap-1">
-          <Users className="w-3 h-3" aria-hidden />
-          {task.playersMin}
-          {task.playersMax ? `–${task.playersMax}` : "+"}
-        </span>
-        {task.recipes.length > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 border border-amber-500/25 px-1.5 py-0.5 text-[10px] font-bold text-[#8a6206]">
-            <Network className="w-3 h-3" aria-hidden />
-            {topRecipes[0]?.spName}
-            {task.recipes.length > 1 ? ` +${task.recipes.length - 1}` : ""}
-          </span>
-        )}
-        {task.usageCount > 0 && (
-          <span className="text-[10px] text-brand-600/90 font-semibold ml-auto">
-            {task.usageCount}× motor
-          </span>
-        )}
-      </div>
+        <ChevronRight className="w-4 h-4 text-[#6c8070]" aria-hidden />
+      </span>
     </button>
   );
 }
@@ -230,16 +175,16 @@ function SubTareaBranch({
         )}
       </div>
       {open && (
-        <div className="space-y-1.5 pt-1.5 pb-1">
+        <div className="space-y-1 pt-1 pb-1">
           {tareas.length > 0 ? (
-            <div className="grid grid-cols-1 gap-2 pt-1 lg:grid-cols-2">
+            <div className="space-y-1">
               {tareas.map((t) => (
                 <TaskCardItem key={`${st.id}:${t.id}`} task={t} onOpen={onOpenTask} />
               ))}
             </div>
           ) : (
-            <p className="px-2 py-1.5 text-[11px] font-semibold text-[#8a9a8d]">
-              Sub-tarea vacía — incorpora la primera tarea aquí debajo.
+            <p className="px-2 py-1 text-[11px] font-semibold text-[#8a9a8d]">
+              Sub-tarea vacía.
             </p>
           )}
           {canCreate && onCreateTask && (
@@ -247,7 +192,7 @@ function SubTareaBranch({
               type="button"
               onClick={() => onCreateTask({ tipoId: st.family, subTareaId: st.id })}
               data-testid={`tree-subtarea-nueva-${st.id}`}
-              className="w-full rounded-2xl border border-dashed border-brand-500/50 bg-brand-600/5 px-3 py-2 min-h-[40px] text-[12px] font-bold text-brand-700 hover:bg-brand-600/10 transition inline-flex items-center justify-center gap-1.5"
+              className="w-full rounded-xl border border-dashed border-brand-500/50 bg-brand-600/5 px-3 py-1.5 min-h-[38px] text-[12px] font-bold text-brand-700 hover:bg-brand-600/10 transition inline-flex items-center justify-center gap-1.5"
             >
               <Plus className="w-4 h-4" aria-hidden /> Nueva tarea en {st.name}
             </button>
@@ -417,19 +362,36 @@ export function TasksTree({
                     t.subTareaId === leaf.id ||
                     (Array.isArray(t.nivel3Ids) && t.nivel3Ids.includes(leaf.id)),
                 );
+                const leafKey = `leaf:${tipoId}:${leaf.id}`;
+                const leafOpen = open(leafKey);
+
                 return (
                   <div
                     key={leaf.id}
-                    className="ml-3 border-l-2 border-cream-border/70 pl-2.5 space-y-1.5"
+                    className="ml-3 border-l-2 border-cream-border/70 pl-2.5 space-y-1"
                   >
-                    <div className="flex items-center justify-between gap-2 rounded-xl bg-cream/70 px-2.5 py-1.5">
-                      <span className="text-xs font-bold text-[#3d5844]">{leaf.label}</span>
-                      <span className="rounded-md bg-white border border-cream-border px-1.5 py-0.5 text-[10px] font-black text-[#3d5844]">
+                    <button
+                      type="button"
+                      onClick={() => toggle(leafKey)}
+                      aria-expanded={leafOpen}
+                      className="w-full flex items-center justify-between gap-2 rounded-xl bg-cream/70 px-2.5 py-1.5 text-left hover:bg-cream transition"
+                    >
+                      <span className="inline-flex items-center gap-1.5 min-w-0">
+                        {leafOpen ? (
+                          <ChevronUp className="w-3.5 h-3.5 shrink-0 text-[#6c8070]" aria-hidden />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5 shrink-0 text-[#6c8070]" aria-hidden />
+                        )}
+                        <span className="text-xs font-bold text-[#3d5844] truncate">
+                          {leaf.label}
+                        </span>
+                      </span>
+                      <span className="shrink-0 rounded-md bg-white border border-cream-border px-1.5 py-0.5 text-[10px] font-black text-[#3d5844]">
                         {leafTasks.length}
                       </span>
-                    </div>
-                    {leafTasks.length > 0 && (
-                      <div className="grid grid-cols-1 gap-1.5 pt-0.5 lg:grid-cols-2">
+                    </button>
+                    {leafOpen && leafTasks.length > 0 && (
+                      <div className="space-y-1 pl-2">
                         {leafTasks.map((t) => (
                           <TaskCardItem
                             key={`${leaf.id}:${t.id}`}
@@ -526,15 +488,13 @@ export function TasksTree({
                 ))}
 
                 {directas.length > 0 && (
-                  <div data-testid={`tree-tipo-directas-${tipo.id}`}>
+                  <div data-testid={`tree-tipo-directas-${tipo.id}`} className="space-y-1">
                     <p className="px-2.5 pt-1 text-[10px] font-bold uppercase tracking-widest text-[#8a9a8d]">
                       Sin sub-tarea
                     </p>
-                    <div className="grid grid-cols-1 gap-1.5 pt-1.5 pb-1 lg:grid-cols-2">
-                      {directas.map((t) => (
-                        <TaskCardItem key={t.id} task={t} onOpen={onOpenTask} />
-                      ))}
-                    </div>
+                    {directas.map((t) => (
+                      <TaskCardItem key={t.id} task={t} onOpen={onOpenTask} />
+                    ))}
                   </div>
                 )}
 
