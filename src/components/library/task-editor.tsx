@@ -8,6 +8,7 @@ import {
   Minus,
   MonitorPlay,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
   X,
@@ -47,9 +48,24 @@ const GAME_PHASES = [
 ] as const;
 
 const INTENSITY_OPTIONS = [
-  { id: "LOW", label: "Suave", dot: "bg-emerald-600", active: "border-emerald-500 bg-emerald-50 text-emerald-900" },
-  { id: "MEDIUM", label: "Media", dot: "bg-amber-500", active: "border-amber-400 bg-amber-50 text-amber-900" },
-  { id: "HIGH", label: "Alta", dot: "bg-rose-600", active: "border-rose-500 bg-rose-50 text-rose-900" },
+  {
+    id: "LOW",
+    label: "Suave",
+    dot: "bg-emerald-600",
+    active: "border-emerald-500 bg-emerald-50 text-emerald-900",
+  },
+  {
+    id: "MEDIUM",
+    label: "Media",
+    dot: "bg-amber-500",
+    active: "border-amber-400 bg-amber-50 text-amber-900",
+  },
+  {
+    id: "HIGH",
+    label: "Alta",
+    dot: "bg-rose-600",
+    active: "border-rose-500 bg-rose-50 text-rose-900",
+  },
 ] as const;
 
 const FORMATION_STAGES = [
@@ -73,6 +89,20 @@ const TRAINING_TOOLS = [
   "Maniquíes",
   "Cuerdas",
   "Colchonetas",
+] as const;
+
+const PDF_FIELD_ZONES = [
+  "Todo el campo",
+  "Medio campo",
+  "Campo propio",
+  "Campo rival",
+  "Tres cuartos",
+  "Área propia",
+  "Área rival",
+  "Banda izquierda",
+  "Banda derecha",
+  "Carril central",
+  "Campo en blanco",
 ] as const;
 
 function SectionCard({
@@ -220,11 +250,34 @@ export function TaskEditor({
   const [materials, setMaterials] = useState<string[]>(task?.materials ?? []);
   const [materialDraft, setMaterialDraft] = useState("");
 
+  const fieldZoneOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Array<{ value: string; label: string }> = [];
+
+    for (const z of FIELD_ZONE_VALUES) {
+      const label = fieldZoneLabel(z);
+      const key = label.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        list.push({ value: z, label });
+      }
+    }
+
+    for (const z of PDF_FIELD_ZONES) {
+      const key = z.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        list.push({ value: z, label: z });
+      }
+    }
+
+    return list;
+  }, []);
+
   const [fieldZone, setFieldZone] = useState(
     task?.fieldZoneLabel ?? FIELD_ZONE_VALUES[0] ?? "Todo el campo",
   );
   const [diagramUrl, setDiagramUrl] = useState(task?.diagramUrl ?? "");
-  const [showBoard, setShowBoard] = useState(Boolean(task?.animationData));
   const [animationData, setAnimationData] = useState(
     task?.animationData ?? null,
   );
@@ -338,7 +391,7 @@ export function TaskEditor({
       materials,
       fieldZoneLabel: fieldZone,
       diagramUrl: diagramUrl.trim() || null,
-      animationData: showBoard ? animationData ?? previewAnim : task?.animationData ?? null,
+      animationData: animationData ?? previewAnim,
       recipes: selectedRecipes,
       scope: platform ? "cathedral" : "club",
     };
@@ -678,7 +731,9 @@ export function TaskEditor({
               <input
                 value={provocationDraft}
                 onChange={(e) => setProvocationDraft(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addProvocation())}
+                onKeyDown={(e) =>
+                  e.key === "Enter" && (e.preventDefault(), addProvocation())
+                }
                 placeholder="ej. «robo en 5s = gol vale doble»"
                 className="flex-1 rounded-xl border border-[#e3dec8] bg-white px-3.5 py-2 text-sm text-peel focus:outline-none focus:border-brand-600"
               />
@@ -702,7 +757,9 @@ export function TaskEditor({
                     <button
                       type="button"
                       onClick={() =>
-                        setProvocationRules((prev) => prev.filter((_, i) => i !== idx))
+                        setProvocationRules((prev) =>
+                          prev.filter((_, i) => i !== idx),
+                        )
                       }
                       className="text-[#6c8070] hover:text-rose-700"
                     >
@@ -722,7 +779,9 @@ export function TaskEditor({
               <input
                 value={coachingDraft}
                 onChange={(e) => setCoachingDraft(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addCoaching())}
+                onKeyDown={(e) =>
+                  e.key === "Enter" && (e.preventDefault(), addCoaching())
+                }
                 placeholder="ej. «ángulos de pase superiores a 45°»"
                 className="flex-1 rounded-xl border border-[#e3dec8] bg-white px-3.5 py-2 text-sm text-peel focus:outline-none focus:border-brand-600"
               />
@@ -746,7 +805,9 @@ export function TaskEditor({
                     <button
                       type="button"
                       onClick={() =>
-                        setCoachingPoints((prev) => prev.filter((_, i) => i !== idx))
+                        setCoachingPoints((prev) =>
+                          prev.filter((_, i) => i !== idx),
+                        )
                       }
                       className="text-[#6c8070] hover:text-rose-700"
                     >
@@ -796,7 +857,9 @@ export function TaskEditor({
               <input
                 value={materialDraft}
                 onChange={(e) => setMaterialDraft(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addMaterial())}
+                onKeyDown={(e) =>
+                  e.key === "Enter" && (e.preventDefault(), addMaterial())
+                }
                 placeholder="ej. «conos», «petos 2 colores»..."
                 className="flex-1 rounded-xl border border-[#e3dec8] bg-white px-3.5 py-2 text-sm text-peel focus:outline-none focus:border-brand-600"
               />
@@ -819,7 +882,9 @@ export function TaskEditor({
                     {m}
                     <button
                       type="button"
-                      onClick={() => setMaterials((prev) => prev.filter((_, i) => i !== idx))}
+                      onClick={() =>
+                        setMaterials((prev) => prev.filter((_, i) => i !== idx))
+                      }
                     >
                       <X className="w-3 h-3" aria-hidden />
                     </button>
@@ -830,21 +895,21 @@ export function TaskEditor({
           </SectionCard>
 
           <SectionCard title="Zona del campo donde se hace">
-            <div className="flex flex-wrap gap-1.5">
-              {FIELD_ZONE_VALUES.map((zone) => {
-                const active = fieldZone === zone;
+            <div className="flex flex-wrap gap-2">
+              {fieldZoneOptions.map((zone) => {
+                const active = fieldZone === zone.value;
                 return (
                   <button
-                    key={zone}
+                    key={zone.value}
                     type="button"
-                    onClick={() => setFieldZone(zone)}
-                    className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                    onClick={() => setFieldZone(zone.value)}
+                    className={`rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
                       active
                         ? "border-brand-600 bg-brand-600 text-white"
-                        : "border-[#dcd6be] bg-white text-[#3d5844] hover:bg-cream"
+                        : "border-[#e3dec8] bg-white text-[#2a4630] hover:bg-cream"
                     }`}
                   >
-                    {fieldZoneLabel(zone)}
+                    {zone.label}
                   </button>
                 );
               })}
@@ -864,30 +929,40 @@ export function TaskEditor({
             title="Pizarra táctica animada (opcional)"
             subtitle="Dibuja el movimiento con fichas y fases: los jugadores verán la jugada en movimiento en la ficha de la tarea."
           >
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#3d5844]">
+                <MonitorPlay className="w-4 h-4 text-brand-600" aria-hidden />
+                Campo: {fieldZoneLabel(fieldZone)}
+              </span>
               <button
                 type="button"
                 onClick={() => {
-                  setShowBoard((prev) => !prev);
-                  if (!animationData) setAnimationData(previewAnim);
+                  const fresh = seleccionarAnimacion({
+                    id: task?.id ?? "draft",
+                    title: title || "Nueva tarea",
+                    objective: objective || "",
+                    family: tipoId,
+                    phases,
+                    equipment,
+                    fieldZoneLabel: fieldZone,
+                  } as TaskCard);
+                  setAnimationData(fresh);
                 }}
-                className="rounded-xl border border-brand-600 bg-white px-3.5 py-2 text-xs font-black text-brand-700 hover:bg-brand-600/10 inline-flex items-center gap-1.5"
+                className="rounded-xl border border-[#d6d0b8] bg-white px-3 py-1.5 text-xs font-bold text-[#2a4630] hover:bg-cream inline-flex items-center gap-1.5"
               >
-                <MonitorPlay className="w-4 h-4" aria-hidden />
-                {showBoard ? "Ocultar pizarra" : "Crear pizarra"}
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden />
+                Recargar plantilla en el campo
               </button>
             </div>
-            {showBoard && (
-              <div className="pt-2">
-                <PizarraAnimada
-                  animacion={animationData ?? previewAnim}
-                  variante="detalle"
-                  equipment={equipment}
-                  taskId={task?.id ?? "draft"}
-                  zoneLabel={fieldZone}
-                />
-              </div>
-            )}
+            <div className="rounded-2xl border border-[#dcd6be] bg-white p-2.5">
+              <PizarraAnimada
+                animacion={animationData ?? previewAnim}
+                variante="detalle"
+                equipment={equipment}
+                taskId={task?.id ?? "draft"}
+                zoneLabel={fieldZone}
+              />
+            </div>
           </SectionCard>
 
           <SectionCard
