@@ -20,7 +20,6 @@ export interface BoardToolSpec {
   label: string;
   defaultQty: number;
   maxQty: number;
-  /** Escala de referencia relativa a la altura del jugador (~1.0 = silueta de jugador) */
   relativeHeight: number;
 }
 
@@ -40,6 +39,16 @@ export const BOARD_TOOLS: Record<BoardToolId, BoardToolSpec> = {
 };
 
 export const TRAINING_TOOLS = BOARD_TOOL_IDS.map((id) => BOARD_TOOLS[id].label);
+
+export type ArrowStyleKind = "solid" | "dashed" | "double" | "single-start" | "single-end";
+
+export const ARROW_STYLE_OPTIONS: Array<{ id: ArrowStyleKind; label: string }> = [
+  { id: "solid", label: "Continua" },
+  { id: "dashed", label: "Discontinua" },
+  { id: "double", label: "Doble flecha" },
+  { id: "single-end", label: "Flecha fin" },
+  { id: "single-start", label: "Flecha inicio" },
+];
 
 export function resolveBoardToolId(input?: string | null): BoardToolId | null {
   if (!input) return null;
