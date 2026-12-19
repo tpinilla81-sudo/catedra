@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   Check,
   Loader2,
   Minus,
   MonitorPlay,
+  Move,
+  Play,
   Plus,
   RotateCcw,
   Search,
@@ -105,6 +107,75 @@ const PDF_FIELD_ZONES = [
   "Campo en blanco",
 ] as const;
 
+type BoardActor = {
+  id: string;
+  kind: "propio" | "rival" | "comodin" | "herramienta";
+  label: string;
+  tool?: string;
+  x: number; // 0..100
+  y: number; // 0..100
+};
+
+type BoardFrame = {
+  step: 0 | 1;
+  actors: BoardActor[];
+};
+
+function buildInitialBoardActors(
+  equipment: string[],
+  ownCount: number,
+  rivalCount: number,
+  jokers: number | "libre",
+): BoardActor[] {
+  const list: BoardActor[] = [];
+  const ownVisible = Math.min(Math.max(ownCount, 1), 11);
+  const rivalVisible = Math.min(Math.max(rivalCount, 1), 11);
+
+  for (let i = 0; i < ownVisible; i++) {
+    list.push({
+      id: `own-${i}`,
+      kind: "propio",
+      label: `${i + 1}`,
+      x: 20 + (i % 4) * 12,
+      y: 62 + Math.floor(i / 4) * 12,
+    });
+  }
+
+  for (let i = 0; i < rivalVisible; i++) {
+    list.push({
+      id: `riv-${i}`,
+      kind: "rival",
+      label: `R${i + 1}`,
+      x: 26 + (i % 4) * 12,
+      y: 26 + Math.floor(i / 4) * 12,
+    });
+  }
+
+  const jokerCount = jokers === "libre" ? 2 : Math.min(jokers, 4);
+  for (let i = 0; i < jokerCount; i++) {
+    list.push({
+      id: `com-${i}`,
+      kind: "comodin",
+      label: `C${i + 1}`,
+      x: 50 + i * 10,
+      y: 50,
+    });
+  }
+
+  equipment.forEach((tool, idx) => {
+    list.push({
+      id: `tool-${tool}-${idx}`,
+      kind: "herramienta",
+      label: tool.slice(0, 3).toUpperCase(),
+      tool,
+      x: 12 + ((idx * 17) % 76),
+      y: 14 + Math.floor(idx / 4) * 24,
+    });
+  });
+
+  return list;
+}
+
 function SectionCard({
   title,
   subtitle,
@@ -135,14 +206,12 @@ function StepperRow({
   onChange,
   min = 0,
   max = 30,
-  extra,
 }: {
   label: string;
   value: number;
   onChange: (v: number) => void;
   min?: number;
   max?: number;
-  extra?: React.ReactNode;
 }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#e3dec8] bg-[#f7f4e8] px-3.5 py-2.5">
@@ -167,7 +236,6 @@ function StepperRow({
         >
           <Plus className="w-4 h-4" aria-hidden />
         </button>
-        {extra}
       </div>
     </div>
   );
@@ -253,7 +321,6 @@ export function TaskEditor({
   const fieldZoneOptions = useMemo(() => {
     const seen = new Set<string>();
     const list: Array<{ value: string; label: string }> = [];
-
     for (const z of FIELD_ZONE_VALUES) {
       const label = fieldZoneLabel(z);
       const key = label.toLowerCase();
@@ -262,7 +329,6 @@ export function TaskEditor({
         list.push({ value: z, label });
       }
     }
-
     for (const z of PDF_FIELD_ZONES) {
       const key = z.toLowerCase();
       if (!seen.has(key)) {
@@ -270,7 +336,6 @@ export function TaskEditor({
         list.push({ value: z, label: z });
       }
     }
-
     return list;
   }, []);
 
@@ -278,6 +343,36 @@ export function TaskEditor({
     task?.fieldZoneLabel ?? FIELD_ZONE_VALUES[0] ?? "Todo el campo",
   );
   const [diagramUrl, setDiagramUrl] = useState(task?.diagramUrl ?? "");
+
+  // Estado de la herramienta de dibujo (2 fases interpretables por la pizarra animada)
+  const [drawingOpen, setDrawingOpen] = useState(true);
+  const [activeStep, setActiveStep] = useState<0 | 1>(0);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [boardFrames, setBoardFrames] = useState<[BoardFrame, BoardFrame]>(() => {
+    const base = buildInitialBoardActors(
+      normalizeEquipment(task?.equipment ?? []),
+      task?.playersMin ?? 10,
+      task?.playersMax ?? 10,
+      "libre",
+    );
+    return [
+      { step: 0, actors: base },
+      {
+        step: 1,
+        actors: base.map((a) =>
+          a.kind === "herramienta"
+            ? a
+            : {
+                ...a,
+                x: Math.min(92, Math.max(8, a.x + (a.kind === "propio" ? 10 : 6))),
+                y: Math.min(92, Math.max(8, a.y + (a.kind === "propio" ? -8 : 4))),
+              },
+        ),
+      },
+    ];
+  });
+  const boardSvgRef = useRef<SVGSVGElement | null>(null);
+
   const [animationData, setAnimationData] = useState(
     task?.animationData ?? null,
   );
@@ -313,9 +408,9 @@ export function TaskEditor({
       .slice(0, 12);
   }, [subprinciples, spQuery]);
 
-  const previewAnim = useMemo(() => {
-    if (animationData) return animationData;
-    return seleccionarAnimacion({
+  // Convierte el dibujo en estructura interpretable para la pizarra animada
+  const compiledDrawingAnimation = useMemo(() => {
+    const base = seleccionarAnimacion({
       id: task?.id ?? "draft",
       title: title || "Nueva tarea",
       objective: objective || "",
@@ -324,7 +419,143 @@ export function TaskEditor({
       equipment,
       fieldZoneLabel: fieldZone,
     } as TaskCard);
-  }, [animationData, task?.id, title, objective, tipoId, phases, equipment, fieldZone]);
+
+    const frames = boardFrames.map((frame, idx) => ({
+      label: idx === 0 ? "Fase 1 · Disposición" : "Fase 2 · Evolución",
+      zone: fieldZone,
+      dimensions: {
+        lengthM: spaceLengthM ? Number(spaceLengthM) : null,
+        widthM: spaceWidthM ? Number(spaceWidthM) : null,
+      },
+      players: {
+        own: teamAPlayers,
+        rival: teamBPlayers,
+        jokers,
+      },
+      actors: frame.actors,
+      arrows: frame.actors
+        .filter((a) => a.kind === "propio")
+        .slice(0, 4)
+        .map((a) => {
+          const nextActor = boardFrames[1]?.actors.find((b) => b.id === a.id);
+          return {
+            from: { x: a.x, y: a.y },
+            to: { x: nextActor?.x ?? a.x, y: nextActor?.y ?? a.y },
+          };
+        }),
+    }));
+
+    return {
+      ...base,
+      source: "editor-drawing",
+      zoneLabel: fieldZone,
+      equipment,
+      frames,
+    };
+  }, [
+    task?.id,
+    title,
+    objective,
+    tipoId,
+    phases,
+    equipment,
+    fieldZone,
+    boardFrames,
+    spaceLengthM,
+    spaceWidthM,
+    teamAPlayers,
+    teamBPlayers,
+    jokers,
+  ]);
+
+  useEffect(() => {
+    setAnimationData(compiledDrawingAnimation);
+  }, [compiledDrawingAnimation]);
+
+  const incorporateSelectedToolsToBoard = () => {
+    setDrawingOpen(true);
+    setBoardFrames((prev) =>
+      prev.map((frame) => {
+        const nonTools = frame.actors.filter((a) => a.kind !== "herramienta");
+        const existingTools = new Map(
+          frame.actors
+            .filter((a) => a.kind === "herramienta" && a.tool)
+            .map((a) => [a.tool!, a]),
+        );
+
+        const syncedTools: BoardActor[] = equipment.map((tool, idx) => {
+          const prevTool = existingTools.get(tool);
+          if (prevTool) return prevTool;
+          return {
+            id: `tool-${tool}-${idx}`,
+            kind: "herramienta",
+            label: tool.slice(0, 3).toUpperCase(),
+            tool,
+            x: 12 + ((idx * 17) % 76),
+            y: 16 + Math.floor(idx / 4) * 26,
+          };
+        });
+
+        return {
+          ...frame,
+          actors: [...nonTools, ...syncedTools],
+        };
+      }) as [BoardFrame, BoardFrame],
+    );
+    toast({
+      title: "Herramientas incorporadas al dibujo",
+      description:
+        equipment.length > 0
+          ? equipment.join(", ")
+          : "Sin herramientas marcadas; se mantiene el campo base.",
+      duration: 2000,
+    });
+  };
+
+  const syncPlayersToBoard = () => {
+    const fresh = buildInitialBoardActors(
+      equipment,
+      teamAPlayers,
+      teamBPlayers,
+      jokers,
+    );
+    setBoardFrames([
+      { step: 0, actors: fresh },
+      {
+        step: 1,
+        actors: fresh.map((a) =>
+          a.kind === "herramienta"
+            ? a
+            : {
+                ...a,
+                x: Math.min(92, Math.max(8, a.x + (a.kind === "propio" ? 10 : 6))),
+                y: Math.min(92, Math.max(8, a.y + (a.kind === "propio" ? -8 : 4))),
+              },
+        ),
+      },
+    ]);
+  };
+
+  const handlePointerMoveBoard = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!draggingId || !boardSvgRef.current) return;
+    const rect = boardSvgRef.current.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const x = Math.min(95, Math.max(5, ((e.clientX - rect.left) / rect.width) * 100));
+    const y = Math.min(95, Math.max(5, ((e.clientY - rect.top) / rect.height) * 100));
+
+    setBoardFrames((prev) =>
+      prev.map((frame) =>
+        frame.step !== activeStep
+          ? frame
+          : {
+              ...frame,
+              actors: frame.actors.map((a) =>
+                a.id === draggingId ? { ...a, x, y } : a,
+              ),
+            },
+      ) as [BoardFrame, BoardFrame],
+    );
+  };
 
   const toggleInList = (list: string[], value: string) =>
     list.includes(value) ? list.filter((x) => x !== value) : [...list, value];
@@ -391,7 +622,7 @@ export function TaskEditor({
       materials,
       fieldZoneLabel: fieldZone,
       diagramUrl: diagramUrl.trim() || null,
-      animationData: animationData ?? previewAnim,
+      animationData: compiledDrawingAnimation,
       recipes: selectedRecipes,
       scope: platform ? "cathedral" : "club",
     };
@@ -412,6 +643,8 @@ export function TaskEditor({
     });
   }
 
+  const currentActors = boardFrames[activeStep]?.actors ?? [];
+
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent
@@ -423,7 +656,7 @@ export function TaskEditor({
             {task ? "Editar tarea" : "Nueva tarea"}
           </SheetTitle>
           <SheetDescription className="text-xs text-[#6c8070]">
-            Identidad, clasificación oficial, espacio, carga, pizarra y recetas de taxonomía.
+            Identidad, clasificación oficial, espacio, carga, dibujo con herramientas y recetas.
           </SheetDescription>
         </SheetHeader>
 
@@ -724,9 +957,6 @@ export function TaskEditor({
           </SectionCard>
 
           <SectionCard title="Reglas de provocación">
-            <p className="text-[10px] font-black uppercase tracking-widest text-[#6c8070]">
-              Reglas que provocan el comportamiento objetivo
-            </p>
             <div className="flex gap-2">
               <input
                 value={provocationDraft}
@@ -761,7 +991,6 @@ export function TaskEditor({
                           prev.filter((_, i) => i !== idx),
                         )
                       }
-                      className="text-[#6c8070] hover:text-rose-700"
                     >
                       <X className="w-3.5 h-3.5" aria-hidden />
                     </button>
@@ -772,9 +1001,6 @@ export function TaskEditor({
           </SectionCard>
 
           <SectionCard title="Evaluación del entrenador">
-            <p className="text-[10px] font-black uppercase tracking-widest text-[#6c8070]">
-              Claves para el segundo entrenador en el campo
-            </p>
             <div className="flex gap-2">
               <input
                 value={coachingDraft}
@@ -809,7 +1035,6 @@ export function TaskEditor({
                           prev.filter((_, i) => i !== idx),
                         )
                       }
-                      className="text-[#6c8070] hover:text-rose-700"
                     >
                       <X className="w-3.5 h-3.5" aria-hidden />
                     </button>
@@ -821,7 +1046,7 @@ export function TaskEditor({
 
           <SectionCard
             title="Herramientas del entrenamiento"
-            subtitle="Toca + para marcar lo que necesita la tarea. Lo que marques aquí sale dibujado sobre el campo en el vídeo de la tarea."
+            subtitle="Toca + para marcar lo que necesita la tarea. Después pulsa «Incorporar herramientas al dibujo» para colocarlas en el campo."
           >
             <div className="flex flex-wrap gap-1.5">
               {TRAINING_TOOLS.map((tool) => {
@@ -849,10 +1074,184 @@ export function TaskEditor({
             </div>
           </SectionCard>
 
+          {/* HERRAMIENTA DE DIBUJO (justo tras las herramientas) */}
+          <SectionCard
+            title="Herramienta de dibujo · base de la animación"
+            subtitle={`Zona: ${fieldZoneLabel(fieldZone)} · ${
+              spaceLengthM || spaceWidthM
+                ? `${spaceLengthM || "—"}m × ${spaceWidthM || "—"}m`
+                : "Medidas sin fijar"
+            } · ${teamAPlayers} vs ${teamBPlayers} (comodines: ${jokers})`}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={incorporateSelectedToolsToBoard}
+                className="rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-black text-white hover:bg-brand inline-flex items-center gap-1.5"
+              >
+                <Move className="w-3.5 h-3.5" aria-hidden />
+                Incorporar herramientas al dibujo
+              </button>
+              <button
+                type="button"
+                onClick={syncPlayersToBoard}
+                className="rounded-xl border border-[#d6d0b8] bg-white px-3 py-2 text-xs font-bold text-[#2a4630] hover:bg-cream inline-flex items-center gap-1.5"
+              >
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden />
+                Sincronizar jugadores
+              </button>
+              <div className="ml-auto flex items-center gap-1 rounded-xl bg-white border border-[#e3dec8] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveStep(0)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
+                    activeStep === 0
+                      ? "bg-brand-600 text-white"
+                      : "text-[#3d5844]"
+                  }`}
+                >
+                  Fase 1
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveStep(1)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
+                    activeStep === 1
+                      ? "bg-brand-600 text-white"
+                      : "text-[#3d5844]"
+                  }`}
+                >
+                  Fase 2
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrawingOpen((v) => !v)}
+                className="rounded-xl border border-[#d6d0b8] bg-white px-3 py-2 text-xs font-bold text-[#2a4630]"
+              >
+                {drawingOpen ? "Ocultar lienzo" : "Mostrar lienzo"}
+              </button>
+            </div>
+
+            {drawingOpen && (
+              <div className="space-y-2 pt-1">
+                <svg
+                  ref={boardSvgRef}
+                  viewBox="0 0 100 62"
+                  onPointerMove={handlePointerMoveBoard}
+                  onPointerUp={() => setDraggingId(null)}
+                  onPointerLeave={() => setDraggingId(null)}
+                  className="w-full aspect-[16/10] rounded-2xl border-2 border-[#2a4630]/30 bg-[#1f6f43] touch-none select-none cursor-grab active:cursor-grabbing"
+                  aria-label="Lienzo interactivo de dibujo de la tarea"
+                >
+                  {/* Líneas de campo */}
+                  <rect x="3" y="3" width="94" height="56" fill="none" stroke="rgba(255,255,255,0.65)" strokeWidth="0.6" />
+                  <line x1="50" y1="3" x2="50" y2="59" stroke="rgba(255,255,255,0.55)" strokeWidth="0.5" />
+                  <circle cx="50" cy="31" r="8" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="0.5" />
+                  <rect x="3" y="16" width="14" height="30" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="0.5" />
+                  <rect x="83" y="16" width="14" height="30" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="0.5" />
+
+                  {/* Vectores Fase 1 -> Fase 2 */}
+                  {activeStep === 1 &&
+                    boardFrames[0].actors
+                      .filter((a) => a.kind === "propio")
+                      .slice(0, 4)
+                      .map((a) => {
+                        const target = boardFrames[1].actors.find((b) => b.id === a.id);
+                        if (!target) return null;
+                        return (
+                          <line
+                            key={`vec-${a.id}`}
+                            x1={a.x}
+                            y1={(a.y / 100) * 62}
+                            x2={target.x}
+                            y2={(target.y / 100) * 62}
+                            stroke="#fde047"
+                            strokeWidth="0.7"
+                            strokeDasharray="1.8 1.2"
+                          />
+                        );
+                      })}
+
+                  {/* Fichas y herramientas arrastrables */}
+                  {currentActors.map((actor) => {
+                    const cy = (actor.y / 100) * 62;
+                    const fill =
+                      actor.kind === "propio"
+                        ? "#ffffff"
+                        : actor.kind === "rival"
+                          ? "#ef4444"
+                          : actor.kind === "comodin"
+                            ? "#f59e0b"
+                            : "#0f172a";
+                    const textFill = actor.kind === "propio" ? "#0f172a" : "#ffffff";
+
+                    return (
+                      <g
+                        key={actor.id}
+                        transform={`translate(${actor.x}, ${cy})`}
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          setDraggingId(actor.id);
+                        }}
+                        className="cursor-grab active:cursor-grabbing"
+                      >
+                        {actor.kind === "herramienta" ? (
+                          <rect
+                            x="-4.2"
+                            y="-3.2"
+                            width="8.4"
+                            height="6.4"
+                            rx="1.2"
+                            fill={fill}
+                            stroke="#fde047"
+                            strokeWidth="0.5"
+                          />
+                        ) : (
+                          <circle
+                            r="3.4"
+                            fill={fill}
+                            stroke="#0f172a"
+                            strokeWidth="0.45"
+                          />
+                        )}
+                        <text
+                          textAnchor="middle"
+                          dy="1.1"
+                          fontSize="2.5"
+                          fontWeight="800"
+                          fill={textFill}
+                        >
+                          {actor.label}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </svg>
+
+                <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold text-[#4b6050]">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded-full bg-white border border-slate-900" />
+                    Propios
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded-full bg-red-500" />
+                    Rivales
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                    Comodines
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-3 h-2 rounded-sm bg-slate-900 border border-yellow-300" />
+                    Herramientas
+                  </span>
+                </div>
+              </div>
+            )}
+          </SectionCard>
+
           <SectionCard title="Materiales">
-            <p className="text-[10px] font-black uppercase tracking-widest text-[#6c8070]">
-              Material necesario
-            </p>
             <div className="flex gap-2">
               <input
                 value={materialDraft}
@@ -926,37 +1325,26 @@ export function TaskEditor({
           </SectionCard>
 
           <SectionCard
-            title="Pizarra táctica animada (opcional)"
-            subtitle="Dibuja el movimiento con fichas y fases: los jugadores verán la jugada en movimiento en la ficha de la tarea."
+            title="Pizarra táctica animada (interpretada desde el dibujo)"
+            subtitle="Previsualización generada automáticamente a partir de tus fases, herramientas, medidas y jugadores."
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+            <div className="flex items-center justify-between gap-2 pb-1">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#3d5844]">
                 <MonitorPlay className="w-4 h-4 text-brand-600" aria-hidden />
-                Campo: {fieldZoneLabel(fieldZone)}
+                {activeStep === 0 ? "Fase 1" : "Fase 2"} · {fieldZoneLabel(fieldZone)}
               </span>
               <button
                 type="button"
-                onClick={() => {
-                  const fresh = seleccionarAnimacion({
-                    id: task?.id ?? "draft",
-                    title: title || "Nueva tarea",
-                    objective: objective || "",
-                    family: tipoId,
-                    phases,
-                    equipment,
-                    fieldZoneLabel: fieldZone,
-                  } as TaskCard);
-                  setAnimationData(fresh);
-                }}
-                className="rounded-xl border border-[#d6d0b8] bg-white px-3 py-1.5 text-xs font-bold text-[#2a4630] hover:bg-cream inline-flex items-center gap-1.5"
+                onClick={() => setActiveStep((s) => (s === 0 ? 1 : 0))}
+                className="rounded-xl border border-[#d6d0b8] bg-white px-3 py-1.5 text-xs font-bold text-[#2a4630] inline-flex items-center gap-1.5"
               >
-                <RotateCcw className="w-3.5 h-3.5" aria-hidden />
-                Recargar plantilla en el campo
+                <Play className="w-3.5 h-3.5" aria-hidden />
+                Alternar fase
               </button>
             </div>
             <div className="rounded-2xl border border-[#dcd6be] bg-white p-2.5">
               <PizarraAnimada
-                animacion={animationData ?? previewAnim}
+                animacion={(animationData ?? compiledDrawingAnimation) as never}
                 variante="detalle"
                 equipment={equipment}
                 taskId={task?.id ?? "draft"}
