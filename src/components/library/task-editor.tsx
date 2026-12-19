@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { PizarraAnimada } from "@/components/library/pizarra-animada";
 import { seleccionarAnimacion } from "@/lib/animaciones-ejercicio";
 import { useToast } from "@/hooks/use-toast";
+import { BOARD_TOOLS, TRAINING_TOOLS, resolveBoardToolId } from "@/lib/board-tools";
 
 const GAME_PHASES = [
   { id: "OFFENSIVE", label: "Fase Ofensiva" },
@@ -52,21 +53,6 @@ const FORMATION_STAGES = [
   "Fase de Perfeccionamiento (Cadete y Juvenil 1º año)",
   "Fase de Rendimiento (2º y 3º Juvenil, Filial y Primer Equipo)",
   "Fase de Culminación (Filial y Primer Equipo)",
-] as const;
-
-const TRAINING_TOOLS = [
-  "Balones",
-  "Conos",
-  "Platillos",
-  "Vallas",
-  "Escalera de coordinación",
-  "Picas",
-  "Aros",
-  "Balizas",
-  "Porterías plegables",
-  "Maniquíes",
-  "Cuerdas",
-  "Colchonetas",
 ] as const;
 
 const PDF_FIELD_ZONES = [
@@ -95,18 +81,20 @@ function buildToolActors(counts: Record<string, number>, frameOffset = 0): Board
   let cursor = 0;
 
   for (const [tool, rawQty] of Object.entries(counts)) {
-    if (tool.toLowerCase().includes("peto")) continue;
-    const qty = Math.min(Math.max(Math.floor(rawQty), 0), 30);
+    const toolId = resolveBoardToolId(tool);
+    if (!toolId) continue;
+    const spec = BOARD_TOOLS[toolId];
+    const qty = Math.min(Math.max(Math.floor(rawQty), 0), spec.maxQty);
     for (let i = 0; i < qty; i++) {
       const col = cursor % 7;
       const row = Math.floor(cursor / 7);
       const x = Math.min(93, Math.max(7, 10 + col * 13 + (row % 2) * 2.5 + frameOffset));
       const y = Math.min(90, Math.max(11, 13 + row * 12));
       list.push({
-        id: `tool-${tool}-${i}`,
+        id: `tool-${spec.label}-${i}`,
         kind: "herramienta",
-        label: tool.slice(0, 3).toUpperCase(),
-        tool,
+        label: spec.label.slice(0, 3).toUpperCase(),
+        tool: spec.label,
         x,
         y,
       });
@@ -170,134 +158,131 @@ function FieldBaseLines({ fieldShape }: { fieldShape: FieldShapeKind }) {
   return null;
 }
 
-// Escala calibrada respecto al jugador (~5.8 u de alto en viewBox 100x62)
 function ToolGlyph({ tool, isSelected }: { tool: string; isSelected: boolean }) {
-  const t = tool.toLowerCase();
+  const id = resolveBoardToolId(tool);
   const selStroke = isSelected ? "#38bdf8" : "#0f172a";
 
-  if (t.includes("balon")) {
-    return (
-      <g>
-        <ellipse cx="0" cy="0.55" rx="0.45" ry="0.16" fill="rgba(0,0,0,0.34)" />
-        <circle r="0.42" fill="#ffffff" stroke={selStroke} strokeWidth="0.14" />
-        <polygon points="0,-0.18 0.16,-0.05 0.1,0.16 -0.1,0.16 -0.16,-0.05" fill="#0f172a" />
-      </g>
-    );
+  switch (id) {
+    case "balones":
+      return (
+        <g>
+          <ellipse cx="0" cy="0.55" rx="0.45" ry="0.16" fill="rgba(0,0,0,0.34)" />
+          <circle r="0.42" fill="#ffffff" stroke={selStroke} strokeWidth="0.14" />
+          <polygon points="0,-0.18 0.16,-0.05 0.1,0.16 -0.1,0.16 -0.16,-0.05" fill="#0f172a" />
+        </g>
+      );
+    case "conos":
+      return (
+        <g>
+          <ellipse cx="0" cy="0.68" rx="0.55" ry="0.18" fill="rgba(0,0,0,0.32)" />
+          <polygon points="0,-0.62 -0.45,0.62 0.45,0.62" fill="#f97316" stroke={selStroke} strokeWidth="0.12" />
+          <polygon points="-0.22,-0.05 0.22,-0.05 0.32,0.3 -0.32,0.3" fill="#ffffff" />
+        </g>
+      );
+    case "platillos":
+      return (
+        <g>
+          <ellipse cx="0" cy="0.15" rx="0.58" ry="0.24" fill="#facc15" stroke={selStroke} strokeWidth="0.12" />
+          <circle r="0.12" fill="#ca8a04" />
+        </g>
+      );
+    case "vallas":
+      return (
+        <g>
+          <ellipse cx="0" cy="0.75" rx="1.15" ry="0.18" fill="rgba(0,0,0,0.28)" />
+          <rect x="-1.15" y="-0.35" width="2.3" height="0.34" rx="0.1" fill="#facc15" stroke={selStroke} strokeWidth="0.12" />
+          <rect x="-0.9" y="0" width="0.28" height="0.75" fill="#ef4444" stroke={selStroke} strokeWidth="0.1" />
+          <rect x="0.62" y="0" width="0.28" height="0.75" fill="#ef4444" stroke={selStroke} strokeWidth="0.1" />
+        </g>
+      );
+    case "escalera":
+      return (
+        <g>
+          <rect x="-2.6" y="-0.55" width="5.2" height="1.1" rx="0.15" fill="rgba(255,255,255,0.14)" stroke={isSelected ? "#38bdf8" : "#facc15"} strokeWidth="0.18" />
+          {[-1.7, -0.85, 0, 0.85, 1.7].map((x) => (
+            <line key={x} x1={x} y1="-0.55" x2={x} y2="0.55" stroke="#ffffff" strokeWidth="0.14" />
+          ))}
+        </g>
+      );
+    case "picas":
+      return (
+        <g transform="rotate(-24)">
+          <ellipse cx="0" cy="0.22" rx="1.9" ry="0.14" fill="rgba(0,0,0,0.24)" />
+          <rect x="-1.9" y="-0.16" width="3.8" height="0.32" rx="0.16" fill="#ef4444" stroke={selStroke} strokeWidth="0.1" />
+          <rect x="-0.6" y="-0.16" width="1.2" height="0.32" fill="#ffffff" />
+        </g>
+      );
+    case "aros":
+      return (
+        <g>
+          <ellipse cx="0" cy="0.12" rx="0.92" ry="0.46" fill="none" stroke={isSelected ? "#38bdf8" : "#38bdf8"} strokeWidth="0.26" />
+          <ellipse cx="0" cy="0.12" rx="0.92" ry="0.46" fill="none" stroke="#ffffff" strokeWidth="0.1" strokeDasharray="0.55 0.45" />
+        </g>
+      );
+    case "balizas":
+      return (
+        <g>
+          <ellipse cx="0" cy="1.35" rx="0.42" ry="0.16" fill="rgba(0,0,0,0.3)" />
+          <rect x="-0.18" y="-1.25" width="0.36" height="2.55" rx="0.09" fill="#ffffff" stroke={selStroke} strokeWidth="0.12" />
+          <rect x="-0.18" y="-1.25" width="0.36" height="0.65" fill="#ef4444" />
+          <rect x="-0.18" y="0.15" width="0.36" height="0.55" fill="#ef4444" />
+        </g>
+      );
+    case "porterias_plegables":
+      return (
+        <g>
+          <ellipse cx="0" cy="1.15" rx="1.9" ry="0.26" fill="rgba(0,0,0,0.28)" />
+          <path d="M-1.85,1.05 L-1.85,-1.0 L1.85,-1.0 L1.85,1.05" fill="rgba(255,255,255,0.2)" stroke={isSelected ? "#38bdf8" : "#ffffff"} strokeWidth="0.28" />
+          <path d="M-1.85,-1.0 L-1.15,-1.55 L2.35,-1.55 L1.85,-1.0" fill="none" stroke="#e2e8f0" strokeWidth="0.2" />
+          <line x1="-0.62" y1="-1.0" x2="-0.62" y2="1.05" stroke="rgba(255,255,255,0.55)" strokeWidth="0.14" />
+          <line x1="0.62" y1="-1.0" x2="0.62" y2="1.05" stroke="rgba(255,255,255,0.55)" strokeWidth="0.14" />
+        </g>
+      );
+    case "maniquies":
+      return (
+        <g>
+          <ellipse cx="0" cy="2.75" rx="0.95" ry="0.25" fill="rgba(0,0,0,0.3)" />
+          <rect x="-0.22" y="-1.4" width="0.44" height="4.1" fill="#cbd5e1" stroke={selStroke} strokeWidth="0.12" />
+          <path d="M-1.35,-1.25 Q0,-2.65 1.35,-1.25" fill="none" stroke="#facc15" strokeWidth="0.52" strokeLinecap="round" />
+        </g>
+      );
+    case "cuerdas":
+      return (
+        <path
+          d="M-2.1,0.25 Q-1.05,-0.85 0,0.15 T2.1,-0.2"
+          fill="none"
+          stroke={isSelected ? "#38bdf8" : "#f59e0b"}
+          strokeWidth="0.34"
+          strokeLinecap="round"
+        />
+      );
+    default:
+      return (
+        <g>
+          <ellipse cx="0" cy="0.72" rx="1.7" ry="0.24" fill="rgba(0,0,0,0.28)" />
+          <rect x="-1.7" y="-0.55" width="3.4" height="1.25" rx="0.32" fill="#0284c7" stroke={selStroke} strokeWidth="0.16" />
+          <line x1="-1.05" y1="-0.55" x2="-1.05" y2="0.7" stroke="#bae6fd" strokeWidth="0.12" />
+          <line x1="1.05" y1="-0.55" x2="1.05" y2="0.7" stroke="#bae6fd" strokeWidth="0.12" />
+        </g>
+      );
   }
+}
 
-  if (t.includes("cono")) {
-    return (
-      <g>
-        <ellipse cx="0" cy="0.68" rx="0.55" ry="0.18" fill="rgba(0,0,0,0.32)" />
-        <polygon points="0,-0.62 -0.45,0.62 0.45,0.62" fill="#f97316" stroke={selStroke} strokeWidth="0.12" />
-        <polygon points="-0.22,-0.05 0.22,-0.05 0.32,0.3 -0.32,0.3" fill="#ffffff" />
-      </g>
-    );
-  }
-
-  if (t.includes("platillo") || t.includes("cseta")) {
-    return (
-      <g>
-        <ellipse cx="0" cy="0.15" rx="0.58" ry="0.24" fill="#facc15" stroke={selStroke} strokeWidth="0.12" />
-        <circle r="0.12" fill="#ca8a04" />
-      </g>
-    );
-  }
-
-  if (t.includes("valla")) {
-    return (
-      <g>
-        <ellipse cx="0" cy="0.75" rx="1.15" ry="0.18" fill="rgba(0,0,0,0.28)" />
-        <rect x="-1.15" y="-0.35" width="2.3" height="0.34" rx="0.1" fill="#facc15" stroke={selStroke} strokeWidth="0.12" />
-        <rect x="-0.9" y="0" width="0.28" height="0.75" fill="#ef4444" stroke={selStroke} strokeWidth="0.1" />
-        <rect x="0.62" y="0" width="0.28" height="0.75" fill="#ef4444" stroke={selStroke} strokeWidth="0.1" />
-      </g>
-    );
-  }
-
-  if (t.includes("escalera")) {
-    return (
-      <g>
-        <rect x="-2.6" y="-0.55" width="5.2" height="1.1" rx="0.15" fill="rgba(255,255,255,0.14)" stroke={isSelected ? "#38bdf8" : "#facc15"} strokeWidth="0.18" />
-        {[-1.7, -0.85, 0, 0.85, 1.7].map((x) => (
-          <line key={x} x1={x} y1="-0.55" x2={x} y2="0.55" stroke="#ffffff" strokeWidth="0.14" />
-        ))}
-      </g>
-    );
-  }
-
-  if (t.includes("pica")) {
-    return (
-      <g transform="rotate(-24)">
-        <ellipse cx="0" cy="0.22" rx="1.9" ry="0.14" fill="rgba(0,0,0,0.24)" />
-        <rect x="-1.9" y="-0.16" width="3.8" height="0.32" rx="0.16" fill="#ef4444" stroke={selStroke} strokeWidth="0.1" />
-        <rect x="-0.6" y="-0.16" width="1.2" height="0.32" fill="#ffffff" />
-      </g>
-    );
-  }
-
-  if (t.includes("aro")) {
-    return (
-      <g>
-        <ellipse cx="0" cy="0.12" rx="0.92" ry="0.46" fill="none" stroke={isSelected ? "#38bdf8" : "#38bdf8"} strokeWidth="0.26" />
-        <ellipse cx="0" cy="0.12" rx="0.92" ry="0.46" fill="none" stroke="#ffffff" strokeWidth="0.1" strokeDasharray="0.55 0.45" />
-      </g>
-    );
-  }
-
-  if (t.includes("baliza")) {
-    return (
-      <g>
-        <ellipse cx="0" cy="1.35" rx="0.42" ry="0.16" fill="rgba(0,0,0,0.3)" />
-        <rect x="-0.18" y="-1.25" width="0.36" height="2.55" rx="0.09" fill="#ffffff" stroke={selStroke} strokeWidth="0.12" />
-        <rect x="-0.18" y="-1.25" width="0.36" height="0.65" fill="#ef4444" />
-        <rect x="-0.18" y="0.15" width="0.36" height="0.55" fill="#ef4444" />
-      </g>
-    );
-  }
-
-  if (t.includes("porter")) {
-    return (
-      <g>
-        <ellipse cx="0" cy="1.15" rx="1.9" ry="0.26" fill="rgba(0,0,0,0.28)" />
-        <path d="M-1.85,1.05 L-1.85,-1.0 L1.85,-1.0 L1.85,1.05" fill="rgba(255,255,255,0.2)" stroke={isSelected ? "#38bdf8" : "#ffffff"} strokeWidth="0.28" />
-        <path d="M-1.85,-1.0 L-1.15,-1.55 L2.35,-1.55 L1.85,-1.0" fill="none" stroke="#e2e8f0" strokeWidth="0.2" />
-        <line x1="-0.62" y1="-1.0" x2="-0.62" y2="1.05" stroke="rgba(255,255,255,0.55)" strokeWidth="0.14" />
-        <line x1="0.62" y1="-1.0" x2="0.62" y2="1.05" stroke="rgba(255,255,255,0.55)" strokeWidth="0.14" />
-      </g>
-    );
-  }
-
-  if (t.includes("maniqu")) {
-    return (
-      <g>
-        <ellipse cx="0" cy="2.75" rx="0.95" ry="0.25" fill="rgba(0,0,0,0.3)" />
-        <rect x="-0.22" y="-1.4" width="0.44" height="4.1" fill="#cbd5e1" stroke={selStroke} strokeWidth="0.12" />
-        <path d="M-1.35,-1.25 Q0,-2.65 1.35,-1.25" fill="none" stroke="#facc15" strokeWidth="0.52" strokeLinecap="round" />
-      </g>
-    );
-  }
-
-  if (t.includes("cuerda")) {
-    return (
-      <path
-        d="M-2.1,0.25 Q-1.05,-0.85 0,0.15 T2.1,-0.2"
-        fill="none"
-        stroke={isSelected ? "#38bdf8" : "#f59e0b"}
-        strokeWidth="0.34"
-        strokeLinecap="round"
-      />
-    );
-  }
-
-  // Colchoneta
+function ToolPreviewIcon({ tool, size = 26 }: { tool: string; size?: number }) {
+  const id = resolveBoardToolId(tool);
+  const scale = id === "maniquies" ? 0.85 : id === "escalera" ? 0.85 : id === "porterias_plegables" ? 1.15 : 1.75;
   return (
-    <g>
-      <ellipse cx="0" cy="0.72" rx="1.7" ry="0.24" fill="rgba(0,0,0,0.28)" />
-      <rect x="-1.7" y="-0.55" width="3.4" height="1.25" rx="0.32" fill="#0284c7" stroke={selStroke} strokeWidth="0.16" />
-      <line x1="-1.05" y1="-0.55" x2="-1.05" y2="0.7" stroke="#bae6fd" strokeWidth="0.12" />
-      <line x1="1.05" y1="-0.55" x2="1.05" y2="0.7" stroke="#bae6fd" strokeWidth="0.12" />
-    </g>
+    <svg
+      width={size}
+      height={size}
+      viewBox="-3.4 -3.4 6.8 6.8"
+      className="shrink-0 rounded-md bg-[#00a600]/90 p-0.5 border border-[#2a4630]/20"
+      aria-hidden
+    >
+      <g transform={`scale(${scale})`}>
+        <ToolGlyph tool={tool} isSelected={false} />
+      </g>
+    </svg>
   );
 }
 
@@ -460,12 +445,17 @@ export function TaskEditor({
   const [coachingPoints, setCoachingPoints] = useState<string[]>(task?.coachingPoints ?? []);
   const [coachingDraft, setCoachingDraft] = useState("");
 
-  const initialEquipment = normalizeEquipment(task?.equipment ?? []).filter(
-    (t) => !t.toLowerCase().includes("peto"),
-  );
+  const initialEquipment = normalizeEquipment(task?.equipment ?? [])
+    .map((t) => resolveBoardToolId(t))
+    .filter((id): id is NonNullable<typeof id> => id !== null)
+    .map((id) => BOARD_TOOLS[id].label);
+
   const [equipmentCounts, setEquipmentCounts] = useState<Record<string, number>>(() => {
     const map: Record<string, number> = {};
-    for (const tool of initialEquipment) map[tool] = 1;
+    for (const tool of initialEquipment) {
+      const id = resolveBoardToolId(tool);
+      map[tool] = id ? BOARD_TOOLS[id].defaultQty : 1;
+    }
     return map;
   });
   const equipment = useMemo(
@@ -508,7 +498,10 @@ export function TaskEditor({
   const [dragTarget, setDragTarget] = useState<DragTarget>(null);
   const [boardFrames, setBoardFrames] = useState<[BoardFrame, BoardFrame]>(() => {
     const initCounts: Record<string, number> = {};
-    for (const tool of initialEquipment) initCounts[tool] = 1;
+    for (const tool of initialEquipment) {
+      const id = resolveBoardToolId(tool);
+      initCounts[tool] = id ? BOARD_TOOLS[id].defaultQty : 1;
+    }
     const base = buildInitialBoardActors(initCounts, task?.playersMin ?? 10, task?.playersMax ?? 10, "libre");
     return [
       { step: 0, actors: base, shapes: [], arrows: [] },
@@ -582,7 +575,7 @@ export function TaskEditor({
 
     return {
       ...base,
-      source: "editor-drawing-v6",
+      source: "editor-drawing-v7",
       zoneLabel: fieldZone,
       fieldShape,
       usePlayerSilhouette,
@@ -600,18 +593,22 @@ export function TaskEditor({
   }, [compiledDrawingAnimation]);
 
   const toggleTool = (tool: string) => {
+    const id = resolveBoardToolId(tool);
+    const defaultQty = id ? BOARD_TOOLS[id].defaultQty : 1;
     setEquipmentCounts((prev) => {
       const next = { ...prev };
       if ((next[tool] ?? 0) > 0) delete next[tool];
-      else next[tool] = 1;
+      else next[tool] = defaultQty;
       return next;
     });
   };
 
   const changeToolQty = (tool: string, delta: number) => {
+    const id = resolveBoardToolId(tool);
+    const maxQty = id ? BOARD_TOOLS[id].maxQty : 30;
     setEquipmentCounts((prev) => {
       const current = prev[tool] ?? 0;
-      const updated = Math.min(30, Math.max(0, current + delta));
+      const updated = Math.min(maxQty, Math.max(0, current + delta));
       const next = { ...prev };
       if (updated === 0) delete next[tool];
       else next[tool] = updated;
@@ -1122,7 +1119,7 @@ export function TaskEditor({
 
           <SectionCard
             title="Herramientas del entrenamiento"
-            subtitle="Marca las herramientas, ajusta la cantidad con - / + (ej. 8 conos) y pulsa «Incorporar herramientas al dibujo»."
+            subtitle="Marca las herramientas con su dibujo 2D, ajusta la cantidad con - / + y pulsa «Incorporar herramientas al dibujo»."
           >
             <div className="flex flex-wrap gap-2">
               {TRAINING_TOOLS.map((tool) => {
@@ -1134,10 +1131,11 @@ export function TaskEditor({
                       key={tool}
                       type="button"
                       onClick={() => toggleTool(tool)}
-                      className="rounded-full border border-[#dcd6be] bg-white px-3 py-1.5 text-xs font-bold text-[#3d5844] hover:bg-cream inline-flex items-center gap-1.5 transition"
+                      className="rounded-xl border border-[#dcd6be] bg-white px-2.5 py-1.5 text-xs font-bold text-[#3d5844] hover:bg-cream inline-flex items-center gap-2 transition"
                     >
-                      <Plus className="w-3 h-3" aria-hidden />
+                      <ToolPreviewIcon tool={tool} size={24} />
                       <span>{tool}</span>
+                      <Plus className="w-3 h-3 opacity-70" aria-hidden />
                     </button>
                   );
                 }
@@ -1145,7 +1143,7 @@ export function TaskEditor({
                 return (
                   <div
                     key={tool}
-                    className="rounded-full border border-brand-600 bg-brand-600 text-white px-2.5 py-1 text-xs font-bold inline-flex items-center gap-1.5"
+                    className="rounded-xl border border-brand-600 bg-brand-600 text-white px-2.5 py-1.5 text-xs font-bold inline-flex items-center gap-1.5"
                   >
                     <button
                       type="button"
@@ -1155,6 +1153,7 @@ export function TaskEditor({
                     >
                       <Trash2 className="w-3 h-3" aria-hidden />
                     </button>
+                    <ToolPreviewIcon tool={tool} size={22} />
                     <span>{tool}</span>
                     <button
                       type="button"
