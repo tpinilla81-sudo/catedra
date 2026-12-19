@@ -31,7 +31,13 @@ import { Button } from "@/components/ui/button";
 import { PizarraAnimada } from "@/components/library/pizarra-animada";
 import { seleccionarAnimacion } from "@/lib/animaciones-ejercicio";
 import { useToast } from "@/hooks/use-toast";
-import { BOARD_TOOLS, TRAINING_TOOLS, resolveBoardToolId } from "@/lib/board-tools";
+import {
+  ARROW_STYLE_OPTIONS,
+  BOARD_TOOLS,
+  TRAINING_TOOLS,
+  resolveBoardToolId,
+  type ArrowStyleKind,
+} from "@/lib/board-tools";
 
 const GAME_PHASES = [
   { id: "OFFENSIVE", label: "Fase Ofensiva" },
@@ -70,11 +76,40 @@ type BoardActor = {
   color?: JerseyColor;
   x: number;
   y: number;
+  scale?: number;
+  rotation?: number;
 };
-type BoardShape = { id: string; kind: "circle" | "square" | "rect"; x: number; y: number; w: number; h: number; stroke: string };
-type BoardArrow = { id: string; style: "solid" | "dashed"; x1: number; y1: number; x2: number; y2: number };
+type BoardShape = {
+  id: string;
+  kind: "circle" | "square" | "rect";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  stroke: string;
+  rotation?: number;
+};
+type BoardArrow = {
+  id: string;
+  style: ArrowStyleKind;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+};
 type BoardFrame = { step: 0 | 1; actors: BoardActor[]; shapes: BoardShape[]; arrows: BoardArrow[] };
-type DragTarget = { type: "actor"; id: string } | { type: "shape"; id: string } | { type: "arrow-start"; id: string } | { type: "arrow-end"; id: string } | null;
+
+type DragTarget =
+  | { type: "actor"; id: string }
+  | { type: "actor-scale"; id: string; startX: number; startY: number; baseScale: number }
+  | { type: "actor-rotate"; id: string }
+  | { type: "shape"; id: string }
+  | { type: "shape-scale"; id: string; startX: number; startY: number; baseW: number; baseH: number }
+  | { type: "shape-rotate"; id: string }
+  | { type: "arrow-start"; id: string }
+  | { type: "arrow-end"; id: string }
+  | { type: "arrow-rotate"; id: string; cx: number; cy: number; halfLen: number }
+  | null;
 
 function buildToolActors(counts: Record<string, number>, frameOffset = 0): BoardActor[] {
   const list: BoardActor[] = [];
@@ -97,6 +132,8 @@ function buildToolActors(counts: Record<string, number>, frameOffset = 0): Board
         tool: spec.label,
         x,
         y,
+        scale: 1,
+        rotation: 0,
       });
       cursor++;
     }
@@ -114,14 +151,14 @@ function buildInitialBoardActors(
   const ownVisible = Math.min(Math.max(ownCount, 1), 6);
   const rivalVisible = Math.min(Math.max(rivalCount, 1), 6);
   for (let i = 0; i < ownVisible; i++) {
-    list.push({ id: `own-${i}`, kind: "propio", color: "azul", label: `${i + 1}`, x: 18 + (i % 3) * 16, y: 62 + Math.floor(i / 3) * 16 });
+    list.push({ id: `own-${i}`, kind: "propio", color: "azul", label: `${i + 1}`, x: 18 + (i % 3) * 16, y: 62 + Math.floor(i / 3) * 16, scale: 1, rotation: 0 });
   }
   for (let i = 0; i < rivalVisible; i++) {
-    list.push({ id: `riv-${i}`, kind: "rival", color: "rojo", label: `R${i + 1}`, x: 26 + (i % 3) * 16, y: 26 + Math.floor(i / 3) * 16 });
+    list.push({ id: `riv-${i}`, kind: "rival", color: "rojo", label: `R${i + 1}`, x: 26 + (i % 3) * 16, y: 26 + Math.floor(i / 3) * 16, scale: 1, rotation: 0 });
   }
   const jokerCount = jokers === "libre" ? 2 : Math.min(jokers, 4);
   for (let i = 0; i < jokerCount; i++) {
-    list.push({ id: `com-${i}`, kind: "comodin", color: "amarillo", label: `C${i + 1}`, x: 52 + i * 12, y: 48 });
+    list.push({ id: `com-${i}`, kind: "comodin", color: "amarillo", label: `C${i + 1}`, x: 52 + i * 12, y: 48, scale: 1, rotation: 0 });
   }
   return [...list, ...buildToolActors(equipmentCounts, 0)];
 }
@@ -297,9 +334,12 @@ function ActorGlyph({
   useSilhouette: boolean;
   isSelected: boolean;
 }) {
+  const scale = actor.scale ?? 1;
+  const rot = actor.rotation ?? 0;
+
   if (actor.kind === "herramienta") {
     return (
-      <g transform={`translate(${actor.x},${cy})`}>
+      <g transform={`translate(${actor.x},${cy}) rotate(${rot}) scale(${scale})`}>
         {isSelected && (
           <circle r="1.45" fill="none" stroke="#e8f500" strokeWidth="0.25" strokeDasharray="0.7 0.5" />
         )}
@@ -321,13 +361,13 @@ function ActorGlyph({
   const hairFill = "#5b371e";
 
   const hash = actor.id.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-  const flipX = hash % 2 === 0 ? 0.48 : -0.48;
-  const scaleY = 0.48;
+  const flipX = (hash % 2 === 0 ? 0.48 : -0.48) * scale;
+  const scaleY = 0.48 * scale;
   const pose = hash % 3;
 
   if (!useSilhouette) {
     return (
-      <g transform={`translate(${actor.x},${cy})`}>
+      <g transform={`translate(${actor.x},${cy}) rotate(${rot}) scale(${scale})`}>
         <circle r="1.8" fill={shirtFill} stroke={isSelected ? "#38bdf8" : "#ffffff"} strokeWidth={isSelected ? "0.6" : "0.35"} />
       </g>
     );
@@ -347,7 +387,7 @@ function ActorGlyph({
         : "M1.2,1.8 L2.5,4.7 L1.7,6.3";
 
   return (
-    <g transform={`translate(${actor.x},${cy}) scale(${flipX}, ${scaleY})`}>
+    <g transform={`translate(${actor.x},${cy}) rotate(${rot}) scale(${flipX}, ${scaleY})`}>
       {isSelected && (
         <ellipse cx="0" cy="6.8" rx="5.4" ry="2.0" fill="none" stroke="#e8f500" strokeWidth="1.2" strokeDasharray="2 1.4" />
       )}
@@ -491,6 +531,7 @@ export function TaskEditor({
   const [diagramUrl, setDiagramUrl] = useState(task?.diagramUrl ?? "");
   const [fieldShape, setFieldShape] = useState<FieldShapeKind>("rect");
   const [usePlayerSilhouette, setUsePlayerSilhouette] = useState(true);
+  const [arrowStyleDraft, setArrowStyleDraft] = useState<ArrowStyleKind>("solid");
 
   const [drawingOpen, setDrawingOpen] = useState(true);
   const [activeStep, setActiveStep] = useState<0 | 1>(0);
@@ -575,7 +616,7 @@ export function TaskEditor({
 
     return {
       ...base,
-      source: "editor-drawing-v7",
+      source: "editor-drawing-v8",
       zoneLabel: fieldZone,
       fieldShape,
       usePlayerSilhouette,
@@ -591,6 +632,14 @@ export function TaskEditor({
   useEffect(() => {
     setAnimationData(compiledDrawingAnimation);
   }, [compiledDrawingAnimation]);
+
+  const toSvgCoords = (clientX: number, clientY: number) => {
+    const rect = boardSvgRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return { x: 50, y: 31 };
+    const x = Math.min(96, Math.max(4, ((clientX - rect.left) / rect.width) * 100));
+    const yNorm = Math.min(96, Math.max(4, ((clientY - rect.top) / rect.height) * 100));
+    return { x, y: (yNorm / 100) * 62 };
+  };
 
   const toggleTool = (tool: string) => {
     const id = resolveBoardToolId(tool);
@@ -642,21 +691,51 @@ export function TaskEditor({
 
   const addShape = (kind: "circle" | "square" | "rect") => {
     const id = `shape-${kind}-${Date.now()}`;
-    const newShape: BoardShape = { id, kind, x: 50, y: 50, w: kind === "rect" ? 26 : 16, h: kind === "rect" ? 15 : 16, stroke: "#e8f500" };
+    const newShape: BoardShape = {
+      id,
+      kind,
+      x: 50,
+      y: 50,
+      w: kind === "rect" ? 24 : 15,
+      h: kind === "rect" ? 14 : 15,
+      stroke: "#e8f500",
+      rotation: 0,
+    };
     setBoardFrames((prev) => prev.map((f) => (f.step !== activeStep ? f : { ...f, shapes: [...f.shapes, newShape] })) as [BoardFrame, BoardFrame]);
     setSelectedId(id);
   };
 
-  const addArrow = (style: "solid" | "dashed") => {
+  const addArrow = (style: ArrowStyleKind = arrowStyleDraft) => {
     const id = `arrow-${style}-${Date.now()}`;
     const newArrow: BoardArrow = { id, style, x1: 30, y1: 58, x2: 68, y2: 34 };
     setBoardFrames((prev) => prev.map((f) => (f.step !== activeStep ? f : { ...f, arrows: [...f.arrows, newArrow] })) as [BoardFrame, BoardFrame]);
     setSelectedId(id);
   };
 
+  const setSelectedArrowStyle = (style: ArrowStyleKind) => {
+    setArrowStyleDraft(style);
+    if (!selectedId) return;
+    setBoardFrames((prev) =>
+      prev.map((f) =>
+        f.step !== activeStep
+          ? f
+          : { ...f, arrows: f.arrows.map((ar) => (ar.id === selectedId ? { ...ar, style } : ar)) },
+      ) as [BoardFrame, BoardFrame],
+    );
+  };
+
   const addColoredPlayer = (color: JerseyColor) => {
     const id = `player-${color}-${Date.now()}`;
-    const actor: BoardActor = { id, kind: color === "rojo" ? "rival" : color === "amarillo" ? "comodin" : "propio", color, label: color[0].toUpperCase(), x: 50, y: 50 };
+    const actor: BoardActor = {
+      id,
+      kind: color === "rojo" ? "rival" : color === "amarillo" ? "comodin" : "propio",
+      color,
+      label: color[0].toUpperCase(),
+      x: 50,
+      y: 50,
+      scale: 1,
+      rotation: 0,
+    };
     setBoardFrames((prev) => prev.map((f) => (f.step !== activeStep ? f : { ...f, actors: [...f.actors, actor] })) as [BoardFrame, BoardFrame]);
     setSelectedId(id);
   };
@@ -697,17 +776,134 @@ export function TaskEditor({
 
   const handlePointerMoveBoard = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!dragTarget || !boardSvgRef.current) return;
-    const rect = boardSvgRef.current.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const x = Math.min(95, Math.max(5, ((e.clientX - rect.left) / rect.width) * 100));
-    const y = Math.min(94, Math.max(6, ((e.clientY - rect.top) / rect.height) * 100));
+    const { x: svgX, y: svgY } = toSvgCoords(e.clientX, e.clientY);
+    const pctX = Math.min(95, Math.max(5, svgX));
+    const pctY = Math.min(94, Math.max(6, (svgY / 62) * 100));
+
     setBoardFrames((prev) =>
       prev.map((frame) => {
         if (frame.step !== activeStep) return frame;
-        if (dragTarget.type === "actor") return { ...frame, actors: frame.actors.map((a) => (a.id === dragTarget.id ? { ...a, x, y } : a)) };
-        if (dragTarget.type === "shape") return { ...frame, shapes: frame.shapes.map((s) => (s.id === dragTarget.id ? { ...s, x, y } : s)) };
-        if (dragTarget.type === "arrow-start") return { ...frame, arrows: frame.arrows.map((ar) => (ar.id === dragTarget.id ? { ...ar, x1: x, y1: y } : ar)) };
-        return { ...frame, arrows: frame.arrows.map((ar) => (ar.id === dragTarget.id ? { ...ar, x2: x, y2: y } : ar)) };
+
+        if (dragTarget.type === "actor") {
+          return { ...frame, actors: frame.actors.map((a) => (a.id === dragTarget.id ? { ...a, x: pctX, y: pctY } : a)) };
+        }
+        if (dragTarget.type === "actor-scale") {
+          const dist = Math.hypot(svgX - dragTarget.startX, svgY - dragTarget.startY);
+          const nextScale = Math.min(2.6, Math.max(0.45, dragTarget.baseScale + dist * 0.08));
+          return { ...frame, actors: frame.actors.map((a) => (a.id === dragTarget.id ? { ...a, scale: nextScale } : a)) };
+        }
+        if (dragTarget.type === "actor-rotate") {
+          return {
+            ...frame,
+            actors: frame.actors.map((a) => {
+              if (a.id !== dragTarget.id) return a;
+              const cy = (a.y / 100) * 62;
+              const deg = (Math.atan2(svgY - cy, svgX - a.x) * 180) / Math.PI + 90;
+              return { ...a, rotation: Math.round(deg) };
+            }),
+          };
+        }
+
+        if (dragTarget.type === "shape") {
+          return { ...frame, shapes: frame.shapes.map((s) => (s.id === dragTarget.id ? { ...s, x: pctX, y: pctY } : s)) };
+        }
+        if (dragTarget.type === "shape-scale") {
+          const dx = Math.max(6, Math.abs(svgX - dragTarget.startX) * 2);
+          const dyNorm = Math.max(5, (Math.abs(svgY - dragTarget.startY) * 2 / 62) * 100);
+          return {
+            ...frame,
+            shapes: frame.shapes.map((s) => {
+              if (s.id !== dragTarget.id) return s;
+              if (s.kind === "circle") {
+                const size = Math.min(54, Math.max(6, dx));
+                return { ...s, w: size, h: size };
+              }
+              if (s.kind === "square") {
+                const size = Math.min(54, Math.max(6, Math.max(dx, dyNorm)));
+                return { ...s, w: size, h: size };
+              }
+              return { ...s, w: Math.min(72, Math.max(8, dx)), h: Math.min(56, Math.max(6, dyNorm)) };
+            }),
+          };
+        }
+        if (dragTarget.type === "shape-rotate") {
+          return {
+            ...frame,
+            shapes: frame.shapes.map((s) => {
+              if (s.id !== dragTarget.id) return s;
+              const cy = (s.y / 100) * 62;
+              const deg = (Math.atan2(svgY - cy, svgX - s.x) * 180) / Math.PI + 90;
+              return { ...s, rotation: Math.round(deg) };
+            }),
+          };
+        }
+
+        if (dragTarget.type === "arrow-start") {
+          return { ...frame, arrows: frame.arrows.map((ar) => (ar.id === dragTarget.id ? { ...ar, x1: pctX, y1: pctY } : ar)) };
+        }
+        if (dragTarget.type === "arrow-end") {
+          return { ...frame, arrows: frame.arrows.map((ar) => (ar.id === dragTarget.id ? { ...ar, x2: pctX, y2: pctY } : ar)) };
+        }
+        if (dragTarget.type === "arrow-rotate") {
+          const angle = Math.atan2(svgY - dragTarget.cy, svgX - dragTarget.cx);
+          const dx = Math.cos(angle) * dragTarget.halfLen;
+          const dyPct = ((Math.sin(angle) * dragTarget.halfLen) / 62) * 100;
+          const cxPct = (dragTarget.cx / 100) * 100;
+          const cyPct = (dragTarget.cy / 62) * 100;
+          return {
+            ...frame,
+            arrows: frame.arrows.map((ar) =>
+              ar.id === dragTarget.id
+                ? {
+                    ...ar,
+                    x1: Math.min(96, Math.max(4, cxPct - dx)),
+                    y1: Math.min(96, Math.max(4, cyPct - dyPct)),
+                    x2: Math.min(96, Math.max(4, cxPct + dx)),
+                    y2: Math.min(96, Math.max(4, cyPct + dyPct)),
+                  }
+                : ar,
+            ),
+          };
+        }
+        return frame;
+      }) as [BoardFrame, BoardFrame],
+    );
+  };
+
+  const handleWheelBoard = (e: React.WheelEvent<SVGSVGElement>) => {
+    if (!selectedId) return;
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.9;
+    setBoardFrames((prev) =>
+      prev.map((frame) => {
+        if (frame.step !== activeStep) return frame;
+        return {
+          ...frame,
+          actors: frame.actors.map((a) =>
+            a.id === selectedId ? { ...a, scale: Math.min(2.6, Math.max(0.45, (a.scale ?? 1) * factor)) } : a,
+          ),
+          shapes: frame.shapes.map((s) =>
+            s.id === selectedId
+              ? { ...s, w: Math.min(72, Math.max(6, s.w * factor)), h: Math.min(56, Math.max(6, s.h * factor)) }
+              : s,
+          ),
+          arrows: frame.arrows.map((ar) => {
+            if (ar.id !== selectedId) return ar;
+            const y1 = (ar.y1 / 100) * 62;
+            const y2 = (ar.y2 / 100) * 62;
+            const cx = (ar.x1 + ar.x2) / 2;
+            const cy = (y1 + y2) / 2;
+            const dx = ((ar.x2 - ar.x1) / 2) * factor;
+            const dy = ((y2 - y1) / 2) * factor;
+            return {
+              ...ar,
+              x1: Math.min(96, Math.max(4, cx - dx)),
+              y1: Math.min(96, Math.max(4, ((cy - dy) / 62) * 100)),
+              x2: Math.min(96, Math.max(4, cx + dx)),
+              y2: Math.min(96, Math.max(4, ((cy + dy) / 62) * 100)),
+            };
+          }),
+        };
       }) as [BoardFrame, BoardFrame],
     );
   };
@@ -773,6 +969,9 @@ export function TaskEditor({
   }
 
   const currentFrame = boardFrames[activeStep];
+  const selectedActor = currentFrame.actors.find((a) => a.id === selectedId) ?? null;
+  const selectedShape = currentFrame.shapes.find((s) => s.id === selectedId) ?? null;
+  const selectedArrow = currentFrame.arrows.find((ar) => ar.id === selectedId) ?? null;
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
@@ -945,35 +1144,19 @@ export function TaskEditor({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-2xl border border-[#e3dec8] bg-[#f7f4e8] px-3.5 py-2.5">
               <span className="text-sm font-bold text-[#2a4630]">Número de jugadores</span>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setTeamAPlayers((v) => Math.max(1, v - 1))}
-                  className="h-9 w-9 rounded-full border border-[#d6d0b8] bg-white flex items-center justify-center"
-                >
+                <button type="button" onClick={() => setTeamAPlayers((v) => Math.max(1, v - 1))} className="h-9 w-9 rounded-full border border-[#d6d0b8] bg-white flex items-center justify-center">
                   <Minus className="w-4 h-4" aria-hidden />
                 </button>
                 <span className="min-w-[2rem] text-center text-sm font-black">{teamAPlayers}</span>
-                <button
-                  type="button"
-                  onClick={() => setTeamAPlayers((v) => Math.min(22, v + 1))}
-                  className="h-9 w-9 rounded-full border border-[#d6d0b8] bg-white flex items-center justify-center"
-                >
+                <button type="button" onClick={() => setTeamAPlayers((v) => Math.min(22, v + 1))} className="h-9 w-9 rounded-full border border-[#d6d0b8] bg-white flex items-center justify-center">
                   <Plus className="w-4 h-4" aria-hidden />
                 </button>
                 <span className="text-xs font-black text-[#6c8070] px-1">VS</span>
-                <button
-                  type="button"
-                  onClick={() => setTeamBPlayers((v) => Math.max(1, v - 1))}
-                  className="h-9 w-9 rounded-full border border-[#d6d0b8] bg-white flex items-center justify-center"
-                >
+                <button type="button" onClick={() => setTeamBPlayers((v) => Math.max(1, v - 1))} className="h-9 w-9 rounded-full border border-[#d6d0b8] bg-white flex items-center justify-center">
                   <Minus className="w-4 h-4" aria-hidden />
                 </button>
                 <span className="min-w-[2rem] text-center text-sm font-black">{teamBPlayers}</span>
-                <button
-                  type="button"
-                  onClick={() => setTeamBPlayers((v) => Math.min(22, v + 1))}
-                  className="h-9 w-9 rounded-full border border-[#d6d0b8] bg-white flex items-center justify-center"
-                >
+                <button type="button" onClick={() => setTeamBPlayers((v) => Math.min(22, v + 1))} className="h-9 w-9 rounded-full border border-[#d6d0b8] bg-white flex items-center justify-center">
                   <Plus className="w-4 h-4" aria-hidden />
                 </button>
               </div>
@@ -1062,12 +1245,7 @@ export function TaskEditor({
                 placeholder="ej. «robo en 5s = gol vale doble»"
                 className="flex-1 rounded-xl border border-[#e3dec8] bg-white px-3.5 py-2 text-sm text-peel focus:outline-none focus:border-brand-600"
               />
-              <button
-                type="button"
-                onClick={addProvocation}
-                aria-label="Añadir regla de provocación"
-                className="h-10 w-10 rounded-xl border border-[#d6d0b8] bg-white flex items-center justify-center text-[#2a4630]"
-              >
+              <button type="button" onClick={addProvocation} aria-label="Añadir regla de provocación" className="h-10 w-10 rounded-xl border border-[#d6d0b8] bg-white flex items-center justify-center text-[#2a4630]">
                 <Plus className="w-4 h-4" aria-hidden />
               </button>
             </div>
@@ -1094,12 +1272,7 @@ export function TaskEditor({
                 placeholder="ej. «ángulos de pase superiores a 45°»"
                 className="flex-1 rounded-xl border border-[#e3dec8] bg-white px-3.5 py-2 text-sm text-peel focus:outline-none focus:border-brand-600"
               />
-              <button
-                type="button"
-                onClick={addCoaching}
-                aria-label="Añadir clave de evaluación"
-                className="h-10 w-10 rounded-xl border border-[#d6d0b8] bg-white flex items-center justify-center text-[#2a4630]"
-              >
+              <button type="button" onClick={addCoaching} aria-label="Añadir clave de evaluación" className="h-10 w-10 rounded-xl border border-[#d6d0b8] bg-white flex items-center justify-center text-[#2a4630]">
                 <Plus className="w-4 h-4" aria-hidden />
               </button>
             </div>
@@ -1145,31 +1318,16 @@ export function TaskEditor({
                     key={tool}
                     className="rounded-xl border border-brand-600 bg-brand-600 text-white px-2.5 py-1.5 text-xs font-bold inline-flex items-center gap-1.5"
                   >
-                    <button
-                      type="button"
-                      onClick={() => toggleTool(tool)}
-                      aria-label={`Quitar ${tool}`}
-                      className="hover:opacity-80"
-                    >
+                    <button type="button" onClick={() => toggleTool(tool)} aria-label={`Quitar ${tool}`} className="hover:opacity-80">
                       <Trash2 className="w-3 h-3" aria-hidden />
                     </button>
                     <ToolPreviewIcon tool={tool} size={22} />
                     <span>{tool}</span>
-                    <button
-                      type="button"
-                      onClick={() => changeToolQty(tool, -1)}
-                      aria-label={`Restar ${tool}`}
-                      className="h-5 w-5 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center"
-                    >
+                    <button type="button" onClick={() => changeToolQty(tool, -1)} aria-label={`Restar ${tool}`} className="h-5 w-5 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center">
                       <Minus className="w-3 h-3" aria-hidden />
                     </button>
                     <span className="min-w-[1.25rem] text-center font-black">{qty}</span>
-                    <button
-                      type="button"
-                      onClick={() => changeToolQty(tool, 1)}
-                      aria-label={`Sumar ${tool}`}
-                      className="h-5 w-5 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center"
-                    >
+                    <button type="button" onClick={() => changeToolQty(tool, 1)} aria-label={`Sumar ${tool}`} className="h-5 w-5 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center">
                       <Plus className="w-3 h-3" aria-hidden />
                     </button>
                   </div>
@@ -1180,9 +1338,7 @@ export function TaskEditor({
 
           <SectionCard
             title="Herramienta de dibujo · base de la animación"
-            subtitle={`Zona: ${fieldZoneLabel(fieldZone)} · Forma: ${
-              fieldShape === "square" ? "Cuadrado" : fieldShape === "rect" ? "Rectángulo" : fieldShape === "circle" ? "Círculo" : "Campo completo"
-            } · ${spaceLengthM || spaceWidthM ? `${spaceLengthM || "—"}m × ${spaceWidthM || "—"}m` : "Medidas sin fijar"} · ${teamAPlayers} vs ${teamBPlayers} (comodines: ${jokers})`}
+            subtitle="Elige una figura o flecha y arrastra sus tiradores azul (tamaño) o ámbar (giro), o usa la rueda del ratón."
           >
             <div className="flex flex-wrap items-center gap-1.5">
               <button
@@ -1260,14 +1416,32 @@ export function TaskEditor({
                 <RectangleHorizontal className="w-3.5 h-3.5" aria-hidden />
                 Rectángulo
               </button>
-              <button type="button" onClick={() => addArrow("solid")} className="rounded-xl border border-[#d6d0b8] bg-white px-2.5 py-2 text-xs font-bold text-[#2a4630] inline-flex items-center gap-1">
-                <MoveRight className="w-3.5 h-3.5" aria-hidden />
-                Flecha continua
-              </button>
-              <button type="button" onClick={() => addArrow("dashed")} className="rounded-xl border border-dashed border-[#2a4630] bg-white px-2.5 py-2 text-xs font-bold text-[#2a4630] inline-flex items-center gap-1">
-                <MoveRight className="w-3.5 h-3.5" aria-hidden />
-                Flecha discontinua
-              </button>
+
+              <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#d6d0b8] bg-white p-1">
+                {ARROW_STYLE_OPTIONS.map((opt) => {
+                  const active = (selectedArrow?.style ?? arrowStyleDraft) === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setSelectedArrowStyle(opt.id)}
+                      className={`rounded-lg px-2 py-1 text-[11px] font-bold ${
+                        active ? "bg-[#2a4630] text-white" : "text-[#3d5844] hover:bg-cream"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => addArrow(arrowStyleDraft)}
+                  className="rounded-lg bg-brand-600 px-2.5 py-1 text-[11px] font-black text-white inline-flex items-center gap-1"
+                >
+                  <MoveRight className="w-3.5 h-3.5" aria-hidden />
+                  Añadir flecha
+                </button>
+              </div>
 
               {selectedId && (
                 <button type="button" onClick={deleteSelectedElement} className="rounded-xl border border-rose-300 bg-rose-50 px-2.5 py-2 text-xs font-bold text-rose-700 inline-flex items-center gap-1">
@@ -1297,15 +1471,16 @@ export function TaskEditor({
                   onPointerMove={handlePointerMoveBoard}
                   onPointerUp={() => setDragTarget(null)}
                   onPointerLeave={() => setDragTarget(null)}
+                  onWheel={handleWheelBoard}
                   className="w-full aspect-[16/10] rounded-2xl border-2 border-[#2a4630]/30 bg-[#00a600] touch-none select-none cursor-grab active:cursor-grabbing"
                   aria-label="Lienzo interactivo de dibujo de la tarea"
                 >
                   <defs>
-                    <marker id="arrow-solid-head" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
+                    <marker id="arrow-end-head" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
                       <polygon points="0 0, 5 2.5, 0 5" fill="#e8f500" />
                     </marker>
-                    <marker id="arrow-dashed-head" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
-                      <polygon points="0 0, 5 2.5, 0 5" fill="#e8f500" />
+                    <marker id="arrow-start-head" markerWidth="5" markerHeight="5" refX="1" refY="2.5" orient="auto">
+                      <polygon points="5 0, 0 2.5, 5 5" fill="#e8f500" />
                     </marker>
                   </defs>
 
@@ -1313,49 +1488,84 @@ export function TaskEditor({
 
                   {currentFrame.shapes.map((shape) => {
                     const cy = (shape.y / 100) * 62;
-                    const isSel = selectedId === shape.id;
-                    if (shape.kind === "circle") {
-                      return (
-                        <circle
-                          key={shape.id}
-                          cx={shape.x}
-                          cy={cy}
-                          r={shape.w / 2}
-                          fill="rgba(232,245,0,0.08)"
-                          stroke={isSel ? "#38bdf8" : "#e8f500"}
-                          strokeWidth="0.75"
-                          onPointerDown={(e) => {
-                            e.stopPropagation();
-                            setSelectedId(shape.id);
-                            setDragTarget({ type: "shape", id: shape.id });
-                          }}
-                        />
-                      );
-                    }
                     const hScaled = (shape.h / 100) * 62;
+                    const isSel = selectedId === shape.id;
+                    const rot = shape.rotation ?? 0;
+
                     return (
-                      <rect
-                        key={shape.id}
-                        x={shape.x - shape.w / 2}
-                        y={cy - hScaled / 2}
-                        width={shape.w}
-                        height={hScaled}
-                        fill="rgba(232,245,0,0.08)"
-                        stroke={isSel ? "#38bdf8" : "#e8f500"}
-                        strokeWidth="0.75"
-                        onPointerDown={(e) => {
-                          e.stopPropagation();
-                          setSelectedId(shape.id);
-                          setDragTarget({ type: "shape", id: shape.id });
-                        }}
-                      />
+                      <g key={shape.id} transform={`translate(${shape.x},${cy}) rotate(${rot})`}>
+                        {shape.kind === "circle" ? (
+                          <circle
+                            r={shape.w / 2}
+                            fill="rgba(232,245,0,0.08)"
+                            stroke={isSel ? "#38bdf8" : "#e8f500"}
+                            strokeWidth="0.75"
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              setSelectedId(shape.id);
+                              setDragTarget({ type: "shape", id: shape.id });
+                            }}
+                          />
+                        ) : (
+                          <rect
+                            x={-shape.w / 2}
+                            y={-hScaled / 2}
+                            width={shape.w}
+                            height={hScaled}
+                            fill="rgba(232,245,0,0.08)"
+                            stroke={isSel ? "#38bdf8" : "#e8f500"}
+                            strokeWidth="0.75"
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              setSelectedId(shape.id);
+                              setDragTarget({ type: "shape", id: shape.id });
+                            }}
+                          />
+                        )}
+
+                        {isSel && (
+                          <>
+                            <circle
+                              cx={shape.w / 2}
+                              cy={hScaled / 2}
+                              r="1.35"
+                              fill="#38bdf8"
+                              stroke="#0f172a"
+                              strokeWidth="0.25"
+                              onPointerDown={(e) => {
+                                e.stopPropagation();
+                                setDragTarget({ type: "shape-scale", id: shape.id, startX: shape.x, startY: cy, baseW: shape.w, baseH: shape.h });
+                              }}
+                            />
+                            <circle
+                              cx={0}
+                              cy={-hScaled / 2 - 2.4}
+                              r="1.35"
+                              fill="#f59e0b"
+                              stroke="#0f172a"
+                              strokeWidth="0.25"
+                              onPointerDown={(e) => {
+                                e.stopPropagation();
+                                setDragTarget({ type: "shape-rotate", id: shape.id });
+                              }}
+                            />
+                          </>
+                        )}
+                      </g>
                     );
                   })}
 
                   {currentFrame.arrows.map((ar) => {
                     const y1 = (ar.y1 / 100) * 62;
                     const y2 = (ar.y2 / 100) * 62;
-                    const isSolid = ar.style === "solid";
+                    const isDashed = ar.style === "dashed";
+                    const hasStart = ar.style === "double" || ar.style === "single-start";
+                    const hasEnd = ar.style === "double" || ar.style === "single-end" || ar.style === "solid" || ar.style === "dashed";
+                    const isSel = selectedId === ar.id;
+                    const cx = (ar.x1 + ar.x2) / 2;
+                    const cy = (y1 + y2) / 2;
+                    const halfLen = Math.max(4, Math.hypot(ar.x2 - ar.x1, y2 - y1) / 2);
+
                     return (
                       <g key={ar.id}>
                         <line
@@ -1363,10 +1573,11 @@ export function TaskEditor({
                           y1={y1}
                           x2={ar.x2}
                           y2={y2}
-                          stroke="#e8f500"
-                          strokeWidth="0.85"
-                          strokeDasharray={isSolid ? undefined : "2.2 1.5"}
-                          markerEnd={isSolid ? "url(#arrow-solid-head)" : "url(#arrow-dashed-head)"}
+                          stroke={isSel ? "#38bdf8" : "#e8f500"}
+                          strokeWidth="0.95"
+                          strokeDasharray={isDashed ? "2.2 1.5" : undefined}
+                          markerStart={hasStart ? "url(#arrow-start-head)" : undefined}
+                          markerEnd={hasEnd ? "url(#arrow-end-head)" : undefined}
                           onPointerDown={(e) => {
                             e.stopPropagation();
                             setSelectedId(ar.id);
@@ -1375,7 +1586,7 @@ export function TaskEditor({
                         <circle
                           cx={ar.x1}
                           cy={y1}
-                          r="1.5"
+                          r="1.45"
                           fill="#e8f500"
                           onPointerDown={(e) => {
                             e.stopPropagation();
@@ -1386,7 +1597,7 @@ export function TaskEditor({
                         <circle
                           cx={ar.x2}
                           cy={y2}
-                          r="1.5"
+                          r="1.45"
                           fill="#38bdf8"
                           onPointerDown={(e) => {
                             e.stopPropagation();
@@ -1394,31 +1605,95 @@ export function TaskEditor({
                             setDragTarget({ type: "arrow-end", id: ar.id });
                           }}
                         />
+                        {isSel && (
+                          <circle
+                            cx={cx}
+                            cy={cy}
+                            r="1.35"
+                            fill="#f59e0b"
+                            stroke="#0f172a"
+                            strokeWidth="0.25"
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              setDragTarget({ type: "arrow-rotate", id: ar.id, cx, cy, halfLen });
+                            }}
+                          />
+                        )}
                       </g>
                     );
                   })}
 
                   {currentFrame.actors.map((actor) => {
                     const cy = (actor.y / 100) * 62;
+                    const isSel = selectedId === actor.id;
+                    const scale = actor.scale ?? 1;
                     return (
-                      <g
-                        key={actor.id}
-                        onPointerDown={(e) => {
-                          e.stopPropagation();
-                          setSelectedId(actor.id);
-                          setDragTarget({ type: "actor", id: actor.id });
-                        }}
-                      >
-                        <ActorGlyph
-                          actor={actor}
-                          cy={cy}
-                          useSilhouette={usePlayerSilhouette}
-                          isSelected={selectedId === actor.id}
-                        />
+                      <g key={actor.id}>
+                        <g
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            setSelectedId(actor.id);
+                            setDragTarget({ type: "actor", id: actor.id });
+                          }}
+                        >
+                          <ActorGlyph
+                            actor={actor}
+                            cy={cy}
+                            useSilhouette={usePlayerSilhouette}
+                            isSelected={isSel}
+                          />
+                        </g>
+                        {isSel && (
+                          <>
+                            <circle
+                              cx={actor.x + 2.2 * scale}
+                              cy={cy + 2.2 * scale}
+                              r="1.15"
+                              fill="#38bdf8"
+                              stroke="#0f172a"
+                              strokeWidth="0.22"
+                              onPointerDown={(e) => {
+                                e.stopPropagation();
+                                setDragTarget({ type: "actor-scale", id: actor.id, startX: actor.x, startY: cy, baseScale: scale });
+                              }}
+                            />
+                            <circle
+                              cx={actor.x}
+                              cy={cy - 3.6 * scale}
+                              r="1.15"
+                              fill="#f59e0b"
+                              stroke="#0f172a"
+                              strokeWidth="0.22"
+                              onPointerDown={(e) => {
+                                e.stopPropagation();
+                                setDragTarget({ type: "actor-rotate", id: actor.id });
+                              }}
+                            />
+                          </>
+                        )}
                       </g>
                     );
                   })}
                 </svg>
+
+                {(selectedActor || selectedShape || selectedArrow) && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#e3dec8] bg-white px-3 py-2 text-xs font-bold text-[#2a4630]">
+                    <span>Selección activa:</span>
+                    {selectedActor && (
+                      <>
+                        <span>Escala {(selectedActor.scale ?? 1).toFixed(2)}×</span>
+                        <span>· Giro {selectedActor.rotation ?? 0}°</span>
+                      </>
+                    )}
+                    {selectedShape && (
+                      <>
+                        <span>Tamaño {Math.round(selectedShape.w)}×{Math.round(selectedShape.h)}</span>
+                        <span>· Giro {selectedShape.rotation ?? 0}°</span>
+                      </>
+                    )}
+                    {selectedArrow && <span>Estilo: {selectedArrow.style}</span>}
+                  </div>
+                )}
               </div>
             )}
           </SectionCard>
@@ -1432,12 +1707,7 @@ export function TaskEditor({
                 placeholder="ej. «conos», «petos 2 colores»..."
                 className="flex-1 rounded-xl border border-[#e3dec8] bg-white px-3.5 py-2 text-sm text-peel focus:outline-none focus:border-brand-600"
               />
-              <button
-                type="button"
-                onClick={addMaterial}
-                aria-label="Añadir material"
-                className="h-10 w-10 rounded-xl border border-[#d6d0b8] bg-white flex items-center justify-center text-[#2a4630]"
-              >
+              <button type="button" onClick={addMaterial} aria-label="Añadir material" className="h-10 w-10 rounded-xl border border-[#d6d0b8] bg-white flex items-center justify-center text-[#2a4630]">
                 <Plus className="w-4 h-4" aria-hidden />
               </button>
             </div>
@@ -1555,19 +1825,10 @@ export function TaskEditor({
           )}
 
           <div className="flex items-center justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              className="rounded-2xl border-[#dcd6be] bg-white text-[#2a4630] font-bold"
-            >
+            <Button type="button" variant="outline" onClick={onClose} className="rounded-2xl border-[#dcd6be] bg-white text-[#2a4630] font-bold">
               Cancelar
             </Button>
-            <Button
-              type="submit"
-              disabled={busy}
-              className="rounded-2xl bg-brand-600 hover:bg-brand text-white font-black px-6"
-            >
+            <Button type="submit" disabled={busy} className="rounded-2xl bg-brand-600 hover:bg-brand text-white font-black px-6">
               {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : task ? "Guardar cambios" : "Crear tarea"}
             </Button>
           </div>
