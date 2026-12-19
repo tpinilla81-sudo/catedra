@@ -76,6 +76,12 @@ const STROKE_LABELS: Record<number, string> = {
   2.1: "Muy gruesa",
 };
 
+const SHAPE_SIZE_PRESETS: Array<{ id: "sm" | "md" | "lg"; label: string; factor: number }> = [
+  { id: "sm", label: "Pequeña", factor: 0.7 },
+  { id: "md", label: "Media", factor: 1 },
+  { id: "lg", label: "Grande", factor: 1.45 },
+];
+
 type JerseyColor = "amarillo" | "rojo" | "azul" | "negro";
 type FieldShapeKind = "pitch" | "rect" | "square" | "circle";
 type BoardActor = {
@@ -632,7 +638,7 @@ export function TaskEditor({
 
     return {
       ...base,
-      source: "editor-drawing-v10",
+      source: "editor-drawing-v11",
       zoneLabel: fieldZone,
       fieldShape,
       usePlayerSilhouette,
@@ -730,6 +736,60 @@ export function TaskEditor({
     };
     setBoardFrames((prev) => prev.map((f) => (f.step !== activeStep ? f : { ...f, shapes: [...f.shapes, newShape] })) as [BoardFrame, BoardFrame]);
     setSelectedId(id);
+  };
+
+  const scaleSelectedShapeBy = (factor: number) => {
+    if (!selectedId) return;
+    setBoardFrames((prev) =>
+      prev.map((frame) => {
+        if (frame.step !== activeStep) return frame;
+        return {
+          ...frame,
+          shapes: frame.shapes.map((s) => {
+            if (s.id !== selectedId) return s;
+            if (s.kind === "circle") {
+              const size = Math.min(54, Math.max(6, s.w * factor));
+              return { ...s, w: size, h: size };
+            }
+            if (s.kind === "square") {
+              const size = Math.min(54, Math.max(6, s.w * factor));
+              return { ...s, w: size, h: size };
+            }
+            return {
+              ...s,
+              w: Math.min(72, Math.max(8, s.w * factor)),
+              h: Math.min(56, Math.max(6, s.h * factor)),
+            };
+          }),
+        };
+      }) as [BoardFrame, BoardFrame],
+    );
+  };
+
+  const setSelectedShapePresetSize = (factor: number) => {
+    if (!selectedId) return;
+    setBoardFrames((prev) =>
+      prev.map((frame) => {
+        if (frame.step !== activeStep) return frame;
+        return {
+          ...frame,
+          shapes: frame.shapes.map((s) => {
+            if (s.id !== selectedId) return s;
+            const baseW = s.kind === "rect" ? 24 : 15;
+            const baseH = s.kind === "rect" ? 14 : 15;
+            if (s.kind === "circle" || s.kind === "square") {
+              const size = Math.min(54, Math.max(6, baseW * factor));
+              return { ...s, w: size, h: size };
+            }
+            return {
+              ...s,
+              w: Math.min(72, Math.max(8, baseW * factor)),
+              h: Math.min(56, Math.max(6, baseH * factor)),
+            };
+          }),
+        };
+      }) as [BoardFrame, BoardFrame],
+    );
   };
 
   const addArrow = (style: ArrowStyleKind = arrowStyleDraft) => {
@@ -868,7 +928,8 @@ export function TaskEditor({
             shapes: frame.shapes.map((s) => {
               if (s.id !== dragTarget.id) return s;
               if (s.kind === "circle") {
-                const size = Math.min(54, Math.max(6, dx));
+                const radius = Math.min(27, Math.max(3, Math.hypot(svgX - dragTarget.startX, svgY - dragTarget.startY)));
+                const size = radius * 2;
                 return { ...s, w: size, h: size };
               }
               if (s.kind === "square") {
@@ -955,11 +1016,18 @@ export function TaskEditor({
           actors: frame.actors.map((a) =>
             a.id === selectedId ? { ...a, scale: Math.min(2.6, Math.max(0.45, (a.scale ?? 1) * factor)) } : a,
           ),
-          shapes: frame.shapes.map((s) =>
-            s.id === selectedId
-              ? { ...s, w: Math.min(72, Math.max(6, s.w * factor)), h: Math.min(56, Math.max(6, s.h * factor)) }
-              : s,
-          ),
+          shapes: frame.shapes.map((s) => {
+            if (s.id !== selectedId) return s;
+            if (s.kind === "circle" || s.kind === "square") {
+              const size = Math.min(54, Math.max(6, s.w * factor));
+              return { ...s, w: size, h: size };
+            }
+            return {
+              ...s,
+              w: Math.min(72, Math.max(8, s.w * factor)),
+              h: Math.min(56, Math.max(6, s.h * factor)),
+            };
+          }),
           arrows: frame.arrows.map((ar) => {
             if (ar.id !== selectedId) return ar;
             const y1 = (ar.y1 / 100) * 62;
@@ -1491,6 +1559,37 @@ export function TaskEditor({
                 Rectángulo
               </button>
 
+              {selectedShape && (
+                <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#d6d0b8] bg-white p-1">
+                  <button
+                    type="button"
+                    onClick={() => scaleSelectedShapeBy(0.85)}
+                    aria-label="Empequeñecer figura"
+                    className="h-6 w-6 rounded-md border border-[#d6d0b8] bg-white flex items-center justify-center text-[#2a4630] hover:bg-cream"
+                  >
+                    <Minus className="w-3 h-3" aria-hidden />
+                  </button>
+                  {SHAPE_SIZE_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setSelectedShapePresetSize(preset.factor)}
+                      className="rounded-md px-1.5 py-1 text-[10px] font-bold text-[#3d5844] hover:bg-cream"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => scaleSelectedShapeBy(1.18)}
+                    aria-label="Agrandar figura"
+                    className="h-6 w-6 rounded-md border border-[#d6d0b8] bg-white flex items-center justify-center text-[#2a4630] hover:bg-cream"
+                  >
+                    <Plus className="w-3 h-3" aria-hidden />
+                  </button>
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#d6d0b8] bg-white p-1">
                 {ARROW_STYLE_OPTIONS.map((opt) => {
                   const active = (selectedArrow?.style ?? arrowStyleDraft) === opt.id;
@@ -1825,6 +1924,24 @@ export function TaskEditor({
                       <>
                         <span>Tamaño {Math.round(selectedShape.w)}×{Math.round(selectedShape.h)}</span>
                         <span>· Giro {selectedShape.rotation ?? 0}°</span>
+                        <span className="inline-flex items-center gap-1 pl-1">
+                          <button
+                            type="button"
+                            onClick={() => scaleSelectedShapeBy(0.85)}
+                            aria-label="Empequeñecer figura"
+                            className="h-6 w-6 rounded-md border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center hover:bg-cream"
+                          >
+                            <Minus className="w-3 h-3" aria-hidden />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => scaleSelectedShapeBy(1.18)}
+                            aria-label="Agrandar figura"
+                            className="h-6 w-6 rounded-md border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center hover:bg-cream"
+                          >
+                            <Plus className="w-3 h-3" aria-hidden />
+                          </button>
+                        </span>
                       </>
                     )}
                     {selectedArrow && (
