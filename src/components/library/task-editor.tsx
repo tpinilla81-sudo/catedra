@@ -74,20 +74,20 @@ type DragTarget = { type: "actor"; id: string } | { type: "shape"; id: string } 
 
 function buildInitialBoardActors(equipment: string[], ownCount: number, rivalCount: number, jokers: number | "libre"): BoardActor[] {
   const list: BoardActor[] = [];
-  const ownVisible = Math.min(Math.max(ownCount, 1), 11);
-  const rivalVisible = Math.min(Math.max(rivalCount, 1), 11);
-  for (let i = 0; i < ownVisible; i++) list.push({ id: `own-${i}`, kind: "propio", color: "azul", label: `${i + 1}`, x: 18 + (i % 4) * 12, y: 62 + Math.floor(i / 4) * 14 });
-  for (let i = 0; i < rivalVisible; i++) list.push({ id: `riv-${i}`, kind: "rival", color: "rojo", label: `R${i + 1}`, x: 26 + (i % 4) * 12, y: 26 + Math.floor(i / 4) * 14 });
+  const ownVisible = Math.min(Math.max(ownCount, 1), 6);
+  const rivalVisible = Math.min(Math.max(rivalCount, 1), 6);
+  for (let i = 0; i < ownVisible; i++) list.push({ id: `own-${i}`, kind: "propio", color: "azul", label: `${i + 1}`, x: 18 + (i % 3) * 16, y: 62 + Math.floor(i / 3) * 16 });
+  for (let i = 0; i < rivalVisible; i++) list.push({ id: `riv-${i}`, kind: "rival", color: "rojo", label: `R${i + 1}`, x: 26 + (i % 3) * 16, y: 26 + Math.floor(i / 3) * 16 });
   const jokerCount = jokers === "libre" ? 2 : Math.min(jokers, 4);
-  for (let i = 0; i < jokerCount; i++) list.push({ id: `com-${i}`, kind: "comodin", color: "amarillo", label: `C${i + 1}`, x: 52 + i * 10, y: 48 });
+  for (let i = 0; i < jokerCount; i++) list.push({ id: `com-${i}`, kind: "comodin", color: "amarillo", label: `C${i + 1}`, x: 52 + i * 12, y: 48 });
   equipment.forEach((tool, idx) => list.push({ id: `tool-${tool}-${idx}`, kind: "herramienta", label: tool.slice(0, 3).toUpperCase(), tool, x: 12 + ((idx * 16) % 76), y: 14 + Math.floor(idx / 4) * 26 }));
   return list;
 }
 
 function FieldBaseLines({ fieldShape }: { fieldShape: FieldShapeKind }) {
   if (fieldShape === "rect" || fieldShape === "square") {
-    const insetX = fieldShape === "square" ? 19 : 9.5;
-    const insetY = 10.5;
+    const insetX = fieldShape === "square" ? 21 : 10;
+    const insetY = 9;
     return (
       <rect
         x={insetX}
@@ -95,8 +95,8 @@ function FieldBaseLines({ fieldShape }: { fieldShape: FieldShapeKind }) {
         width={100 - insetX * 2}
         height={62 - insetY * 2}
         fill="none"
-        stroke="#ffffff"
-        strokeWidth="0.75"
+        stroke="rgba(255,255,255,0.85)"
+        strokeWidth="0.65"
       />
     );
   }
@@ -105,11 +105,11 @@ function FieldBaseLines({ fieldShape }: { fieldShape: FieldShapeKind }) {
       <ellipse
         cx="50"
         cy="31"
-        rx="38"
+        rx="36"
         ry="21"
         fill="none"
-        stroke="#ffffff"
-        strokeWidth="0.75"
+        stroke="rgba(255,255,255,0.85)"
+        strokeWidth="0.65"
       />
     );
   }
@@ -133,33 +133,56 @@ function ActorGlyph({
     if (toolLower.includes("balon")) {
       return (
         <g transform={`translate(${actor.x},${cy})`}>
-          <circle r="2.1" fill="#ffffff" stroke={isSelected ? "#38bdf8" : "#0f172a"} strokeWidth="0.55" />
-          <polygon points="0,-0.95 0.9,-0.25 0.55,0.85 -0.55,0.85 -0.9,-0.25" fill="#0f172a" />
+          <circle
+            r="1.35"
+            fill="#ffffff"
+            stroke={isSelected ? "#38bdf8" : "#0f172a"}
+            strokeWidth="0.4"
+          />
+          <polygon
+            points="0,-0.6 0.55,-0.15 0.35,0.55 -0.35,0.55 -0.55,-0.15"
+            fill="#0f172a"
+          />
         </g>
       );
     }
     if (toolLower.includes("cono")) {
       return (
         <g transform={`translate(${actor.x},${cy})`}>
-          <polygon points="0,-3.2 -2.4,2.4 2.4,2.4" fill="#f97316" stroke={isSelected ? "#38bdf8" : "#0f172a"} strokeWidth="0.45" />
-          <polygon points="-1.2,-0.2 1.2,-0.2 1.7,1.0 -1.7,1.0" fill="#ffffff" />
+          <polygon
+            points="0,-2.1 -1.5,1.5 1.5,1.5"
+            fill="#f97316"
+            stroke={isSelected ? "#38bdf8" : "#0f172a"}
+            strokeWidth="0.35"
+          />
         </g>
       );
     }
     if (toolLower.includes("escalera") || toolLower.includes("valla")) {
       return (
         <g transform={`translate(${actor.x},${cy})`}>
-          <rect x="-6.5" y="-2.4" width="13" height="4.8" rx="0.6" fill="#f8fafc" stroke={isSelected ? "#38bdf8" : "#0f172a"} strokeWidth="0.65" />
-          <line x1="-3.2" y1="-2.4" x2="-3.2" y2="2.4" stroke="#0f172a" strokeWidth="0.55" />
-          <line x1="0" y1="-2.4" x2="0" y2="2.4" stroke="#0f172a" strokeWidth="0.55" />
-          <line x1="3.2" y1="-2.4" x2="3.2" y2="2.4" stroke="#0f172a" strokeWidth="0.55" />
+          <rect x="-3.4" y="-1.3" width="6.8" height="2.6" rx="0.4" fill="#f8fafc" stroke={isSelected ? "#38bdf8" : "#0f172a"} strokeWidth="0.35" />
+          <line x1="-1.7" y1="-1.3" x2="-1.7" y2="1.3" stroke="#0f172a" strokeWidth="0.3" />
+          <line x1="0" y1="-1.3" x2="0" y2="1.3" stroke="#0f172a" strokeWidth="0.3" />
+          <line x1="1.7" y1="-1.3" x2="1.7" y2="1.3" stroke="#0f172a" strokeWidth="0.3" />
         </g>
       );
     }
     return (
       <g transform={`translate(${actor.x},${cy})`}>
-        <rect x="-3.6" y="-2.1" width="7.2" height="4.2" rx="0.8" fill="#0f172a" stroke={isSelected ? "#38bdf8" : "#fef08a"} strokeWidth="0.5" />
-        <text textAnchor="middle" dy="0.75" fontSize="1.7" fontWeight="800" fill="#ffffff">{actor.label}</text>
+        <rect
+          x="-2.6"
+          y="-1.4"
+          width="5.2"
+          height="2.8"
+          rx="0.6"
+          fill="#0f172a"
+          stroke={isSelected ? "#38bdf8" : "#e8f500"}
+          strokeWidth="0.35"
+        />
+        <text textAnchor="middle" dy="0.55" fontSize="1.25" fontWeight="800" fill="#ffffff">
+          {actor.label}
+        </text>
       </g>
     );
   }
@@ -177,13 +200,19 @@ function ActorGlyph({
   const hairFill = "#5b371e";
 
   const hash = actor.id.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-  const flipX = hash % 2 === 0 ? 1 : -1;
+  const flipX = hash % 2 === 0 ? 0.48 : -0.48;
+  const scaleY = 0.48;
   const pose = hash % 3;
 
   if (!useSilhouette) {
     return (
       <g transform={`translate(${actor.x},${cy})`}>
-        <circle r="3.1" fill={shirtFill} stroke={isSelected ? "#38bdf8" : "#ffffff"} strokeWidth={isSelected ? "0.9" : "0.5"} />
+        <circle
+          r="1.8"
+          fill={shirtFill}
+          stroke={isSelected ? "#38bdf8" : "#ffffff"}
+          strokeWidth={isSelected ? "0.6" : "0.35"}
+        />
       </g>
     );
   }
@@ -202,29 +231,29 @@ function ActorGlyph({
         : "M1.2,1.8 L2.5,4.7 L1.7,6.3";
 
   return (
-    <g transform={`translate(${actor.x},${cy}) scale(${flipX}, 1)`}>
+    <g transform={`translate(${actor.x},${cy}) scale(${flipX}, ${scaleY})`}>
       {isSelected && (
         <ellipse
           cx="0"
           cy="6.8"
-          rx="4.6"
-          ry="1.5"
+          rx="5.4"
+          ry="2.0"
           fill="none"
-          stroke="#fef08a"
-          strokeWidth="0.75"
-          strokeDasharray="1.4 1"
+          stroke="#e8f500"
+          strokeWidth="1.2"
+          strokeDasharray="2 1.4"
         />
       )}
-      <path d={leftLeg} fill="none" stroke="#ffffff" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" />
-      <path d={rightLeg} fill="none" stroke="#ffffff" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" />
-      <ellipse cx={pose === 0 ? -3.2 : pose === 1 ? -1.8 : -2.2} cy="6.6" rx="1.25" ry="0.65" fill="#111317" />
-      <ellipse cx={pose === 0 ? 3.5 : pose === 1 ? 3.8 : 1.7} cy="6.4" rx="1.25" ry="0.65" fill="#111317" />
-      <path d="M-2.3,0.2 L2.3,0.2 L2.7,2.4 L0.4,2.4 L0,1.3 L-0.4,2.4 L-2.7,2.4 Z" fill={shortsFill} stroke="#111317" strokeWidth="0.3" />
-      <path d={pose === 1 ? "M-2.5,-3.1 L-5.2,-1.7" : "M-2.5,-3.1 L-3.8,-0.5"} fill="none" stroke={skinFill} strokeWidth="1.2" strokeLinecap="round" />
-      <path d={pose === 2 ? "M2.5,-3.1 L5.1,-2.2" : "M2.5,-3.1 L3.7,-0.7"} fill="none" stroke={skinFill} strokeWidth="1.2" strokeLinecap="round" />
-      <path d="M-2.6,-3.5 L-1.1,-4.2 L1.1,-4.2 L2.6,-3.5 L3.4,-1.5 L2.1,-1.1 L2.0,0.4 L-2.0,0.4 L-2.1,-1.1 L-3.4,-1.5 Z" fill={shirtFill} stroke="#111317" strokeWidth="0.35" strokeLinejoin="round" />
-      <circle cx="0" cy="-5.7" r="1.65" fill={skinFill} stroke="#111317" strokeWidth="0.3" />
-      <path d="M-1.65,-5.9 A1.65,1.65 0 0,1 1.65,-5.9 C1.0,-6.6 -0.8,-6.7 -1.65,-5.9 Z" fill={hairFill} />
+      <path d={leftLeg} fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={rightLeg} fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <ellipse cx={pose === 0 ? -3.2 : pose === 1 ? -1.8 : -2.2} cy="6.6" rx="1.3" ry="0.7" fill="#111317" />
+      <ellipse cx={pose === 0 ? 3.5 : pose === 1 ? 3.8 : 1.7} cy="6.4" rx="1.3" ry="0.7" fill="#111317" />
+      <path d="M-2.3,0.2 L2.3,0.2 L2.7,2.4 L0.4,2.4 L0,1.3 L-0.4,2.4 L-2.7,2.4 Z" fill={shortsFill} stroke="#111317" strokeWidth="0.35" />
+      <path d={pose === 1 ? "M-2.5,-3.1 L-5.2,-1.7" : "M-2.5,-3.1 L-3.8,-0.5"} fill="none" stroke={skinFill} strokeWidth="1.25" strokeLinecap="round" />
+      <path d={pose === 2 ? "M2.5,-3.1 L5.1,-2.2" : "M2.5,-3.1 L3.7,-0.7"} fill="none" stroke={skinFill} strokeWidth="1.25" strokeLinecap="round" />
+      <path d="M-2.6,-3.5 L-1.1,-4.2 L1.1,-4.2 L2.6,-3.5 L3.4,-1.5 L2.1,-1.1 L2.0,0.4 L-2.0,0.4 L-2.1,-1.1 L-3.4,-1.5 Z" fill={shirtFill} stroke="#111317" strokeWidth="0.4" strokeLinejoin="round" />
+      <circle cx="0" cy="-5.7" r="1.7" fill={skinFill} stroke="#111317" strokeWidth="0.35" />
+      <path d="M-1.7,-5.9 A1.7,1.7 0 0,1 1.7,-5.9 C1.0,-6.6 -0.8,-6.7 -1.7,-5.9 Z" fill={hairFill} />
     </g>
   );
 }
@@ -360,7 +389,7 @@ export function TaskEditor({
             : {
                 ...a,
                 x: Math.min(92, Math.max(8, a.x + (a.kind === "propio" ? 10 : 6))),
-                y: Math.min(92, Math.max(8, a.y + (a.kind === "propio" ? -8 : 4))),
+                y: Math.min(88, Math.max(14, a.y + (a.kind === "propio" ? -8 : 4))),
               },
         ),
         shapes: [],
@@ -513,7 +542,7 @@ export function TaskEditor({
         actors: fresh.map((a) =>
           a.kind === "herramienta"
             ? a
-            : { ...a, x: Math.min(92, Math.max(8, a.x + (a.kind === "propio" ? 10 : 6))), y: Math.min(92, Math.max(8, a.y + (a.kind === "propio" ? -8 : 4))) },
+            : { ...a, x: Math.min(92, Math.max(8, a.x + (a.kind === "propio" ? 10 : 6))), y: Math.min(88, Math.max(14, a.y + (a.kind === "propio" ? -8 : 4))) },
         ),
         shapes: prev[1].shapes,
         arrows: prev[1].arrows,
@@ -525,8 +554,8 @@ export function TaskEditor({
     if (!dragTarget || !boardSvgRef.current) return;
     const rect = boardSvgRef.current.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    const x = Math.min(92, Math.max(8, ((e.clientX - rect.left) / rect.width) * 100));
-    const y = Math.min(88, Math.max(14, ((e.clientY - rect.top) / rect.height) * 100));
+    const x = Math.min(95, Math.max(5, ((e.clientX - rect.left) / rect.width) * 100));
+    const y = Math.min(94, Math.max(6, ((e.clientY - rect.top) / rect.height) * 100));
     setBoardFrames((prev) =>
       prev.map((frame) => {
         if (frame.step !== activeStep) return frame;
