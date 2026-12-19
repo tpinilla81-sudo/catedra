@@ -440,7 +440,7 @@ return (
                 <button
                   type="button"
                   onClick={() => setTeamAPlayers
-onClick={() => setTeamAPlayers((v) => Math.max(1, v - 1))}
+((v) => Math.max(1, v - 1))}
                   className="h-9 w-9 rounded-full border border-[#d6d0b8] bg-white flex items-center justify-center"
                 >
                   <Minus className="w-4 h-4" aria-hidden />
