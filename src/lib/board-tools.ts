@@ -50,6 +50,16 @@ export const ARROW_STYLE_OPTIONS: Array<{ id: ArrowStyleKind; label: string }> =
   { id: "single-start", label: "Flecha inicio" },
 ];
 
+export const ARROW_STROKE_WIDTHS = [0.55, 0.95, 1.45, 2.1] as const;
+export type ArrowStrokeWidth = (typeof ARROW_STROKE_WIDTHS)[number];
+
+export const DEFAULT_ARROW_STROKE_WIDTH: ArrowStrokeWidth = 0.95;
+
+export function normalizeArrowStrokeWidth(width?: number | null): number {
+  if (typeof width !== "number" || Number.isNaN(width)) return DEFAULT_ARROW_STROKE_WIDTH;
+  return Math.min(3.2, Math.max(0.35, width));
+}
+
 export function resolveBoardToolId(input?: string | null): BoardToolId | null {
   if (!input) return null;
   const v = input.toLowerCase().trim();
