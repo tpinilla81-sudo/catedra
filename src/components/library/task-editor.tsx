@@ -32,9 +32,12 @@ import { PizarraAnimada } from "@/components/library/pizarra-animada";
 import { seleccionarAnimacion } from "@/lib/animaciones-ejercicio";
 import { useToast } from "@/hooks/use-toast";
 import {
+  ARROW_STROKE_WIDTHS,
   ARROW_STYLE_OPTIONS,
   BOARD_TOOLS,
+  DEFAULT_ARROW_STROKE_WIDTH,
   TRAINING_TOOLS,
+  normalizeArrowStrokeWidth,
   resolveBoardToolId,
   type ArrowStyleKind,
 } from "@/lib/board-tools";
@@ -66,6 +69,13 @@ const PDF_FIELD_ZONES = [
   "Área propia", "Área rival", "Banda izquierda", "Banda derecha", "Carril central", "Campo en blanco",
 ] as const;
 
+const STROKE_LABELS: Record<number, string> = {
+  0.55: "Fina",
+  0.95: "Media",
+  1.45: "Gruesa",
+  2.1: "Muy gruesa",
+};
+
 type JerseyColor = "amarillo" | "rojo" | "azul" | "negro";
 type FieldShapeKind = "pitch" | "rect" | "square" | "circle";
 type BoardActor = {
@@ -92,6 +102,7 @@ type BoardShape = {
 type BoardArrow = {
   id: string;
   style: ArrowStyleKind;
+  strokeWidth?: number;
   x1: number;
   y1: number;
   x2: number;
@@ -532,6 +543,7 @@ export function TaskEditor({
   const [fieldShape, setFieldShape] = useState<FieldShapeKind>("rect");
   const [usePlayerSilhouette, setUsePlayerSilhouette] = useState(true);
   const [arrowStyleDraft, setArrowStyleDraft] = useState<ArrowStyleKind>("solid");
+  const [arrowStrokeDraft, setArrowStrokeDraft] = useState<number>(DEFAULT_ARROW_STROKE_WIDTH);
 
   const [drawingOpen, setDrawingOpen] = useState(true);
   const [activeStep, setActiveStep] = useState<0 | 1>(0);
@@ -611,12 +623,15 @@ export function TaskEditor({
       players: { own: teamAPlayers, rival: teamBPlayers, jokers },
       actors: frame.actors,
       shapes: frame.shapes,
-      arrows: frame.arrows,
+      arrows: frame.arrows.map((ar) => ({
+        ...ar,
+        strokeWidth: normalizeArrowStrokeWidth(ar.strokeWidth),
+      })),
     }));
 
     return {
       ...base,
-      source: "editor-drawing-v8",
+      source: "editor-drawing-v9",
       zoneLabel: fieldZone,
       fieldShape,
       usePlayerSilhouette,
@@ -707,7 +722,15 @@ export function TaskEditor({
 
   const addArrow = (style: ArrowStyleKind = arrowStyleDraft) => {
     const id = `arrow-${style}-${Date.now()}`;
-    const newArrow: BoardArrow = { id, style, x1: 30, y1: 58, x2: 68, y2: 34 };
+    const newArrow: BoardArrow = {
+      id,
+      style,
+      strokeWidth: arrowStrokeDraft,
+      x1: 30,
+      y1: 58,
+      x2: 68,
+      y2: 34,
+    };
     setBoardFrames((prev) => prev.map((f) => (f.step !== activeStep ? f : { ...f, arrows: [...f.arrows, newArrow] })) as [BoardFrame, BoardFrame]);
     setSelectedId(id);
   };
@@ -720,6 +743,24 @@ export function TaskEditor({
         f.step !== activeStep
           ? f
           : { ...f, arrows: f.arrows.map((ar) => (ar.id === selectedId ? { ...ar, style } : ar)) },
+      ) as [BoardFrame, BoardFrame],
+    );
+  };
+
+  const setSelectedArrowStroke = (width: number) => {
+    const normalized = normalizeArrowStrokeWidth(width);
+    setArrowStrokeDraft(normalized);
+    if (!selectedId) return;
+    setBoardFrames((prev) =>
+      prev.map((f) =>
+        f.step !== activeStep
+          ? f
+          : {
+              ...f,
+              arrows: f.arrows.map((ar) =>
+                ar.id === selectedId ? { ...ar, strokeWidth: normalized } : ar,
+              ),
+            },
       ) as [BoardFrame, BoardFrame],
     );
   };
@@ -809,7 +850,7 @@ export function TaskEditor({
         }
         if (dragTarget.type === "shape-scale") {
           const dx = Math.max(6, Math.abs(svgX - dragTarget.startX) * 2);
-          const dyNorm = Math.max(5, (Math.abs(svgY - dragTarget.startY) * 2 / 62) * 100);
+          const dyNorm = Math.max(5, ((Math.abs(svgY - dragTarget.startY) * 2) / 62) * 100);
           return {
             ...frame,
             shapes: frame.shapes.map((s) => {
@@ -972,6 +1013,7 @@ export function TaskEditor({
   const selectedActor = currentFrame.actors.find((a) => a.id === selectedId) ?? null;
   const selectedShape = currentFrame.shapes.find((s) => s.id === selectedId) ?? null;
   const selectedArrow = currentFrame.arrows.find((ar) => ar.id === selectedId) ?? null;
+  const activeArrowStroke = normalizeArrowStrokeWidth(selectedArrow?.strokeWidth ?? arrowStrokeDraft);
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
@@ -1433,6 +1475,40 @@ export function TaskEditor({
                     </button>
                   );
                 })}
+                <div className="flex items-center gap-0.5 pl-1 border-l border-[#e3dec8]">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedArrowStroke(activeArrowStroke - 0.2)}
+                    aria-label="Reducir grosor de flecha o línea"
+                    className="h-6 w-6 rounded-md border border-[#d6d0b8] bg-white flex items-center justify-center text-[#2a4630] hover:bg-cream"
+                  >
+                    <Minus className="w-3 h-3" aria-hidden />
+                  </button>
+                  {ARROW_STROKE_WIDTHS.map((w) => {
+                    const active = Math.abs(activeArrowStroke - w) < 0.12;
+                    return (
+                      <button
+                        key={w}
+                        type="button"
+                        onClick={() => setSelectedArrowStroke(w)}
+                        title={`Grosor ${STROKE_LABELS[w] ?? w}`}
+                        className={`rounded-md px-1.5 py-1 text-[10px] font-bold ${
+                          active ? "bg-brand-600 text-white" : "text-[#3d5844] hover:bg-cream"
+                        }`}
+                      >
+                        {STROKE_LABELS[w] ?? w.toFixed(1)}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedArrowStroke(activeArrowStroke + 0.2)}
+                    aria-label="Aumentar grosor de flecha o línea"
+                    className="h-6 w-6 rounded-md border border-[#d6d0b8] bg-white flex items-center justify-center text-[#2a4630] hover:bg-cream"
+                  >
+                    <Plus className="w-3 h-3" aria-hidden />
+                  </button>
+                </div>
                 <button
                   type="button"
                   onClick={() => addArrow(arrowStyleDraft)}
@@ -1476,11 +1552,11 @@ export function TaskEditor({
                   aria-label="Lienzo interactivo de dibujo de la tarea"
                 >
                   <defs>
-                    <marker id="arrow-end-head" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
-                      <polygon points="0 0, 5 2.5, 0 5" fill="#e8f500" />
+                    <marker id="arrow-end-head" markerWidth="4.2" markerHeight="4.2" refX="3.4" refY="2.1" orient="auto">
+                      <polygon points="0 0, 4.2 2.1, 0 4.2" fill="#e8f500" />
                     </marker>
-                    <marker id="arrow-start-head" markerWidth="5" markerHeight="5" refX="1" refY="2.5" orient="auto">
-                      <polygon points="5 0, 0 2.5, 5 5" fill="#e8f500" />
+                    <marker id="arrow-start-head" markerWidth="4.2" markerHeight="4.2" refX="0.8" refY="2.1" orient="auto">
+                      <polygon points="4.2 0, 0 2.1, 4.2 4.2" fill="#e8f500" />
                     </marker>
                   </defs>
 
@@ -1562,6 +1638,7 @@ export function TaskEditor({
                     const hasStart = ar.style === "double" || ar.style === "single-start";
                     const hasEnd = ar.style === "double" || ar.style === "single-end" || ar.style === "solid" || ar.style === "dashed";
                     const isSel = selectedId === ar.id;
+                    const strokeW = normalizeArrowStrokeWidth(ar.strokeWidth);
                     const cx = (ar.x1 + ar.x2) / 2;
                     const cy = (y1 + y2) / 2;
                     const halfLen = Math.max(4, Math.hypot(ar.x2 - ar.x1, y2 - y1) / 2);
@@ -1574,8 +1651,8 @@ export function TaskEditor({
                           x2={ar.x2}
                           y2={y2}
                           stroke={isSel ? "#38bdf8" : "#e8f500"}
-                          strokeWidth="0.95"
-                          strokeDasharray={isDashed ? "2.2 1.5" : undefined}
+                          strokeWidth={strokeW}
+                          strokeDasharray={isDashed ? `${strokeW * 2.4} ${strokeW * 1.6}` : undefined}
                           markerStart={hasStart ? "url(#arrow-start-head)" : undefined}
                           markerEnd={hasEnd ? "url(#arrow-end-head)" : undefined}
                           onPointerDown={(e) => {
@@ -1691,7 +1768,12 @@ export function TaskEditor({
                         <span>· Giro {selectedShape.rotation ?? 0}°</span>
                       </>
                     )}
-                    {selectedArrow && <span>Estilo: {selectedArrow.style}</span>}
+                    {selectedArrow && (
+                      <>
+                        <span>Estilo: {selectedArrow.style}</span>
+                        <span>· Grosor {activeArrowStroke.toFixed(2)}</span>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
