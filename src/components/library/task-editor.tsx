@@ -82,14 +82,28 @@ const SHAPE_SIZE_PRESETS: Array<{ id: "sm" | "md" | "lg"; label: string; factor:
   { id: "lg", label: "Grande", factor: 1.45 },
 ];
 
-type JerseyColor = "amarillo" | "rojo" | "azul" | "negro";
+type JerseyColor = "amarillo" | "rojo" | "azul" | "negro" | "blanco" | "verde";
+type KitPattern = "solid" | "stripes";
 type FieldShapeKind = "pitch" | "rect" | "square" | "circle";
+
+const KIT_PALETTE: Record<JerseyColor, { label: string; hex: string; swatch: string; text: string }> = {
+  azul: { label: "Azul", hex: "#1d4ed8", swatch: "bg-blue-600", text: "#ffffff" },
+  rojo: { label: "Rojo", hex: "#ef2323", swatch: "bg-red-500", text: "#ffffff" },
+  amarillo: { label: "Amarillo", hex: "#facc15", swatch: "bg-yellow-400", text: "#0f172a" },
+  negro: { label: "Negro", hex: "#111317", swatch: "bg-gray-900", text: "#ffffff" },
+  blanco: { label: "Blanco", hex: "#ffffff", swatch: "bg-white", text: "#0f172a" },
+  verde: { label: "Verde", hex: "#15803d", swatch: "bg-green-700", text: "#ffffff" },
+};
+
 type BoardActor = {
   id: string;
   kind: "propio" | "rival" | "comodin" | "herramienta";
   label: string;
   tool?: string;
   color?: JerseyColor;
+  secondaryColor?: JerseyColor;
+  pattern?: KitPattern;
+  jerseyNumber?: string;
   x: number;
   y: number;
   scale?: number;
@@ -169,14 +183,53 @@ function buildInitialBoardActors(
   const ownVisible = Math.min(Math.max(ownCount, 1), 6);
   const rivalVisible = Math.min(Math.max(rivalCount, 1), 6);
   for (let i = 0; i < ownVisible; i++) {
-    list.push({ id: `own-${i}`, kind: "propio", color: "azul", label: `${i + 1}`, x: 18 + (i % 3) * 16, y: 62 + Math.floor(i / 3) * 16, scale: 1, rotation: 0 });
+    const num = `${i + 1}`;
+    list.push({
+      id: `own-${i}`,
+      kind: "propio",
+      color: "azul",
+      secondaryColor: "blanco",
+      pattern: "solid",
+      jerseyNumber: num,
+      label: num,
+      x: 18 + (i % 3) * 16,
+      y: 62 + Math.floor(i / 3) * 16,
+      scale: 1,
+      rotation: 0,
+    });
   }
   for (let i = 0; i < rivalVisible; i++) {
-    list.push({ id: `riv-${i}`, kind: "rival", color: "rojo", label: `R${i + 1}`, x: 26 + (i % 3) * 16, y: 26 + Math.floor(i / 3) * 16, scale: 1, rotation: 0 });
+    const num = `R${i + 1}`;
+    list.push({
+      id: `riv-${i}`,
+      kind: "rival",
+      color: "rojo",
+      secondaryColor: "blanco",
+      pattern: "solid",
+      jerseyNumber: num,
+      label: num,
+      x: 26 + (i % 3) * 16,
+      y: 26 + Math.floor(i / 3) * 16,
+      scale: 1,
+      rotation: 0,
+    });
   }
   const jokerCount = jokers === "libre" ? 2 : Math.min(jokers, 4);
   for (let i = 0; i < jokerCount; i++) {
-    list.push({ id: `com-${i}`, kind: "comodin", color: "amarillo", label: `C${i + 1}`, x: 52 + i * 12, y: 48, scale: 1, rotation: 0 });
+    const num = `C${i + 1}`;
+    list.push({
+      id: `com-${i}`,
+      kind: "comodin",
+      color: "amarillo",
+      secondaryColor: "negro",
+      pattern: "solid",
+      jerseyNumber: num,
+      label: num,
+      x: 52 + i * 12,
+      y: 48,
+      scale: 1,
+      rotation: 0,
+    });
   }
   return [...list, ...buildToolActors(equipmentCounts, 0)];
 }
@@ -366,15 +419,17 @@ function ActorGlyph({
     );
   }
 
-  const shirtFill =
-    actor.color === "amarillo"
-      ? "#facc15"
-      : actor.color === "rojo"
-        ? "#ef2323"
-        : actor.color === "negro"
-          ? "#111317"
-          : "#1d4ed8";
-  const shortsFill = actor.color === "amarillo" ? "#111317" : "#ffffff";
+  const primaryKey: JerseyColor = actor.color ?? "azul";
+  const secondaryKey: JerseyColor = actor.secondaryColor ?? "blanco";
+  const pattern: KitPattern = actor.pattern ?? "solid";
+  const dorsal = (actor.jerseyNumber ?? actor.label ?? "").trim().slice(0, 3);
+
+  const primaryHex = KIT_PALETTE[primaryKey]?.hex ?? "#1d4ed8";
+  const secondaryHex = KIT_PALETTE[secondaryKey]?.hex ?? "#ffffff";
+  const textColor = pattern === "stripes" ? "#ffffff" : KIT_PALETTE[primaryKey]?.text ?? "#ffffff";
+  const clipId = `kit-clip-${actor.id.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+
+  const shortsFill = primaryKey === "amarillo" ? "#111317" : "#ffffff";
   const skinFill = "#e5ae82";
   const hairFill = "#5b371e";
 
@@ -386,7 +441,42 @@ function ActorGlyph({
   if (!useSilhouette) {
     return (
       <g transform={`translate(${actor.x},${cy}) rotate(${rot}) scale(${scale})`}>
-        <circle r="1.8" fill={shirtFill} stroke={isSelected ? "#38bdf8" : "#ffffff"} strokeWidth={isSelected ? "0.6" : "0.35"} />
+        <defs>
+          <clipPath id={clipId}>
+            <circle r="2.25" />
+          </clipPath>
+        </defs>
+        <g clipPath={`url(#${clipId})`}>
+          <rect x="-2.5" y="-2.5" width="5" height="5" fill={primaryHex} />
+          {pattern === "stripes" && (
+            <>
+              <rect x="-1.75" y="-2.5" width="0.85" height="5" fill={secondaryHex} />
+              <rect x="-0.15" y="-2.5" width="0.85" height="5" fill={secondaryHex} />
+              <rect x="1.45" y="-2.5" width="0.85" height="5" fill={secondaryHex} />
+            </>
+          )}
+        </g>
+        <circle
+          r="2.25"
+          fill="none"
+          stroke={isSelected ? "#38bdf8" : "#ffffff"}
+          strokeWidth={isSelected ? "0.65" : "0.35"}
+        />
+        {dorsal && (
+          <text
+            x="0"
+            y="0.52"
+            textAnchor="middle"
+            fontSize={dorsal.length > 2 ? "1.35" : "1.65"}
+            fontWeight="900"
+            fill={textColor}
+            stroke="#0f172a"
+            strokeWidth="0.32"
+            paintOrder="stroke"
+          >
+            {dorsal}
+          </text>
+        )}
       </g>
     );
   }
@@ -404,8 +494,15 @@ function ActorGlyph({
         ? "M1.3,1.8 L2.6,5.5 L3.7,6.4"
         : "M1.2,1.8 L2.5,4.7 L1.7,6.3";
 
+  const shirtPath = "M-2.6,-3.5 L-1.1,-4.2 L1.1,-4.2 L2.6,-3.5 L3.4,-1.5 L2.1,-1.1 L2.0,0.4 L-2.0,0.4 L-2.1,-1.1 L-3.4,-1.5 Z";
+
   return (
     <g transform={`translate(${actor.x},${cy}) rotate(${rot}) scale(${flipX}, ${scaleY})`}>
+      <defs>
+        <clipPath id={clipId}>
+          <path d={shirtPath} />
+        </clipPath>
+      </defs>
       {isSelected && (
         <ellipse cx="0" cy="6.8" rx="5.4" ry="2.0" fill="none" stroke="#e8f500" strokeWidth="1.2" strokeDasharray="2 1.4" />
       )}
@@ -416,7 +513,33 @@ function ActorGlyph({
       <path d="M-2.3,0.2 L2.3,0.2 L2.7,2.4 L0.4,2.4 L0,1.3 L-0.4,2.4 L-2.7,2.4 Z" fill={shortsFill} stroke="#111317" strokeWidth="0.35" />
       <path d={pose === 1 ? "M-2.5,-3.1 L-5.2,-1.7" : "M-2.5,-3.1 L-3.8,-0.5"} fill="none" stroke={skinFill} strokeWidth="1.25" strokeLinecap="round" />
       <path d={pose === 2 ? "M2.5,-3.1 L5.1,-2.2" : "M2.5,-3.1 L3.7,-0.7"} fill="none" stroke={skinFill} strokeWidth="1.25" strokeLinecap="round" />
-      <path d="M-2.6,-3.5 L-1.1,-4.2 L1.1,-4.2 L2.6,-3.5 L3.4,-1.5 L2.1,-1.1 L2.0,0.4 L-2.0,0.4 L-2.1,-1.1 L-3.4,-1.5 Z" fill={shirtFill} stroke="#111317" strokeWidth="0.4" strokeLinejoin="round" />
+      <g clipPath={`url(#${clipId})`}>
+        <rect x="-3.6" y="-4.5" width="7.2" height="5.2" fill={primaryHex} />
+        {pattern === "stripes" && (
+          <>
+            <rect x="-2.4" y="-4.5" width="1.15" height="5.2" fill={secondaryHex} />
+            <rect x="-0.55" y="-4.5" width="1.15" height="5.2" fill={secondaryHex} />
+            <rect x="1.3" y="-4.5" width="1.15" height="5.2" fill={secondaryHex} />
+          </>
+        )}
+      </g>
+      <path d={shirtPath} fill="none" stroke={isSelected ? "#38bdf8" : "#111317"} strokeWidth={isSelected ? "0.75" : "0.4"} strokeLinejoin="round" />
+      {dorsal && (
+        <text
+          x="0"
+          y="-0.65"
+          textAnchor="middle"
+          fontSize={dorsal.length > 2 ? "2.1" : "2.7"}
+          fontWeight="900"
+          fill={textColor}
+          stroke="#0f172a"
+          strokeWidth="0.45"
+          paintOrder="stroke"
+          transform={`scale(${flipX < 0 ? -1 : 1}, 1)`}
+        >
+          {dorsal}
+        </text>
+      )}
       <circle cx="0" cy="-5.7" r="1.7" fill={skinFill} stroke="#111317" strokeWidth="0.35" />
       <path d="M-1.7,-5.9 A1.7,1.7 0 0,1 1.7,-5.9 C1.0,-6.6 -0.8,-6.7 -1.7,-5.9 Z" fill={hairFill} />
     </g>
@@ -638,7 +761,7 @@ export function TaskEditor({
 
     return {
       ...base,
-      source: "editor-drawing-v11",
+      source: "editor-drawing-v12",
       zoneLabel: fieldZone,
       fieldShape,
       usePlayerSilhouette,
@@ -747,11 +870,7 @@ export function TaskEditor({
           ...frame,
           shapes: frame.shapes.map((s) => {
             if (s.id !== selectedId) return s;
-            if (s.kind === "circle") {
-              const size = Math.min(54, Math.max(6, s.w * factor));
-              return { ...s, w: size, h: size };
-            }
-            if (s.kind === "square") {
+            if (s.kind === "circle" || s.kind === "square") {
               const size = Math.min(54, Math.max(6, s.w * factor));
               return { ...s, w: size, h: size };
             }
@@ -839,11 +958,15 @@ export function TaskEditor({
 
   const addColoredPlayer = (color: JerseyColor) => {
     const id = `player-${color}-${Date.now()}`;
+    const nextNum = String(boardFrames[activeStep].actors.filter((a) => a.kind !== "herramienta").length + 1);
     const actor: BoardActor = {
       id,
       kind: color === "rojo" ? "rival" : color === "amarillo" ? "comodin" : "propio",
       color,
-      label: color[0].toUpperCase(),
+      secondaryColor: color === "blanco" ? "negro" : "blanco",
+      pattern: "solid",
+      jerseyNumber: nextNum,
+      label: nextNum,
       x: 50,
       y: 50,
       scale: 1,
@@ -851,6 +974,36 @@ export function TaskEditor({
     };
     setBoardFrames((prev) => prev.map((f) => (f.step !== activeStep ? f : { ...f, actors: [...f.actors, actor] })) as [BoardFrame, BoardFrame]);
     setSelectedId(id);
+  };
+
+  const updateSelectedActorKit = (
+    patch: Partial<Pick<BoardActor, "color" | "secondaryColor" | "pattern" | "jerseyNumber">>,
+    applyToKind = false,
+  ) => {
+    if (!selectedId) return;
+    const targetKind = boardFrames[activeStep].actors.find((a) => a.id === selectedId)?.kind;
+    setBoardFrames((prev) =>
+      prev.map((frame) => {
+        if (frame.step !== activeStep) return frame;
+        return {
+          ...frame,
+          actors: frame.actors.map((a) => {
+            const match = applyToKind ? a.kind === targetKind : a.id === selectedId;
+            if (!match || a.kind === "herramienta") return a;
+            const nextNumber =
+              patch.jerseyNumber !== undefined && a.id === selectedId
+                ? patch.jerseyNumber
+                : a.jerseyNumber;
+            return {
+              ...a,
+              ...patch,
+              jerseyNumber: nextNumber,
+              label: nextNumber || a.label,
+            };
+          }),
+        };
+      }) as [BoardFrame, BoardFrame],
+    );
   };
 
   const deleteSelectedElement = () => {
@@ -1111,6 +1264,7 @@ export function TaskEditor({
 
   const currentFrame = boardFrames[activeStep];
   const selectedActor = currentFrame.actors.find((a) => a.id === selectedId) ?? null;
+  const selectedPlayerActor = selectedActor && selectedActor.kind !== "herramienta" ? selectedActor : null;
   const selectedShape = currentFrame.shapes.find((s) => s.id === selectedId) ?? null;
   const selectedArrow = currentFrame.arrows.find((ar) => ar.id === selectedId) ?? null;
   const activeArrowStroke = normalizeArrowStrokeWidth(selectedArrow?.strokeWidth ?? arrowStrokeDraft);
@@ -1480,7 +1634,7 @@ export function TaskEditor({
 
           <SectionCard
             title="Herramienta de dibujo · base de la animación"
-            subtitle="Pincha una figura o flecha para ver sus tiradores (azul tamaño/fin, ámbar giro). Pincha fuera o pulsa Esc para ocultarlos."
+            subtitle="Pincha un jugador, ficha, figura o flecha para editarlo. Pincha fuera o pulsa Esc para ocultar tiradores."
           >
             <div className="flex flex-wrap items-center gap-1.5">
               <button
@@ -1530,7 +1684,7 @@ export function TaskEditor({
                 ))}
               </div>
 
-              {(["azul", "rojo", "amarillo", "negro"] as JerseyColor[]).map((col) => (
+              {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as JerseyColor[]).map((col) => (
                 <button
                   key={col}
                   type="button"
@@ -1538,11 +1692,9 @@ export function TaskEditor({
                   className="rounded-xl border border-[#d6d0b8] bg-white px-2.5 py-2 text-xs font-bold text-[#2a4630] inline-flex items-center gap-1.5"
                 >
                   <span
-                    className={`w-2.5 h-2.5 rounded-full border border-slate-500 ${
-                      col === "azul" ? "bg-blue-600" : col === "rojo" ? "bg-red-500" : col === "amarillo" ? "bg-yellow-400" : "bg-gray-900"
-                    }`}
+                    className={`w-2.5 h-2.5 rounded-full border border-slate-500 ${KIT_PALETTE[col].swatch}`}
                   />
-                  {col[0].toUpperCase() + col.slice(1)}
+                  {KIT_PALETTE[col].label}
                 </button>
               ))}
 
@@ -1669,6 +1821,98 @@ export function TaskEditor({
                 {drawingOpen ? "Ocultar lienzo" : "Mostrar lienzo"}
               </button>
             </div>
+
+            {selectedPlayerActor && (
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#d6d0b8] bg-white px-3 py-2 text-xs font-bold text-[#2a4630]">
+                <span>Equipación ({selectedPlayerActor.kind}):</span>
+
+                <div className="inline-flex rounded-lg border border-[#d6d0b8] overflow-hidden">
+                  {(
+                    [
+                      { id: "solid", label: "Completo" },
+                      { id: "stripes", label: "A rayas" },
+                    ] as Array<{ id: KitPattern; label: string }>
+                  ).map((pat) => (
+                    <button
+                      key={pat.id}
+                      type="button"
+                      onClick={() => updateSelectedActorKit({ pattern: pat.id })}
+                      className={`px-2.5 py-1 text-[11px] font-bold ${
+                        (selectedPlayerActor.pattern ?? "solid") === pat.id
+                          ? "bg-[#2a4630] text-white"
+                          : "bg-white text-[#3d5844] hover:bg-cream"
+                      }`}
+                    >
+                      {pat.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="inline-flex items-center gap-1">
+                  <span className="text-[11px] text-[#6c8070]">Color:</span>
+                  {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as JerseyColor[]).map((col) => (
+                    <button
+                      key={col}
+                      type="button"
+                      onClick={() => updateSelectedActorKit({ color: col })}
+                      title={`Color ${KIT_PALETTE[col].label}`}
+                      className={`h-5 w-5 rounded-full border ${KIT_PALETTE[col].swatch} ${
+                        (selectedPlayerActor.color ?? "azul") === col
+                          ? "ring-2 ring-sky-400 border-slate-900"
+                          : "border-slate-500"
+                      }`}
+                    />
+                  ))}
+                </div>
+
+                {(selectedPlayerActor.pattern ?? "solid") === "stripes" && (
+                  <div className="inline-flex items-center gap-1">
+                    <span className="text-[11px] text-[#6c8070]">Raya:</span>
+                    {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as JerseyColor[]).map((col) => (
+                      <button
+                        key={col}
+                        type="button"
+                        onClick={() => updateSelectedActorKit({ secondaryColor: col })}
+                        title={`Raya ${KIT_PALETTE[col].label}`}
+                        className={`h-5 w-5 rounded-full border ${KIT_PALETTE[col].swatch} ${
+                          (selectedPlayerActor.secondaryColor ?? "blanco") === col
+                            ? "ring-2 ring-amber-400 border-slate-900"
+                            : "border-slate-500"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                <label className="inline-flex items-center gap-1.5">
+                  <span className="text-[11px] text-[#6c8070]">Dorsal:</span>
+                  <input
+                    value={selectedPlayerActor.jerseyNumber ?? ""}
+                    maxLength={3}
+                    onChange={(e) => updateSelectedActorKit({ jerseyNumber: e.target.value })}
+                    placeholder="10"
+                    className="w-14 rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] px-2 py-1 text-xs font-black text-center text-peel focus:outline-none focus:border-brand-600"
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSelectedActorKit(
+                      {
+                        color: selectedPlayerActor.color ?? "azul",
+                        secondaryColor: selectedPlayerActor.secondaryColor ?? "blanco",
+                        pattern: selectedPlayerActor.pattern ?? "solid",
+                      },
+                      true,
+                    )
+                  }
+                  className="ml-auto rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] px-2.5 py-1 text-[11px] font-bold text-[#2a4630] hover:bg-cream"
+                >
+                  Aplicar colores a todos ({selectedPlayerActor.kind})
+                </button>
+              </div>
+            )}
 
             {drawingOpen && (
               <div className="space-y-2 pt-1">
@@ -1916,6 +2160,15 @@ export function TaskEditor({
                     <span>Selección activa:</span>
                     {selectedActor && (
                       <>
+                        {selectedPlayerActor && (
+                          <span>
+                            Dorsal #{selectedPlayerActor.jerseyNumber || selectedPlayerActor.label} ·{" "}
+                            {(selectedPlayerActor.pattern ?? "solid") === "stripes"
+                              ? `Rayas (${KIT_PALETTE[selectedPlayerActor.color ?? "azul"].label}/${KIT_PALETTE[selectedPlayerActor.secondaryColor ?? "blanco"].label})`
+                              : KIT_PALETTE[selectedPlayerActor.color ?? "azul"].label}{" "}
+                            ·
+                          </span>
+                        )}
                         <span>Escala {(selectedActor.scale ?? 1).toFixed(2)}×</span>
                         <span>· Giro {selectedActor.rotation ?? 0}°</span>
                       </>
