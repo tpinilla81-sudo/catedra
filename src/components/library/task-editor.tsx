@@ -121,15 +121,15 @@ type BoardActor = {
   label: string;
   tool?: string;
   color?: JerseyColor;
-  x: number; // 0..100
-  y: number; // 0..100
+  x: number;
+  y: number;
 };
 
 type BoardShape = {
   id: string;
   kind: "circle" | "square" | "rect";
-  x: number; // 0..100
-  y: number; // 0..100
+  x: number;
+  y: number;
   w: number;
   h: number;
   stroke: string;
@@ -233,7 +233,12 @@ function ActorGlyph({
     if (toolLower.includes("balon")) {
       return (
         <g transform={`translate(${actor.x}, ${cy})`}>
-          <circle r="3.4" fill="#ffffff" stroke={isSelected ? "#38bdf8" : "#0f172a"} strokeWidth="0.7" />
+          <circle
+            r="3.4"
+            fill="#ffffff"
+            stroke={isSelected ? "#38bdf8" : "#0f172a"}
+            strokeWidth="0.7"
+          />
           <polygon
             points="0,-1.6 1.5,-0.5 0.9,1.4 -0.9,1.4 -1.5,-0.5"
             fill="#1e1b4b"
@@ -317,16 +322,13 @@ function ActorGlyph({
             strokeWidth="0.8"
           />
         )}
-        {/* Cabeza */}
         <circle cx="0" cy="-3.5" r="1.45" fill="#f4a261" stroke="#0f172a" strokeWidth="0.3" />
-        {/* Camiseta / torso */}
         <path
           d="M-2.8,-1.6 L-1.4,-2.1 L1.4,-2.1 L2.8,-1.6 L3.3,0.4 L2.1,0.8 L1.8,2.2 L-1.8,2.2 L-2.1,0.8 L-3.3,0.4 Z"
           fill={jerseyFill}
           stroke="#ffffff"
           strokeWidth="0.35"
         />
-        {/* Piernas */}
         <rect x="-1.5" y="2.2" width="1.15" height="2.1" rx="0.3" fill="#f4a261" />
         <rect x="0.35" y="2.2" width="1.15" height="2.1" rx="0.3" fill="#f4a261" />
         <text textAnchor="middle" dy="0.9" fontSize="1.9" fontWeight="900" fill={textFill}>
@@ -560,7 +562,6 @@ export function TaskEditor({
   );
   const [diagramUrl, setDiagramUrl] = useState(task?.diagramUrl ?? "");
 
-  // Forma del campo + estilo de jugador (silueta PPTX o ficha)
   const [fieldShape, setFieldShape] = useState<FieldShapeKind>("rect");
   const [usePlayerSilhouette, setUsePlayerSilhouette] = useState(true);
 
@@ -961,327 +962,3 @@ export function TaskEditor({
           title: task ? "Tarea actualizada" : "Tarea creada",
           description: title.trim(),
           duration: 2200,
-        });
-        router.refresh();
-        onClose();
-      } else {
-        setErrorMsg(res.error ?? "No se pudo guardar la tarea.");
-      }
-    });
-  }
-
-  const currentFrame = boardFrames[activeStep];
-
-  return (
-    <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent
-        side="bottom"
-        className="bg-[#fcfaf3] border-[#e3dec8] rounded-t-3xl max-h-[95vh] overflow-y-auto px-4 sm:px-6 pb-10 pt-4"
-      >
-        <SheetHeader className="text-left pb-3 border-b border-[#e3dec8]">
-          <SheetTitle className="text-xl font-black uppercase tracking-tight text-peel">
-            {task ? "Editar tarea" : "Nueva tarea"}
-          </SheetTitle>
-          <SheetDescription className="text-xs text-[#6c8070]">
-            Identidad, clasificación oficial, espacio, carga, dibujo con herramientas y recetas.
-          </SheetDescription>
-        </SheetHeader>
-
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 max-w-4xl mx-auto">
-          <SectionCard title="Identidad de la tarea">
-            <label className="block space-y-1">
-              <span className="text-[11px] font-bold text-[#4b6050]">Título</span>
-              <input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="ej. «Salida de balón 4+3 bajo presión media»"
-                className="w-full rounded-xl border border-[#e3dec8] bg-white px-3.5 py-2.5 text-sm font-semibold text-peel focus:outline-none focus:border-brand-600"
-              />
-            </label>
-          </SectionCard>
-
-          <SectionCard title="Sección de trabajo">
-            <label className="block space-y-1">
-              <span className="text-[11px] font-bold text-[#4b6050]">Objetivo de la tarea</span>
-              <textarea
-                rows={2}
-                value={objective}
-                onChange={(e) => setObjective(e.target.value)}
-                placeholder="Objetivo principal de la tarea en lenguaje de míster..."
-                className="w-full rounded-xl border border-[#e3dec8] bg-white px-3.5 py-2.5 text-sm text-peel focus:outline-none focus:border-brand-600"
-              />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-[11px] font-bold text-[#4b6050]">Momento de juego</span>
-              <textarea
-                rows={2}
-                value={workComments}
-                onChange={(e) => setWorkComments(e.target.value)}
-                placeholder="Notas, matices o variaciones editables de la tarea..."
-                className="w-full rounded-xl border border-[#e3dec8] bg-white px-3.5 py-2.5 text-sm text-peel focus:outline-none focus:border-brand-600"
-              />
-            </label>
-            <div className="pt-1">
-              <p className="text-[10px] font-black uppercase tracking-widest text-[#6c8070] mb-1.5">
-                Fases del juego que trabaja
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {GAME_PHASES.map((gp) => {
-                  const active = phases.includes(gp.id);
-                  return (
-                    <button
-                      key={gp.id}
-                      type="button"
-                      onClick={() => setPhases((prev) => toggleInList(prev, gp.id))}
-                      className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
-                        active
-                          ? "border-brand-600 bg-brand-600 text-white"
-                          : "border-[#dcd6be] bg-white text-[#3d5844] hover:bg-cream"
-                      }`}
-                    >
-                      {gp.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </SectionCard>
-
-          <SectionCard
-            title="Clasificación principal obligatoria (9 tipos de tarea · sub-tareas dentro de cada tipo · sin «sin clasificar»)"
-            subtitle={`Clasificada como: ${currentTipoMeta.name} — ${currentTipoMeta.hint}`}
-          >
-            <div className="flex flex-wrap gap-1.5">
-              {TASK_TIPOS.map((tipo) => {
-                const active = tipo.id === tipoId;
-                return (
-                  <button
-                    key={tipo.id}
-                    type="button"
-                    onClick={() => {
-                      setTipoId(tipo.id);
-                      setSubTareaId("");
-                    }}
-                    className={`rounded-full border px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 transition ${
-                      active
-                        ? "border-brand-700 bg-brand-600 text-white shadow-sm"
-                        : "border-[#dcd6be] bg-white text-[#2a4630] hover:bg-cream"
-                    }`}
-                  >
-                    <span aria-hidden>{tipo.emoji}</span>
-                    <span>{tipo.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <label className="block space-y-1 pt-1">
-              <span className="text-[10px] font-black uppercase tracking-widest text-[#6c8070]">
-                Sub-tarea dentro del tipo (opcional)
-              </span>
-              <select
-                value={subTareaId}
-                onChange={(e) => setSubTareaId(e.target.value)}
-                className="w-full rounded-xl border border-[#e3dec8] bg-white px-3 py-2.5 text-sm font-semibold text-peel focus:outline-none focus:border-brand-600"
-              >
-                <option value="">— Sin sub-tarea —</option>
-                {availableSubTareas.map((st) => (
-                  <option key={st.id} value={st.id}>
-                    {st.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </SectionCard>
-
-          <SectionCard title="Espacio">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <label className="block rounded-xl border border-[#e3dec8] bg-white px-3 py-2">
-                <span className="text-[10px] font-black uppercase tracking-widest text-[#6c8070]">
-                  Largo (m)
-                </span>
-                <input
-                  type="number"
-                  min={0}
-                  value={spaceLengthM}
-                  onChange={(e) => setSpaceLengthM(e.target.value)}
-                  placeholder="—"
-                  className="mt-1 w-full text-sm font-bold text-peel focus:outline-none"
-                />
-              </label>
-              <label className="block rounded-xl border border-[#e3dec8] bg-white px-3 py-2">
-                <span className="text-[10px] font-black uppercase tracking-widest text-[#6c8070]">
-                  Ancho (m)
-                </span>
-                <input
-                  type="number"
-                  min={0}
-                  value={spaceWidthM}
-                  onChange={(e) => setSpaceWidthM(e.target.value)}
-                  placeholder="—"
-                  className="mt-1 w-full text-sm font-bold text-peel focus:outline-none"
-                />
-              </label>
-            </div>
-            <input
-              value={spaceNote}
-              onChange={(e) => setSpaceNote(e.target.value)}
-              placeholder="Nota del espacio — ej. «con dos zonas laterales libres»"
-              className="w-full rounded-xl border border-[#e3dec8] bg-white px-3.5 py-2.5 text-sm text-peel focus:outline-none focus:border-brand-600"
-            />
-          </SectionCard>
-
-          <SectionCard
-            title="Vídeo real de la tarea"
-            subtitle="Grábala en los metros y la zona marcados arriba: así el vídeo y la ficha cuentan lo mismo."
-          >
-            <input
-              value={videoUrl}
-              onChange={(e) => setVideoUrl(e.target.value)}
-              placeholder="https://... enlace del vídeo grabado en esta zona"
-              className="w-full rounded-xl border border-[#e3dec8] bg-white px-3.5 py-2.5 text-sm text-peel focus:outline-none focus:border-brand-600"
-            />
-          </SectionCard>
-
-          <div className="space-y-2">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-2xl border border-[#e3dec8] bg-[#f7f4e8] px-3.5 py-2.5">
-              <span className="text-sm font-bold text-[#2a4630]">Número de jugadores</span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setTeamAPlayers((v) => Math.max(1, v - 1))}
-                  className="h-9 w-9 rounded-full border border-[#d6d0b8] bg-white flex items-center justify-center"
-                >
-                  <Minus className="w-4 h-4" aria-hidden />
-                </button>
-                <span className="min-w-[2rem] text-center text-sm font-black">{teamAPlayers}</span>
-                <button
-                  type="button"
-                  onClick={() => setTeamAPlayers((v) => Math.min(22, v + 1))}
-                  className="h-9 w-9 rounded-full border border-[#d6d0b8] bg-white flex items-center justify-center"
-                >
-                  <Plus className="w-4 h-4" aria-hidden />
-                </button>
-                <span className="text-xs font-black text-[#6c8070] px-1">VS</span>
-                <button
-                  type="button"
-                  onClick={() => setTeamBPlayers((v) => Math.max(1, v - 1))}
-                  className="h-9 w-9 rounded-full border border-[#d6d0b8] bg-white flex items-center justify-center"
-                >
-                  <Minus className="w-4 h-4" aria-hidden />
-                </button>
-                <span className="min-w-[2rem] text-center text-sm font-black">{teamBPlayers}</span>
-                <button
-                  type="button"
-                  onClick={() => setTeamBPlayers((v) => Math.min(22, v + 1))}
-                  className="h-9 w-9 rounded-full border border-[#d6d0b8] bg-white flex items-center justify-center"
-                >
-                  <Plus className="w-4 h-4" aria-hidden />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#e3dec8] bg-[#f7f4e8] px-3.5 py-2.5">
-              <span className="text-sm font-bold text-[#2a4630]">Número de comodines</span>
-              <button
-                type="button"
-                onClick={() =>
-                  setJokers((prev) =>
-                    prev === "libre" ? 1 : prev >= 6 ? "libre" : prev + 1,
-                  )
-                }
-                className="rounded-xl border border-[#d6d0b8] bg-white px-3.5 py-1.5 text-xs font-black text-[#2a4630]"
-              >
-                {jokers === "libre" ? "libre" : `${jokers} comodines`}
-              </button>
-            </div>
-
-            <StepperRow
-              label="Duración de la tarea (min)"
-              value={durationMin}
-              onChange={setDurationMin}
-              min={5}
-              max={120}
-            />
-
-            <div className="rounded-2xl border border-[#e3dec8] bg-[#f7f4e8] px-3.5 py-2.5">
-              <input
-                value={repetitions}
-                onChange={(e) => setRepetitions(e.target.value)}
-                placeholder="Repeticiones — ej. «3 series x 6′»"
-                className="w-full bg-transparent text-sm text-peel focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <SectionCard title="Intensidad de la tarea">
-            <div className="grid grid-cols-3 gap-2">
-              {INTENSITY_OPTIONS.map((opt) => {
-                const active = intensity === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setIntensity(opt.id)}
-                    className={`rounded-2xl border py-2.5 px-3 text-xs font-black inline-flex items-center justify-center gap-2 transition ${
-                      active ? opt.active : "border-[#e3dec8] bg-white text-[#4b6050]"
-                    }`}
-                  >
-                    <span className={`w-2 h-2 rounded-full ${opt.dot}`} aria-hidden />
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </SectionCard>
-
-          <SectionCard title="Definición del trabajo">
-            <textarea
-              rows={3}
-              value={definicionTrabajo}
-              onChange={(e) => setDefinicionTrabajo(e.target.value)}
-              placeholder="Qué es este trabajo — ej. «Rondo 6v2 que obliga a la salida de balón en triple cambio de orientación»..."
-              className="w-full rounded-xl border border-[#e3dec8] bg-white px-3.5 py-2.5 text-sm text-peel focus:outline-none focus:border-brand-600"
-            />
-          </SectionCard>
-
-          <SectionCard title="Etapa — Proceso de formación">
-            <div className="flex flex-wrap gap-1.5">
-              {FORMATION_STAGES.map((stage) => {
-                const active = etapasFormacion.includes(stage);
-                return (
-                  <button
-                    key={stage}
-                    type="button"
-                    onClick={() =>
-                      setEtapasFormacion((prev) => toggleInList(prev, stage))
-                    }
-                    className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
-                      active
-                        ? "border-brand-600 bg-brand-600 text-white"
-                        : "border-[#dcd6be] bg-white text-[#3d5844] hover:bg-cream"
-                    }`}
-                  >
-                    {stage}
-                  </button>
-                );
-              })}
-            </div>
-          </SectionCard>
-
-          <SectionCard title="Reglas de provocación">
-            <div className="flex gap-2">
-              <input
-                value={provocationDraft}
-                onChange={(e) => setProvocationDraft(e.target.value)}
-                onKeyDown={(e) =>
-                  e.key === "Enter" && (e.preventDefault(), addProvocation())
-                }
-                placeholder="ej. «robo en 5s = gol vale doble»"
-                className="flex-1 rounded-xl border border-[#e3dec8] bg-white px-3.5 py-2 text-sm text-peel focus:outline-none focus:border-brand-600"
-              />
-              <button
-                type="button"
-                onClick={addProvocation}
-                aria-label="Añadir regla de provocación"
-                className="h-10 w-10 rounded-xl border border-[#d6d0b8] bg
