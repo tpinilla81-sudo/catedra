@@ -66,22 +66,65 @@ const PDF_FIELD_ZONES = [
 
 type JerseyColor = "amarillo" | "rojo" | "azul" | "negro";
 type FieldShapeKind = "pitch" | "rect" | "square" | "circle";
-type BoardActor = { id: string; kind: "propio" | "rival" | "comodin" | "herramienta"; label: string; tool?: string; color?: JerseyColor; x: number; y: number };
+type BoardActor = {
+  id: string;
+  kind: "propio" | "rival" | "comodin" | "herramienta";
+  label: string;
+  tool?: string;
+  color?: JerseyColor;
+  x: number;
+  y: number;
+};
 type BoardShape = { id: string; kind: "circle" | "square" | "rect"; x: number; y: number; w: number; h: number; stroke: string };
 type BoardArrow = { id: string; style: "solid" | "dashed"; x1: number; y1: number; x2: number; y2: number };
 type BoardFrame = { step: 0 | 1; actors: BoardActor[]; shapes: BoardShape[]; arrows: BoardArrow[] };
 type DragTarget = { type: "actor"; id: string } | { type: "shape"; id: string } | { type: "arrow-start"; id: string } | { type: "arrow-end"; id: string } | null;
 
-function buildInitialBoardActors(equipment: string[], ownCount: number, rivalCount: number, jokers: number | "libre"): BoardActor[] {
+function buildToolActors(counts: Record<string, number>, frameOffset = 0): BoardActor[] {
+  const list: BoardActor[] = [];
+  let cursor = 0;
+
+  for (const [tool, rawQty] of Object.entries(counts)) {
+    const qty = Math.min(Math.max(Math.floor(rawQty), 0), 20);
+    for (let i = 0; i < qty; i++) {
+      const col = cursor % 6;
+      const row = Math.floor(cursor / 6);
+      const x = Math.min(92, Math.max(8, 12 + col * 15 + (row % 2) * 3 + frameOffset));
+      const y = Math.min(88, Math.max(12, 14 + row * 14));
+      list.push({
+        id: `tool-${tool}-${i}`,
+        kind: "herramienta",
+        label: tool.slice(0, 3).toUpperCase(),
+        tool,
+        x,
+        y,
+      });
+      cursor++;
+    }
+  }
+  return list;
+}
+
+function buildInitialBoardActors(
+  equipmentCounts: Record<string, number>,
+  ownCount: number,
+  rivalCount: number,
+  jokers: number | "libre",
+): BoardActor[] {
   const list: BoardActor[] = [];
   const ownVisible = Math.min(Math.max(ownCount, 1), 6);
   const rivalVisible = Math.min(Math.max(rivalCount, 1), 6);
-  for (let i = 0; i < ownVisible; i++) list.push({ id: `own-${i}`, kind: "propio", color: "azul", label: `${i + 1}`, x: 18 + (i % 3) * 16, y: 62 + Math.floor(i / 3) * 16 });
-  for (let i = 0; i < rivalVisible; i++) list.push({ id: `riv-${i}`, kind: "rival", color: "rojo", label: `R${i + 1}`, x: 26 + (i % 3) * 16, y: 26 + Math.floor(i / 3) * 16 });
+  for (let i = 0; i < ownVisible; i++) {
+    list.push({ id: `own-${i}`, kind: "propio", color: "azul", label: `${i + 1}`, x: 18 + (i % 3) * 16, y: 62 + Math.floor(i / 3) * 16 });
+  }
+  for (let i = 0; i < rivalVisible; i++) {
+    list.push({ id: `riv-${i}`, kind: "rival", color: "rojo", label: `R${i + 1}`, x: 26 + (i % 3) * 16, y: 26 + Math.floor(i / 3) * 16 });
+  }
   const jokerCount = jokers === "libre" ? 2 : Math.min(jokers, 4);
-  for (let i = 0; i < jokerCount; i++) list.push({ id: `com-${i}`, kind: "comodin", color: "amarillo", label: `C${i + 1}`, x: 52 + i * 12, y: 48 });
-  equipment.forEach((tool, idx) => list.push({ id: `tool-${tool}-${idx}`, kind: "herramienta", label: tool.slice(0, 3).toUpperCase(), tool, x: 12 + ((idx * 16) % 76), y: 14 + Math.floor(idx / 4) * 26 }));
-  return list;
+  for (let i = 0; i < jokerCount; i++) {
+    list.push({ id: `com-${i}`, kind: "comodin", color: "amarillo", label: `C${i + 1}`, x: 52 + i * 12, y: 48 });
+  }
+  return [...list, ...buildToolActors(equipmentCounts, 0)];
 }
 
 function FieldBaseLines({ fieldShape }: { fieldShape: FieldShapeKind }) {
@@ -116,6 +159,142 @@ function FieldBaseLines({ fieldShape }: { fieldShape: FieldShapeKind }) {
   return null;
 }
 
+function ToolGlyph({ tool, isSelected }: { tool: string; isSelected: boolean }) {
+  const t = tool.toLowerCase();
+  const selStroke = isSelected ? "#38bdf8" : "#0f172a";
+
+  if (t.includes("balon")) {
+    return (
+      <g>
+        <ellipse cx="0" cy="2.1" rx="2.0" ry="0.65" fill="rgba(0,0,0,0.32)" />
+        <circle r="1.95" fill="#ffffff" stroke={selStroke} strokeWidth="0.45" />
+        <polygon points="0,-0.85 0.8,-0.25 0.5,0.75 -0.5,0.75 -0.8,-0.25" fill="#0f172a" />
+      </g>
+    );
+  }
+
+  if (t.includes("cono")) {
+    return (
+      <g>
+        <ellipse cx="0" cy="2.3" rx="2.1" ry="0.65" fill="rgba(0,0,0,0.32)" />
+        <polygon points="0,-2.8 -1.85,2.2 1.85,2.2" fill="#f97316" stroke={selStroke} strokeWidth="0.4" />
+        <polygon points="-0.95,-0.2 0.95,-0.2 1.35,0.95 -1.35,0.95" fill="#ffffff" />
+      </g>
+    );
+  }
+
+  if (t.includes("valla")) {
+    return (
+      <g>
+        <ellipse cx="0" cy="2.4" rx="3.4" ry="0.65" fill="rgba(0,0,0,0.28)" />
+        <rect x="-3.4" y="-1.6" width="6.8" height="1.25" rx="0.35" fill="#facc15" stroke={selStroke} strokeWidth="0.38" />
+        <rect x="-2.7" y="-0.35" width="0.85" height="2.6" rx="0.25" fill="#ef4444" stroke={selStroke} strokeWidth="0.3" />
+        <rect x="1.85" y="-0.35" width="0.85" height="2.6" rx="0.25" fill="#ef4444" stroke={selStroke} strokeWidth="0.3" />
+      </g>
+    );
+  }
+
+  if (t.includes("escalera")) {
+    return (
+      <g>
+        <rect x="-5.4" y="-1.5" width="10.8" height="3.0" rx="0.4" fill="rgba(255,255,255,0.16)" stroke={isSelected ? "#38bdf8" : "#facc15"} strokeWidth="0.55" />
+        {[-3.6, -1.8, 0, 1.8, 3.6].map((x) => (
+          <line key={x} x1={x} y1="-1.5" x2={x} y2="1.5" stroke="#ffffff" strokeWidth="0.45" />
+        ))}
+      </g>
+    );
+  }
+
+  if (t.includes("pica")) {
+    return (
+      <g transform="rotate(-24)">
+        <ellipse cx="0" cy="0.7" rx="4.8" ry="0.5" fill="rgba(0,0,0,0.25)" />
+        <rect x="-4.8" y="-0.65" width="9.6" height="1.3" rx="0.65" fill="#ef4444" stroke={selStroke} strokeWidth="0.35" />
+        <rect x="-1.6" y="-0.65" width="3.2" height="1.3" fill="#ffffff" />
+      </g>
+    );
+  }
+
+  if (t.includes("aro")) {
+    return (
+      <g>
+        <ellipse cx="0" cy="0.4" rx="3.1" ry="1.85" fill="none" stroke={isSelected ? "#38bdf8" : "#38bdf8"} strokeWidth="1.05" />
+        <ellipse cx="0" cy="0.4" rx="3.1" ry="1.85" fill="none" stroke="#ffffff" strokeWidth="0.35" strokeDasharray="1.8 1.6" />
+      </g>
+    );
+  }
+
+  if (t.includes("peto")) {
+    return (
+      <g>
+        <ellipse cx="0" cy="2.6" rx="2.3" ry="0.65" fill="rgba(0,0,0,0.28)" />
+        <path
+          d="M-2.2,-2.2 L-1.0,-2.8 L1.0,-2.8 L2.2,-2.2 L2.9,-0.6 L1.8,-0.2 L1.8,2.3 L-1.8,2.3 L-1.8,-0.2 L-2.9,-0.6 Z"
+          fill="#a3e635"
+          stroke={selStroke}
+          strokeWidth="0.4"
+          strokeLinejoin="round"
+        />
+      </g>
+    );
+  }
+
+  if (t.includes("baliza")) {
+    return (
+      <g>
+        <ellipse cx="0" cy="2.6" rx="1.6" ry="0.55" fill="rgba(0,0,0,0.3)" />
+        <rect x="-0.55" y="-2.7" width="1.1" height="5.1" rx="0.3" fill="#ffffff" stroke={selStroke} strokeWidth="0.35" />
+        <rect x="-0.55" y="-2.7" width="1.1" height="1.4" fill="#ef4444" />
+        <rect x="-0.55" y="0.2" width="1.1" height="1.2" fill="#ef4444" />
+      </g>
+    );
+  }
+
+  if (t.includes("porter")) {
+    return (
+      <g>
+        <ellipse cx="0" cy="2.5" rx="4.2" ry="0.7" fill="rgba(0,0,0,0.28)" />
+        <path d="M-3.8,2.2 L-3.8,-2.2 L3.8,-2.2 L3.8,2.2" fill="rgba(255,255,255,0.22)" stroke={isSelected ? "#38bdf8" : "#ffffff"} strokeWidth="0.75" />
+        <path d="M-3.8,-2.2 L-2.3,-3.3 L4.8,-3.3 L3.8,-2.2" fill="none" stroke="#e2e8f0" strokeWidth="0.5" />
+        <line x1="-1.3" y1="-2.2" x2="-1.3" y2="2.2" stroke="rgba(255,255,255,0.55)" strokeWidth="0.35" />
+        <line x1="1.3" y1="-2.2" x2="1.3" y2="2.2" stroke="rgba(255,255,255,0.55)" strokeWidth="0.35" />
+      </g>
+    );
+  }
+
+  if (t.includes("maniqu")) {
+    return (
+      <g>
+        <ellipse cx="0" cy="3.2" rx="2.0" ry="0.6" fill="rgba(0,0,0,0.3)" />
+        <rect x="-0.45" y="-1.8" width="0.9" height="4.8" fill="#cbd5e1" stroke={selStroke} strokeWidth="0.3" />
+        <path d="M-2.7,-1.6 Q0,-3.4 2.7,-1.6" fill="none" stroke="#facc15" strokeWidth="1.25" strokeLinecap="round" />
+      </g>
+    );
+  }
+
+  if (t.includes("cuerda")) {
+    return (
+      <path
+        d="M-4.6,0.6 Q-2.3,-2.2 0,0.4 T4.6,-0.5"
+        fill="none"
+        stroke={isSelected ? "#38bdf8" : "#f59e0b"}
+        strokeWidth="1.05"
+        strokeLinecap="round"
+      />
+    );
+  }
+
+  // Colchoneta
+  return (
+    <g>
+      <ellipse cx="0" cy="2.1" rx="4.4" ry="0.7" fill="rgba(0,0,0,0.28)" />
+      <rect x="-4.4" y="-1.4" width="8.8" height="3.2" rx="0.8" fill="#0284c7" stroke={selStroke} strokeWidth="0.45" />
+      <line x1="-2.8" y1="-1.4" x2="-2.8" y2="1.8" stroke="#bae6fd" strokeWidth="0.35" />
+      <line x1="2.8" y1="-1.4" x2="2.8" y2="1.8" stroke="#bae6fd" strokeWidth="0.35" />
+    </g>
+  );
+}
+
 function ActorGlyph({
   actor,
   cy,
@@ -127,62 +306,13 @@ function ActorGlyph({
   useSilhouette: boolean;
   isSelected: boolean;
 }) {
-  const toolLower = (actor.tool ?? "").toLowerCase();
-
   if (actor.kind === "herramienta") {
-    if (toolLower.includes("balon")) {
-      return (
-        <g transform={`translate(${actor.x},${cy})`}>
-          <circle
-            r="1.35"
-            fill="#ffffff"
-            stroke={isSelected ? "#38bdf8" : "#0f172a"}
-            strokeWidth="0.4"
-          />
-          <polygon
-            points="0,-0.6 0.55,-0.15 0.35,0.55 -0.35,0.55 -0.55,-0.15"
-            fill="#0f172a"
-          />
-        </g>
-      );
-    }
-    if (toolLower.includes("cono")) {
-      return (
-        <g transform={`translate(${actor.x},${cy})`}>
-          <polygon
-            points="0,-2.1 -1.5,1.5 1.5,1.5"
-            fill="#f97316"
-            stroke={isSelected ? "#38bdf8" : "#0f172a"}
-            strokeWidth="0.35"
-          />
-        </g>
-      );
-    }
-    if (toolLower.includes("escalera") || toolLower.includes("valla")) {
-      return (
-        <g transform={`translate(${actor.x},${cy})`}>
-          <rect x="-3.4" y="-1.3" width="6.8" height="2.6" rx="0.4" fill="#f8fafc" stroke={isSelected ? "#38bdf8" : "#0f172a"} strokeWidth="0.35" />
-          <line x1="-1.7" y1="-1.3" x2="-1.7" y2="1.3" stroke="#0f172a" strokeWidth="0.3" />
-          <line x1="0" y1="-1.3" x2="0" y2="1.3" stroke="#0f172a" strokeWidth="0.3" />
-          <line x1="1.7" y1="-1.3" x2="1.7" y2="1.3" stroke="#0f172a" strokeWidth="0.3" />
-        </g>
-      );
-    }
     return (
       <g transform={`translate(${actor.x},${cy})`}>
-        <rect
-          x="-2.6"
-          y="-1.4"
-          width="5.2"
-          height="2.8"
-          rx="0.6"
-          fill="#0f172a"
-          stroke={isSelected ? "#38bdf8" : "#e8f500"}
-          strokeWidth="0.35"
-        />
-        <text textAnchor="middle" dy="0.55" fontSize="1.25" fontWeight="800" fill="#ffffff">
-          {actor.label}
-        </text>
+        {isSelected && (
+          <circle r="4.2" fill="none" stroke="#e8f500" strokeWidth="0.55" strokeDasharray="1.4 1" />
+        )}
+        <ToolGlyph tool={actor.tool ?? actor.label} isSelected={isSelected} />
       </g>
     );
   }
@@ -207,12 +337,7 @@ function ActorGlyph({
   if (!useSilhouette) {
     return (
       <g transform={`translate(${actor.x},${cy})`}>
-        <circle
-          r="1.8"
-          fill={shirtFill}
-          stroke={isSelected ? "#38bdf8" : "#ffffff"}
-          strokeWidth={isSelected ? "0.6" : "0.35"}
-        />
+        <circle r="1.8" fill={shirtFill} stroke={isSelected ? "#38bdf8" : "#ffffff"} strokeWidth={isSelected ? "0.6" : "0.35"} />
       </g>
     );
   }
@@ -233,16 +358,7 @@ function ActorGlyph({
   return (
     <g transform={`translate(${actor.x},${cy}) scale(${flipX}, ${scaleY})`}>
       {isSelected && (
-        <ellipse
-          cx="0"
-          cy="6.8"
-          rx="5.4"
-          ry="2.0"
-          fill="none"
-          stroke="#e8f500"
-          strokeWidth="1.2"
-          strokeDasharray="2 1.4"
-        />
+        <ellipse cx="0" cy="6.8" rx="5.4" ry="2.0" fill="none" stroke="#e8f500" strokeWidth="1.2" strokeDasharray="2 1.4" />
       )}
       <path d={leftLeg} fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
       <path d={rightLeg} fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
@@ -338,7 +454,17 @@ export function TaskEditor({
   const [coachingPoints, setCoachingPoints] = useState<string[]>(task?.coachingPoints ?? []);
   const [coachingDraft, setCoachingDraft] = useState("");
 
-  const [equipment, setEquipment] = useState<string[]>(normalizeEquipment(task?.equipment ?? []));
+  const initialEquipment = normalizeEquipment(task?.equipment ?? []);
+  const [equipmentCounts, setEquipmentCounts] = useState<Record<string, number>>(() => {
+    const map: Record<string, number> = {};
+    for (const tool of initialEquipment) map[tool] = 1;
+    return map;
+  });
+  const equipment = useMemo(
+    () => Object.entries(equipmentCounts).filter(([, qty]) => qty > 0).map(([tool]) => tool),
+    [equipmentCounts],
+  );
+
   const [materials, setMaterials] = useState<string[]>(task?.materials ?? []);
   const [materialDraft, setMaterialDraft] = useState("");
 
@@ -373,12 +499,9 @@ export function TaskEditor({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dragTarget, setDragTarget] = useState<DragTarget>(null);
   const [boardFrames, setBoardFrames] = useState<[BoardFrame, BoardFrame]>(() => {
-    const base = buildInitialBoardActors(
-      normalizeEquipment(task?.equipment ?? []),
-      task?.playersMin ?? 10,
-      task?.playersMax ?? 10,
-      "libre",
-    );
+    const initCounts: Record<string, number> = {};
+    for (const tool of initialEquipment) initCounts[tool] = 1;
+    const base = buildInitialBoardActors(initCounts, task?.playersMin ?? 10, task?.playersMax ?? 10, "libre");
     return [
       { step: 0, actors: base, shapes: [], arrows: [] },
       {
@@ -451,15 +574,16 @@ export function TaskEditor({
 
     return {
       ...base,
-      source: "editor-drawing-v3",
+      source: "editor-drawing-v4",
       zoneLabel: fieldZone,
       fieldShape,
       usePlayerSilhouette,
       equipment,
+      equipmentCounts,
       frames,
     };
   }, [
-    task?.id, title, objective, tipoId, phases, equipment, fieldZone, fieldShape,
+    task?.id, title, objective, tipoId, phases, equipment, equipmentCounts, fieldZone, fieldShape,
     usePlayerSilhouette, boardFrames, spaceLengthM, spaceWidthM, teamAPlayers, teamBPlayers, jokers,
   ]);
 
@@ -467,30 +591,46 @@ export function TaskEditor({
     setAnimationData(compiledDrawingAnimation);
   }, [compiledDrawingAnimation]);
 
+  const toggleTool = (tool: string) => {
+    setEquipmentCounts((prev) => {
+      const next = { ...prev };
+      if ((next[tool] ?? 0) > 0) delete next[tool];
+      else next[tool] = 1;
+      return next;
+    });
+  };
+
+  const changeToolQty = (tool: string, delta: number) => {
+    setEquipmentCounts((prev) => {
+      const current = prev[tool] ?? 0;
+      const updated = Math.min(20, Math.max(0, current + delta));
+      const next = { ...prev };
+      if (updated === 0) delete next[tool];
+      else next[tool] = updated;
+      return next;
+    });
+  };
+
   const incorporateSelectedToolsToBoard = () => {
     setDrawingOpen(true);
     setBoardFrames((prev) =>
-      prev.map((frame) => {
+      prev.map((frame, idx) => {
         const nonTools = frame.actors.filter((a) => a.kind !== "herramienta");
-        const existingTools = new Map(
-          frame.actors.filter((a) => a.kind === "herramienta" && a.tool).map((a) => [a.tool!, a]),
+        const existingById = new Map(
+          frame.actors.filter((a) => a.kind === "herramienta").map((a) => [a.id, a]),
         );
-        const syncedTools: BoardActor[] = equipment.map((tool, idx) =>
-          existingTools.get(tool) ?? {
-            id: `tool-${tool}-${idx}`,
-            kind: "herramienta",
-            label: tool.slice(0, 3).toUpperCase(),
-            tool,
-            x: 12 + ((idx * 16) % 76),
-            y: 16 + Math.floor(idx / 4) * 26,
-          },
-        );
+        const generated = buildToolActors(equipmentCounts, idx === 0 ? 0 : 2);
+        const syncedTools = generated.map((item) => existingById.get(item.id) ?? item);
         return { ...frame, actors: [...nonTools, ...syncedTools] };
       }) as [BoardFrame, BoardFrame],
     );
+    const summary = Object.entries(equipmentCounts)
+      .filter(([, q]) => q > 0)
+      .map(([t, q]) => `${q} ${t.toLowerCase()}`)
+      .join(", ");
     toast({
       title: "Herramientas incorporadas al dibujo",
-      description: equipment.length > 0 ? equipment.join(", ") : "Sin herramientas marcadas.",
+      description: summary || "Sin herramientas marcadas.",
       duration: 2000,
     });
   };
@@ -534,7 +674,7 @@ export function TaskEditor({
   };
 
   const syncPlayersToBoard = () => {
-    const fresh = buildInitialBoardActors(equipment, teamAPlayers, teamBPlayers, jokers);
+    const fresh = buildInitialBoardActors(equipmentCounts, teamAPlayers, teamBPlayers, jokers);
     setBoardFrames((prev) => [
       { step: 0, actors: fresh, shapes: prev[0].shapes, arrows: prev[0].arrows },
       {
@@ -974,23 +1114,58 @@ export function TaskEditor({
 
           <SectionCard
             title="Herramientas del entrenamiento"
-            subtitle="Marca las herramientas de APP TOÑO.pptx y pulsa «Incorporar herramientas al dibujo» para colocarlas en el campo."
+            subtitle="Marca las herramientas de APP TOÑO.pptx, ajusta la cantidad con - / + (ej. 8 conos) y pulsa «Incorporar herramientas al dibujo»."
           >
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {TRAINING_TOOLS.map((tool) => {
-                const active = equipment.includes(tool);
+                const qty = equipmentCounts[tool] ?? 0;
+                const active = qty > 0;
+                if (!active) {
+                  return (
+                    <button
+                      key={tool}
+                      type="button"
+                      onClick={() => toggleTool(tool)}
+                      className="rounded-full border border-[#dcd6be] bg-white px-3 py-1.5 text-xs font-bold text-[#3d5844] hover:bg-cream inline-flex items-center gap-1.5 transition"
+                    >
+                      <Plus className="w-3 h-3" aria-hidden />
+                      <span>{tool}</span>
+                    </button>
+                  );
+                }
+
                 return (
-                  <button
+                  <div
                     key={tool}
-                    type="button"
-                    onClick={() => setEquipment((prev) => toggleInList(prev, tool))}
-                    className={`rounded-full border px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 transition ${
-                      active ? "border-brand-600 bg-brand-600 text-white" : "border-[#dcd6be] bg-white text-[#3d5844] hover:bg-cream"
-                    }`}
+                    className="rounded-full border border-brand-600 bg-brand-600 text-white px-2.5 py-1 text-xs font-bold inline-flex items-center gap-1.5"
                   >
-                    {active ? <Trash2 className="w-3 h-3" aria-hidden /> : <Plus className="w-3 h-3" aria-hidden />}
+                    <button
+                      type="button"
+                      onClick={() => toggleTool(tool)}
+                      aria-label={`Quitar ${tool}`}
+                      className="hover:opacity-80"
+                    >
+                      <Trash2 className="w-3 h-3" aria-hidden />
+                    </button>
                     <span>{tool}</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => changeToolQty(tool, -1)}
+                      aria-label={`Restar ${tool}`}
+                      className="h-5 w-5 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center"
+                    >
+                      <Minus className="w-3 h-3" aria-hidden />
+                    </button>
+                    <span className="min-w-[1.25rem] text-center font-black">{qty}</span>
+                    <button
+                      type="button"
+                      onClick={() => changeToolQty(tool, 1)}
+                      aria-label={`Sumar ${tool}`}
+                      className="h-5 w-5 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center"
+                    >
+                      <Plus className="w-3 h-3" aria-hidden />
+                    </button>
+                  </div>
                 );
               })}
             </div>
