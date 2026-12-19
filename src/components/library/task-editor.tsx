@@ -55,8 +55,18 @@ const FORMATION_STAGES = [
 ] as const;
 
 const TRAINING_TOOLS = [
-  "Balones", "Conos", "Vallas", "Escalera de coordinación", "Picas", "Aros",
-  "Petos", "Balizas", "Porterías plegables", "Maniquíes", "Cuerdas", "Colchonetas",
+  "Balones",
+  "Conos",
+  "Platillos",
+  "Vallas",
+  "Escalera de coordinación",
+  "Picas",
+  "Aros",
+  "Balizas",
+  "Porterías plegables",
+  "Maniquíes",
+  "Cuerdas",
+  "Colchonetas",
 ] as const;
 
 const PDF_FIELD_ZONES = [
@@ -85,12 +95,13 @@ function buildToolActors(counts: Record<string, number>, frameOffset = 0): Board
   let cursor = 0;
 
   for (const [tool, rawQty] of Object.entries(counts)) {
-    const qty = Math.min(Math.max(Math.floor(rawQty), 0), 20);
+    if (tool.toLowerCase().includes("peto")) continue;
+    const qty = Math.min(Math.max(Math.floor(rawQty), 0), 30);
     for (let i = 0; i < qty; i++) {
-      const col = cursor % 6;
-      const row = Math.floor(cursor / 6);
-      const x = Math.min(92, Math.max(8, 12 + col * 15 + (row % 2) * 3 + frameOffset));
-      const y = Math.min(88, Math.max(12, 14 + row * 14));
+      const col = cursor % 7;
+      const row = Math.floor(cursor / 7);
+      const x = Math.min(93, Math.max(7, 10 + col * 13 + (row % 2) * 2.5 + frameOffset));
+      const y = Math.min(90, Math.max(11, 13 + row * 12));
       list.push({
         id: `tool-${tool}-${i}`,
         kind: "herramienta",
@@ -159,6 +170,7 @@ function FieldBaseLines({ fieldShape }: { fieldShape: FieldShapeKind }) {
   return null;
 }
 
+// Escala calibrada respecto al jugador (~5.8 u de alto en viewBox 100x62)
 function ToolGlyph({ tool, isSelected }: { tool: string; isSelected: boolean }) {
   const t = tool.toLowerCase();
   const selStroke = isSelected ? "#38bdf8" : "#0f172a";
@@ -166,9 +178,9 @@ function ToolGlyph({ tool, isSelected }: { tool: string; isSelected: boolean }) 
   if (t.includes("balon")) {
     return (
       <g>
-        <ellipse cx="0" cy="2.1" rx="2.0" ry="0.65" fill="rgba(0,0,0,0.32)" />
-        <circle r="1.95" fill="#ffffff" stroke={selStroke} strokeWidth="0.45" />
-        <polygon points="0,-0.85 0.8,-0.25 0.5,0.75 -0.5,0.75 -0.8,-0.25" fill="#0f172a" />
+        <ellipse cx="0" cy="0.55" rx="0.45" ry="0.16" fill="rgba(0,0,0,0.34)" />
+        <circle r="0.42" fill="#ffffff" stroke={selStroke} strokeWidth="0.14" />
+        <polygon points="0,-0.18 0.16,-0.05 0.1,0.16 -0.1,0.16 -0.16,-0.05" fill="#0f172a" />
       </g>
     );
   }
@@ -176,9 +188,18 @@ function ToolGlyph({ tool, isSelected }: { tool: string; isSelected: boolean }) 
   if (t.includes("cono")) {
     return (
       <g>
-        <ellipse cx="0" cy="2.3" rx="2.1" ry="0.65" fill="rgba(0,0,0,0.32)" />
-        <polygon points="0,-2.8 -1.85,2.2 1.85,2.2" fill="#f97316" stroke={selStroke} strokeWidth="0.4" />
-        <polygon points="-0.95,-0.2 0.95,-0.2 1.35,0.95 -1.35,0.95" fill="#ffffff" />
+        <ellipse cx="0" cy="0.68" rx="0.55" ry="0.18" fill="rgba(0,0,0,0.32)" />
+        <polygon points="0,-0.62 -0.45,0.62 0.45,0.62" fill="#f97316" stroke={selStroke} strokeWidth="0.12" />
+        <polygon points="-0.22,-0.05 0.22,-0.05 0.32,0.3 -0.32,0.3" fill="#ffffff" />
+      </g>
+    );
+  }
+
+  if (t.includes("platillo") || t.includes("cseta")) {
+    return (
+      <g>
+        <ellipse cx="0" cy="0.15" rx="0.58" ry="0.24" fill="#facc15" stroke={selStroke} strokeWidth="0.12" />
+        <circle r="0.12" fill="#ca8a04" />
       </g>
     );
   }
@@ -186,10 +207,10 @@ function ToolGlyph({ tool, isSelected }: { tool: string; isSelected: boolean }) 
   if (t.includes("valla")) {
     return (
       <g>
-        <ellipse cx="0" cy="2.4" rx="3.4" ry="0.65" fill="rgba(0,0,0,0.28)" />
-        <rect x="-3.4" y="-1.6" width="6.8" height="1.25" rx="0.35" fill="#facc15" stroke={selStroke} strokeWidth="0.38" />
-        <rect x="-2.7" y="-0.35" width="0.85" height="2.6" rx="0.25" fill="#ef4444" stroke={selStroke} strokeWidth="0.3" />
-        <rect x="1.85" y="-0.35" width="0.85" height="2.6" rx="0.25" fill="#ef4444" stroke={selStroke} strokeWidth="0.3" />
+        <ellipse cx="0" cy="0.75" rx="1.15" ry="0.18" fill="rgba(0,0,0,0.28)" />
+        <rect x="-1.15" y="-0.35" width="2.3" height="0.34" rx="0.1" fill="#facc15" stroke={selStroke} strokeWidth="0.12" />
+        <rect x="-0.9" y="0" width="0.28" height="0.75" fill="#ef4444" stroke={selStroke} strokeWidth="0.1" />
+        <rect x="0.62" y="0" width="0.28" height="0.75" fill="#ef4444" stroke={selStroke} strokeWidth="0.1" />
       </g>
     );
   }
@@ -197,9 +218,9 @@ function ToolGlyph({ tool, isSelected }: { tool: string; isSelected: boolean }) 
   if (t.includes("escalera")) {
     return (
       <g>
-        <rect x="-5.4" y="-1.5" width="10.8" height="3.0" rx="0.4" fill="rgba(255,255,255,0.16)" stroke={isSelected ? "#38bdf8" : "#facc15"} strokeWidth="0.55" />
-        {[-3.6, -1.8, 0, 1.8, 3.6].map((x) => (
-          <line key={x} x1={x} y1="-1.5" x2={x} y2="1.5" stroke="#ffffff" strokeWidth="0.45" />
+        <rect x="-2.6" y="-0.55" width="5.2" height="1.1" rx="0.15" fill="rgba(255,255,255,0.14)" stroke={isSelected ? "#38bdf8" : "#facc15"} strokeWidth="0.18" />
+        {[-1.7, -0.85, 0, 0.85, 1.7].map((x) => (
+          <line key={x} x1={x} y1="-0.55" x2={x} y2="0.55" stroke="#ffffff" strokeWidth="0.14" />
         ))}
       </g>
     );
@@ -208,9 +229,9 @@ function ToolGlyph({ tool, isSelected }: { tool: string; isSelected: boolean }) 
   if (t.includes("pica")) {
     return (
       <g transform="rotate(-24)">
-        <ellipse cx="0" cy="0.7" rx="4.8" ry="0.5" fill="rgba(0,0,0,0.25)" />
-        <rect x="-4.8" y="-0.65" width="9.6" height="1.3" rx="0.65" fill="#ef4444" stroke={selStroke} strokeWidth="0.35" />
-        <rect x="-1.6" y="-0.65" width="3.2" height="1.3" fill="#ffffff" />
+        <ellipse cx="0" cy="0.22" rx="1.9" ry="0.14" fill="rgba(0,0,0,0.24)" />
+        <rect x="-1.9" y="-0.16" width="3.8" height="0.32" rx="0.16" fill="#ef4444" stroke={selStroke} strokeWidth="0.1" />
+        <rect x="-0.6" y="-0.16" width="1.2" height="0.32" fill="#ffffff" />
       </g>
     );
   }
@@ -218,23 +239,8 @@ function ToolGlyph({ tool, isSelected }: { tool: string; isSelected: boolean }) 
   if (t.includes("aro")) {
     return (
       <g>
-        <ellipse cx="0" cy="0.4" rx="3.1" ry="1.85" fill="none" stroke={isSelected ? "#38bdf8" : "#38bdf8"} strokeWidth="1.05" />
-        <ellipse cx="0" cy="0.4" rx="3.1" ry="1.85" fill="none" stroke="#ffffff" strokeWidth="0.35" strokeDasharray="1.8 1.6" />
-      </g>
-    );
-  }
-
-  if (t.includes("peto")) {
-    return (
-      <g>
-        <ellipse cx="0" cy="2.6" rx="2.3" ry="0.65" fill="rgba(0,0,0,0.28)" />
-        <path
-          d="M-2.2,-2.2 L-1.0,-2.8 L1.0,-2.8 L2.2,-2.2 L2.9,-0.6 L1.8,-0.2 L1.8,2.3 L-1.8,2.3 L-1.8,-0.2 L-2.9,-0.6 Z"
-          fill="#a3e635"
-          stroke={selStroke}
-          strokeWidth="0.4"
-          strokeLinejoin="round"
-        />
+        <ellipse cx="0" cy="0.12" rx="0.92" ry="0.46" fill="none" stroke={isSelected ? "#38bdf8" : "#38bdf8"} strokeWidth="0.26" />
+        <ellipse cx="0" cy="0.12" rx="0.92" ry="0.46" fill="none" stroke="#ffffff" strokeWidth="0.1" strokeDasharray="0.55 0.45" />
       </g>
     );
   }
@@ -242,10 +248,10 @@ function ToolGlyph({ tool, isSelected }: { tool: string; isSelected: boolean }) 
   if (t.includes("baliza")) {
     return (
       <g>
-        <ellipse cx="0" cy="2.6" rx="1.6" ry="0.55" fill="rgba(0,0,0,0.3)" />
-        <rect x="-0.55" y="-2.7" width="1.1" height="5.1" rx="0.3" fill="#ffffff" stroke={selStroke} strokeWidth="0.35" />
-        <rect x="-0.55" y="-2.7" width="1.1" height="1.4" fill="#ef4444" />
-        <rect x="-0.55" y="0.2" width="1.1" height="1.2" fill="#ef4444" />
+        <ellipse cx="0" cy="1.35" rx="0.42" ry="0.16" fill="rgba(0,0,0,0.3)" />
+        <rect x="-0.18" y="-1.25" width="0.36" height="2.55" rx="0.09" fill="#ffffff" stroke={selStroke} strokeWidth="0.12" />
+        <rect x="-0.18" y="-1.25" width="0.36" height="0.65" fill="#ef4444" />
+        <rect x="-0.18" y="0.15" width="0.36" height="0.55" fill="#ef4444" />
       </g>
     );
   }
@@ -253,11 +259,11 @@ function ToolGlyph({ tool, isSelected }: { tool: string; isSelected: boolean }) 
   if (t.includes("porter")) {
     return (
       <g>
-        <ellipse cx="0" cy="2.5" rx="4.2" ry="0.7" fill="rgba(0,0,0,0.28)" />
-        <path d="M-3.8,2.2 L-3.8,-2.2 L3.8,-2.2 L3.8,2.2" fill="rgba(255,255,255,0.22)" stroke={isSelected ? "#38bdf8" : "#ffffff"} strokeWidth="0.75" />
-        <path d="M-3.8,-2.2 L-2.3,-3.3 L4.8,-3.3 L3.8,-2.2" fill="none" stroke="#e2e8f0" strokeWidth="0.5" />
-        <line x1="-1.3" y1="-2.2" x2="-1.3" y2="2.2" stroke="rgba(255,255,255,0.55)" strokeWidth="0.35" />
-        <line x1="1.3" y1="-2.2" x2="1.3" y2="2.2" stroke="rgba(255,255,255,0.55)" strokeWidth="0.35" />
+        <ellipse cx="0" cy="1.15" rx="1.9" ry="0.26" fill="rgba(0,0,0,0.28)" />
+        <path d="M-1.85,1.05 L-1.85,-1.0 L1.85,-1.0 L1.85,1.05" fill="rgba(255,255,255,0.2)" stroke={isSelected ? "#38bdf8" : "#ffffff"} strokeWidth="0.28" />
+        <path d="M-1.85,-1.0 L-1.15,-1.55 L2.35,-1.55 L1.85,-1.0" fill="none" stroke="#e2e8f0" strokeWidth="0.2" />
+        <line x1="-0.62" y1="-1.0" x2="-0.62" y2="1.05" stroke="rgba(255,255,255,0.55)" strokeWidth="0.14" />
+        <line x1="0.62" y1="-1.0" x2="0.62" y2="1.05" stroke="rgba(255,255,255,0.55)" strokeWidth="0.14" />
       </g>
     );
   }
@@ -265,9 +271,9 @@ function ToolGlyph({ tool, isSelected }: { tool: string; isSelected: boolean }) 
   if (t.includes("maniqu")) {
     return (
       <g>
-        <ellipse cx="0" cy="3.2" rx="2.0" ry="0.6" fill="rgba(0,0,0,0.3)" />
-        <rect x="-0.45" y="-1.8" width="0.9" height="4.8" fill="#cbd5e1" stroke={selStroke} strokeWidth="0.3" />
-        <path d="M-2.7,-1.6 Q0,-3.4 2.7,-1.6" fill="none" stroke="#facc15" strokeWidth="1.25" strokeLinecap="round" />
+        <ellipse cx="0" cy="2.75" rx="0.95" ry="0.25" fill="rgba(0,0,0,0.3)" />
+        <rect x="-0.22" y="-1.4" width="0.44" height="4.1" fill="#cbd5e1" stroke={selStroke} strokeWidth="0.12" />
+        <path d="M-1.35,-1.25 Q0,-2.65 1.35,-1.25" fill="none" stroke="#facc15" strokeWidth="0.52" strokeLinecap="round" />
       </g>
     );
   }
@@ -275,10 +281,10 @@ function ToolGlyph({ tool, isSelected }: { tool: string; isSelected: boolean }) 
   if (t.includes("cuerda")) {
     return (
       <path
-        d="M-4.6,0.6 Q-2.3,-2.2 0,0.4 T4.6,-0.5"
+        d="M-2.1,0.25 Q-1.05,-0.85 0,0.15 T2.1,-0.2"
         fill="none"
         stroke={isSelected ? "#38bdf8" : "#f59e0b"}
-        strokeWidth="1.05"
+        strokeWidth="0.34"
         strokeLinecap="round"
       />
     );
@@ -287,10 +293,10 @@ function ToolGlyph({ tool, isSelected }: { tool: string; isSelected: boolean }) 
   // Colchoneta
   return (
     <g>
-      <ellipse cx="0" cy="2.1" rx="4.4" ry="0.7" fill="rgba(0,0,0,0.28)" />
-      <rect x="-4.4" y="-1.4" width="8.8" height="3.2" rx="0.8" fill="#0284c7" stroke={selStroke} strokeWidth="0.45" />
-      <line x1="-2.8" y1="-1.4" x2="-2.8" y2="1.8" stroke="#bae6fd" strokeWidth="0.35" />
-      <line x1="2.8" y1="-1.4" x2="2.8" y2="1.8" stroke="#bae6fd" strokeWidth="0.35" />
+      <ellipse cx="0" cy="0.72" rx="1.7" ry="0.24" fill="rgba(0,0,0,0.28)" />
+      <rect x="-1.7" y="-0.55" width="3.4" height="1.25" rx="0.32" fill="#0284c7" stroke={selStroke} strokeWidth="0.16" />
+      <line x1="-1.05" y1="-0.55" x2="-1.05" y2="0.7" stroke="#bae6fd" strokeWidth="0.12" />
+      <line x1="1.05" y1="-0.55" x2="1.05" y2="0.7" stroke="#bae6fd" strokeWidth="0.12" />
     </g>
   );
 }
@@ -310,7 +316,7 @@ function ActorGlyph({
     return (
       <g transform={`translate(${actor.x},${cy})`}>
         {isSelected && (
-          <circle r="4.2" fill="none" stroke="#e8f500" strokeWidth="0.55" strokeDasharray="1.4 1" />
+          <circle r="1.45" fill="none" stroke="#e8f500" strokeWidth="0.25" strokeDasharray="0.7 0.5" />
         )}
         <ToolGlyph tool={actor.tool ?? actor.label} isSelected={isSelected} />
       </g>
@@ -454,7 +460,9 @@ export function TaskEditor({
   const [coachingPoints, setCoachingPoints] = useState<string[]>(task?.coachingPoints ?? []);
   const [coachingDraft, setCoachingDraft] = useState("");
 
-  const initialEquipment = normalizeEquipment(task?.equipment ?? []);
+  const initialEquipment = normalizeEquipment(task?.equipment ?? []).filter(
+    (t) => !t.toLowerCase().includes("peto"),
+  );
   const [equipmentCounts, setEquipmentCounts] = useState<Record<string, number>>(() => {
     const map: Record<string, number> = {};
     for (const tool of initialEquipment) map[tool] = 1;
@@ -574,7 +582,7 @@ export function TaskEditor({
 
     return {
       ...base,
-      source: "editor-drawing-v4",
+      source: "editor-drawing-v6",
       zoneLabel: fieldZone,
       fieldShape,
       usePlayerSilhouette,
@@ -603,7 +611,7 @@ export function TaskEditor({
   const changeToolQty = (tool: string, delta: number) => {
     setEquipmentCounts((prev) => {
       const current = prev[tool] ?? 0;
-      const updated = Math.min(20, Math.max(0, current + delta));
+      const updated = Math.min(30, Math.max(0, current + delta));
       const next = { ...prev };
       if (updated === 0) delete next[tool];
       else next[tool] = updated;
@@ -1114,7 +1122,7 @@ export function TaskEditor({
 
           <SectionCard
             title="Herramientas del entrenamiento"
-            subtitle="Marca las herramientas de APP TOÑO.pptx, ajusta la cantidad con - / + (ej. 8 conos) y pulsa «Incorporar herramientas al dibujo»."
+            subtitle="Marca las herramientas, ajusta la cantidad con - / + (ej. 8 conos) y pulsa «Incorporar herramientas al dibujo»."
           >
             <div className="flex flex-wrap gap-2">
               {TRAINING_TOOLS.map((tool) => {
