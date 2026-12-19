@@ -32,12 +32,10 @@ import { PizarraAnimada } from "@/components/library/pizarra-animada";
 import { seleccionarAnimacion } from "@/lib/animaciones-ejercicio";
 import { useToast } from "@/hooks/use-toast";
 import {
-  ARROW_STROKE_WIDTHS,
   ARROW_STYLE_OPTIONS,
   BOARD_TOOLS,
   DEFAULT_ARROW_STROKE_WIDTH,
   TRAINING_TOOLS,
-  normalizeArrowStrokeWidth,
   resolveBoardToolId,
   type ArrowStyleKind,
 } from "@/lib/board-tools";
@@ -69,7 +67,11 @@ const PDF_FIELD_ZONES = [
   "Área propia", "Área rival", "Banda izquierda", "Banda derecha", "Carril central", "Campo en blanco",
 ] as const;
 
+const ARROW_STROKE_PRESETS = [0.22, 0.38, 0.55, 0.95, 1.45, 2.1] as const;
+
 const STROKE_LABELS: Record<number, string> = {
+  0.22: "Hilo",
+  0.38: "Muy fina",
   0.55: "Fina",
   0.95: "Media",
   1.45: "Gruesa",
@@ -81,6 +83,13 @@ const SHAPE_SIZE_PRESETS: Array<{ id: "sm" | "md" | "lg"; label: string; factor:
   { id: "md", label: "Media", factor: 1 },
   { id: "lg", label: "Grande", factor: 1.45 },
 ];
+
+const ACTOR_SCALE_PRESETS = [
+  { label: "0.25×", value: 0.25 },
+  { label: "0.4×", value: 0.4 },
+  { label: "0.65×", value: 0.65 },
+  { label: "1×", value: 1 },
+] as const;
 
 type JerseyColor = "amarillo" | "rojo" | "azul" | "negro" | "blanco" | "verde";
 type KitPattern = "solid" | "stripes";
@@ -94,6 +103,28 @@ const KIT_PALETTE: Record<JerseyColor, { label: string; hex: string; swatch: str
   blanco: { label: "Blanco", hex: "#ffffff", swatch: "bg-white", text: "#0f172a" },
   verde: { label: "Verde", hex: "#15803d", swatch: "bg-green-700", text: "#ffffff" },
 };
+
+const SHAPE_FILL_PALETTE: Array<{ id: string; label: string; hex: string; swatch: string }> = [
+  { id: "amarillo", label: "Amarillo", hex: "#facc15", swatch: "bg-yellow-400" },
+  { id: "azul", label: "Azul", hex: "#38bdf8", swatch: "bg-sky-400" },
+  { id: "rojo", label: "Rojo", hex: "#ef4444", swatch: "bg-red-500" },
+  { id: "verde", label: "Verde", hex: "#22c55e", swatch: "bg-green-500" },
+  { id: "blanco", label: "Blanco", hex: "#ffffff", swatch: "bg-white" },
+  { id: "negro", label: "Oscuro", hex: "#0f172a", swatch: "bg-slate-900" },
+];
+
+const SHAPE_OPACITY_PRESETS = [
+  { label: "Suave", value: 0.16 },
+  { label: "Medio", value: 0.28 },
+  { label: "Marcado", value: 0.45 },
+] as const;
+
+function normalizeEditorStrokeWidth(width?: number): number {
+  if (typeof width !== "number" || Number.isNaN(width)) {
+    return Math.min(DEFAULT_ARROW_STROKE_WIDTH, 0.55);
+  }
+  return Math.min(2.6, Math.max(0.18, Number(width.toFixed(2))));
+}
 
 type BoardActor = {
   id: string;
@@ -117,6 +148,9 @@ type BoardShape = {
   w: number;
   h: number;
   stroke: string;
+  fillColor?: string;
+  fillOpacity?: number;
+  noStroke?: boolean;
   rotation?: number;
 };
 type BoardArrow = {
@@ -673,7 +707,7 @@ export function TaskEditor({
   const [fieldShape, setFieldShape] = useState<FieldShapeKind>("rect");
   const [usePlayerSilhouette, setUsePlayerSilhouette] = useState(true);
   const [arrowStyleDraft, setArrowStyleDraft] = useState<ArrowStyleKind>("solid");
-  const [arrowStrokeDraft, setArrowStrokeDraft] = useState<number>(DEFAULT_ARROW_STROKE_WIDTH);
+  const [arrowStrokeDraft, setArrowStrokeDraft] = useState<number>(0.55);
 
   const [drawingOpen, setDrawingOpen] = useState(true);
   const [activeStep, setActiveStep] = useState<0 | 1>(0);
@@ -755,13 +789,13 @@ export function TaskEditor({
       shapes: frame.shapes,
       arrows: frame.arrows.map((ar) => ({
         ...ar,
-        strokeWidth: normalizeArrowStrokeWidth(ar.strokeWidth),
+        strokeWidth: normalizeEditorStrokeWidth(ar.strokeWidth),
       })),
     }));
 
     return {
       ...base,
-      source: "editor-drawing-v12",
+      source: "editor-drawing-v13",
       zoneLabel: fieldZone,
       fieldShape,
       usePlayerSilhouette,
@@ -855,10 +889,28 @@ export function TaskEditor({
       w: kind === "rect" ? 24 : 15,
       h: kind === "rect" ? 14 : 15,
       stroke: "#e8f500",
+      fillColor: "#facc15",
+      fillOpacity: 0.24,
+      noStroke: false,
       rotation: 0,
     };
     setBoardFrames((prev) => prev.map((f) => (f.step !== activeStep ? f : { ...f, shapes: [...f.shapes, newShape] })) as [BoardFrame, BoardFrame]);
     setSelectedId(id);
+  };
+
+  const updateSelectedShape = (
+    patch: Partial<Pick<BoardShape, "fillColor" | "fillOpacity" | "noStroke" | "stroke">>,
+  ) => {
+    if (!selectedId) return;
+    setBoardFrames((prev) =>
+      prev.map((frame) => {
+        if (frame.step !== activeStep) return frame;
+        return {
+          ...frame,
+          shapes: frame.shapes.map((s) => (s.id === selectedId ? { ...s, ...patch } : s)),
+        };
+      }) as [BoardFrame, BoardFrame],
+    );
   };
 
   const scaleSelectedShapeBy = (factor: number) => {
@@ -911,6 +963,20 @@ export function TaskEditor({
     );
   };
 
+  const setSelectedActorScale = (nextScale: number) => {
+    if (!selectedId) return;
+    const clamped = Math.min(2.6, Math.max(0.18, Number(nextScale.toFixed(2))));
+    setBoardFrames((prev) =>
+      prev.map((frame) => {
+        if (frame.step !== activeStep) return frame;
+        return {
+          ...frame,
+          actors: frame.actors.map((a) => (a.id === selectedId ? { ...a, scale: clamped } : a)),
+        };
+      }) as [BoardFrame, BoardFrame],
+    );
+  };
+
   const addArrow = (style: ArrowStyleKind = arrowStyleDraft) => {
     const id = `arrow-${style}-${Date.now()}`;
     const newArrow: BoardArrow = {
@@ -939,7 +1005,7 @@ export function TaskEditor({
   };
 
   const setSelectedArrowStroke = (width: number) => {
-    const normalized = normalizeArrowStrokeWidth(width);
+    const normalized = normalizeEditorStrokeWidth(width);
     setArrowStrokeDraft(normalized);
     if (!selectedId) return;
     setBoardFrames((prev) =>
@@ -1054,8 +1120,8 @@ export function TaskEditor({
           return { ...frame, actors: frame.actors.map((a) => (a.id === dragTarget.id ? { ...a, x: pctX, y: pctY } : a)) };
         }
         if (dragTarget.type === "actor-scale") {
-          const dist = Math.hypot(svgX - dragTarget.startX, svgY - dragTarget.startY);
-          const nextScale = Math.min(2.6, Math.max(0.45, dragTarget.baseScale + dist * 0.08));
+          const delta = (svgX - dragTarget.startX + (dragTarget.startY - svgY)) * 0.06;
+          const nextScale = Math.min(2.6, Math.max(0.18, dragTarget.baseScale + delta));
           return { ...frame, actors: frame.actors.map((a) => (a.id === dragTarget.id ? { ...a, scale: nextScale } : a)) };
         }
         if (dragTarget.type === "actor-rotate") {
@@ -1160,14 +1226,14 @@ export function TaskEditor({
   const handleWheelBoard = (e: React.WheelEvent<SVGSVGElement>) => {
     if (!selectedId) return;
     e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.12 : 0.9;
+    const factor = e.deltaY < 0 ? 1.12 : 0.88;
     setBoardFrames((prev) =>
       prev.map((frame) => {
         if (frame.step !== activeStep) return frame;
         return {
           ...frame,
           actors: frame.actors.map((a) =>
-            a.id === selectedId ? { ...a, scale: Math.min(2.6, Math.max(0.45, (a.scale ?? 1) * factor)) } : a,
+            a.id === selectedId ? { ...a, scale: Math.min(2.6, Math.max(0.18, (a.scale ?? 1) * factor)) } : a,
           ),
           shapes: frame.shapes.map((s) => {
             if (s.id !== selectedId) return s;
@@ -1267,7 +1333,8 @@ export function TaskEditor({
   const selectedPlayerActor = selectedActor && selectedActor.kind !== "herramienta" ? selectedActor : null;
   const selectedShape = currentFrame.shapes.find((s) => s.id === selectedId) ?? null;
   const selectedArrow = currentFrame.arrows.find((ar) => ar.id === selectedId) ?? null;
-  const activeArrowStroke = normalizeArrowStrokeWidth(selectedArrow?.strokeWidth ?? arrowStrokeDraft);
+  const activeArrowStroke = normalizeEditorStrokeWidth(selectedArrow?.strokeWidth ?? arrowStrokeDraft);
+  const markerScale = Math.max(0.65, Math.min(1.25, activeArrowStroke / 0.55));
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
@@ -1761,14 +1828,14 @@ export function TaskEditor({
                 <div className="flex items-center gap-0.5 pl-1 border-l border-[#e3dec8]">
                   <button
                     type="button"
-                    onClick={() => setSelectedArrowStroke(activeArrowStroke - 0.2)}
+                    onClick={() => setSelectedArrowStroke(activeArrowStroke - 0.14)}
                     aria-label="Reducir grosor de flecha o línea"
                     className="h-6 w-6 rounded-md border border-[#d6d0b8] bg-white flex items-center justify-center text-[#2a4630] hover:bg-cream"
                   >
                     <Minus className="w-3 h-3" aria-hidden />
                   </button>
-                  {ARROW_STROKE_WIDTHS.map((w) => {
-                    const active = Math.abs(activeArrowStroke - w) < 0.12;
+                  {ARROW_STROKE_PRESETS.map((w) => {
+                    const active = Math.abs(activeArrowStroke - w) < 0.08;
                     return (
                       <button
                         key={w}
@@ -1779,13 +1846,13 @@ export function TaskEditor({
                           active ? "bg-brand-600 text-white" : "text-[#3d5844] hover:bg-cream"
                         }`}
                       >
-                        {STROKE_LABELS[w] ?? w.toFixed(1)}
+                        {STROKE_LABELS[w] ?? w.toFixed(2)}
                       </button>
                     );
                   })}
                   <button
                     type="button"
-                    onClick={() => setSelectedArrowStroke(activeArrowStroke + 0.2)}
+                    onClick={() => setSelectedArrowStroke(activeArrowStroke + 0.18)}
                     aria-label="Aumentar grosor de flecha o línea"
                     className="h-6 w-6 rounded-md border border-[#d6d0b8] bg-white flex items-center justify-center text-[#2a4630] hover:bg-cream"
                   >
@@ -1895,6 +1962,40 @@ export function TaskEditor({
                   />
                 </label>
 
+                <div className="inline-flex items-center gap-1">
+                  <span className="text-[11px] text-[#6c8070]">Tamaño:</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedActorScale((selectedPlayerActor.scale ?? 1) * 0.8)}
+                    aria-label="Hacer jugador más pequeño"
+                    className="h-6 w-6 rounded-md border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center hover:bg-cream"
+                  >
+                    <Minus className="w-3 h-3" aria-hidden />
+                  </button>
+                  {ACTOR_SCALE_PRESETS.map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => setSelectedActorScale(p.value)}
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                        Math.abs((selectedPlayerActor.scale ?? 1) - p.value) < 0.05
+                          ? "bg-brand-600 text-white"
+                          : "bg-[#f7f4e8] text-[#3d5844] hover:bg-cream"
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedActorScale((selectedPlayerActor.scale ?? 1) * 1.2)}
+                    aria-label="Hacer jugador más grande"
+                    className="h-6 w-6 rounded-md border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center hover:bg-cream"
+                  >
+                    <Plus className="w-3 h-3" aria-hidden />
+                  </button>
+                </div>
+
                 <button
                   type="button"
                   onClick={() =>
@@ -1911,6 +2012,59 @@ export function TaskEditor({
                 >
                   Aplicar colores a todos ({selectedPlayerActor.kind})
                 </button>
+              </div>
+            )}
+
+            {selectedShape && (
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#d6d0b8] bg-white px-3 py-2 text-xs font-bold text-[#2a4630]">
+                <span>Zona / figura ({selectedShape.kind}):</span>
+
+                <button
+                  type="button"
+                  onClick={() => updateSelectedShape({ noStroke: !(selectedShape.noStroke ?? false) })}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
+                    selectedShape.noStroke
+                      ? "border-[#2a4630] bg-[#2a4630] text-white"
+                      : "border-[#d6d0b8] bg-[#f7f4e8] text-[#2a4630]"
+                  }`}
+                >
+                  {selectedShape.noStroke ? "Sin contorno (activo)" : "Sin contorno"}
+                </button>
+
+                <div className="inline-flex items-center gap-1">
+                  <span className="text-[11px] text-[#6c8070]">Color sombra:</span>
+                  {SHAPE_FILL_PALETTE.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => updateSelectedShape({ fillColor: c.hex, stroke: c.hex })}
+                      title={c.label}
+                      className={`h-5 w-5 rounded-full border ${c.swatch} ${
+                        (selectedShape.fillColor ?? "#facc15") === c.hex
+                          ? "ring-2 ring-sky-400 border-slate-900"
+                          : "border-slate-500"
+                      }`}
+                    />
+                  ))}
+                </div>
+
+                <div className="inline-flex items-center gap-1">
+                  <span className="text-[11px] text-[#6c8070]">Translucidez:</span>
+                  {SHAPE_OPACITY_PRESETS.map((op) => (
+                    <button
+                      key={op.label}
+                      type="button"
+                      onClick={() => updateSelectedShape({ fillOpacity: op.value })}
+                      className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                        Math.abs((selectedShape.fillOpacity ?? 0.24) - op.value) < 0.05
+                          ? "bg-brand-600 text-white"
+                          : "bg-[#f7f4e8] text-[#3d5844] hover:bg-cream"
+                      }`}
+                    >
+                      {op.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -1931,11 +2085,31 @@ export function TaskEditor({
                   aria-label="Lienzo interactivo de dibujo de la tarea"
                 >
                   <defs>
-                    <marker id="arrow-end-head" markerWidth="4.2" markerHeight="4.2" refX="3.4" refY="2.1" orient="auto">
-                      <polygon points="0 0, 4.2 2.1, 0 4.2" fill="#e8f500" />
+                    <marker
+                      id="arrow-end-head"
+                      markerWidth={4.2 * markerScale}
+                      markerHeight={4.2 * markerScale}
+                      refX={3.4 * markerScale}
+                      refY={2.1 * markerScale}
+                      orient="auto"
+                    >
+                      <polygon
+                        points={`0 0, ${4.2 * markerScale} ${2.1 * markerScale}, 0 ${4.2 * markerScale}`}
+                        fill="#e8f500"
+                      />
                     </marker>
-                    <marker id="arrow-start-head" markerWidth="4.2" markerHeight="4.2" refX="0.8" refY="2.1" orient="auto">
-                      <polygon points="4.2 0, 0 2.1, 4.2 4.2" fill="#e8f500" />
+                    <marker
+                      id="arrow-start-head"
+                      markerWidth={4.2 * markerScale}
+                      markerHeight={4.2 * markerScale}
+                      refX={0.8 * markerScale}
+                      refY={2.1 * markerScale}
+                      orient="auto"
+                    >
+                      <polygon
+                        points={`${4.2 * markerScale} 0, 0 ${2.1 * markerScale}, ${4.2 * markerScale} ${4.2 * markerScale}`}
+                        fill="#e8f500"
+                      />
                     </marker>
                   </defs>
 
@@ -1947,15 +2121,21 @@ export function TaskEditor({
                     const hScaled = (shape.h / 100) * 62;
                     const isSel = selectedId === shape.id;
                     const rot = shape.rotation ?? 0;
+                    const fillHex = shape.fillColor ?? "#facc15";
+                    const fillOpacity = shape.fillOpacity ?? 0.24;
+                    const hideOutline = Boolean(shape.noStroke) && !isSel;
+                    const strokeColor = isSel ? "#38bdf8" : hideOutline ? "none" : (shape.stroke || fillHex);
 
                     return (
                       <g key={shape.id} transform={`translate(${shape.x},${cy}) rotate(${rot})`}>
                         {shape.kind === "circle" ? (
                           <circle
                             r={shape.w / 2}
-                            fill="rgba(232,245,0,0.08)"
-                            stroke={isSel ? "#38bdf8" : "#e8f500"}
-                            strokeWidth="0.75"
+                            fill={fillHex}
+                            fillOpacity={fillOpacity}
+                            stroke={strokeColor}
+                            strokeWidth={isSel ? "0.65" : "0.75"}
+                            strokeDasharray={isSel && shape.noStroke ? "1.4 1.1" : undefined}
                             onPointerDown={(e) => {
                               e.stopPropagation();
                               setSelectedId(shape.id);
@@ -1968,9 +2148,11 @@ export function TaskEditor({
                             y={-hScaled / 2}
                             width={shape.w}
                             height={hScaled}
-                            fill="rgba(232,245,0,0.08)"
-                            stroke={isSel ? "#38bdf8" : "#e8f500"}
-                            strokeWidth="0.75"
+                            fill={fillHex}
+                            fillOpacity={fillOpacity}
+                            stroke={strokeColor}
+                            strokeWidth={isSel ? "0.65" : "0.75"}
+                            strokeDasharray={isSel && shape.noStroke ? "1.4 1.1" : undefined}
                             onPointerDown={(e) => {
                               e.stopPropagation();
                               setSelectedId(shape.id);
@@ -2018,7 +2200,7 @@ export function TaskEditor({
                     const hasStart = ar.style === "double" || ar.style === "single-start";
                     const hasEnd = ar.style === "double" || ar.style === "single-end" || ar.style === "solid" || ar.style === "dashed";
                     const isSel = selectedId === ar.id;
-                    const strokeW = normalizeArrowStrokeWidth(ar.strokeWidth);
+                    const strokeW = normalizeEditorStrokeWidth(ar.strokeWidth);
                     const cx = (ar.x1 + ar.x2) / 2;
                     const cy = (y1 + y2) / 2;
                     const halfLen = Math.max(4, Math.hypot(ar.x2 - ar.x1, y2 - y1) / 2);
@@ -2031,7 +2213,7 @@ export function TaskEditor({
                           x2={ar.x2}
                           y2={y2}
                           stroke="transparent"
-                          strokeWidth={Math.max(3.2, strokeW * 2.6)}
+                          strokeWidth={Math.max(3.2, strokeW * 3.5)}
                           onPointerDown={(e) => {
                             e.stopPropagation();
                             setSelectedId(ar.id);
@@ -2051,7 +2233,7 @@ export function TaskEditor({
                           y2={y2}
                           stroke={isSel ? "#38bdf8" : "#e8f500"}
                           strokeWidth={strokeW}
-                          strokeDasharray={isDashed ? `${strokeW * 2.4} ${strokeW * 1.6}` : undefined}
+                          strokeDasharray={isDashed ? `${strokeW * 2.6} ${strokeW * 1.8}` : undefined}
                           markerStart={hasStart ? "url(#arrow-start-head)" : undefined}
                           markerEnd={hasEnd ? "url(#arrow-end-head)" : undefined}
                           pointerEvents="none"
@@ -2061,7 +2243,7 @@ export function TaskEditor({
                             <circle
                               cx={ar.x1}
                               cy={y1}
-                              r="1.45"
+                              r="1.35"
                               fill="#e8f500"
                               stroke="#0f172a"
                               strokeWidth="0.22"
@@ -2074,7 +2256,7 @@ export function TaskEditor({
                             <circle
                               cx={ar.x2}
                               cy={y2}
-                              r="1.45"
+                              r="1.35"
                               fill="#38bdf8"
                               stroke="#0f172a"
                               strokeWidth="0.22"
@@ -2087,7 +2269,7 @@ export function TaskEditor({
                             <circle
                               cx={cx}
                               cy={cy}
-                              r="1.35"
+                              r="1.25"
                               fill="#f59e0b"
                               stroke="#0f172a"
                               strokeWidth="0.25"
@@ -2125,8 +2307,8 @@ export function TaskEditor({
                         {isSel && (
                           <>
                             <circle
-                              cx={actor.x + 2.2 * scale}
-                              cy={cy + 2.2 * scale}
+                              cx={actor.x + Math.max(1.2, 2.2 * scale)}
+                              cy={cy + Math.max(1.2, 2.2 * scale)}
                               r="1.15"
                               fill="#38bdf8"
                               stroke="#0f172a"
@@ -2138,7 +2320,7 @@ export function TaskEditor({
                             />
                             <circle
                               cx={actor.x}
-                              cy={cy - 3.6 * scale}
+                              cy={cy - Math.max(1.8, 3.6 * scale)}
                               r="1.15"
                               fill="#f59e0b"
                               stroke="#0f172a"
@@ -2176,6 +2358,8 @@ export function TaskEditor({
                     {selectedShape && (
                       <>
                         <span>Tamaño {Math.round(selectedShape.w)}×{Math.round(selectedShape.h)}</span>
+                        <span>· {selectedShape.noStroke ? "Sin contorno" : "Con contorno"}</span>
+                        <span>· Sombra {Math.round((selectedShape.fillOpacity ?? 0.24) * 100)}%</span>
                         <span>· Giro {selectedShape.rotation ?? 0}°</span>
                         <span className="inline-flex items-center gap-1 pl-1">
                           <button
