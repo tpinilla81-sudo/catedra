@@ -170,10 +170,7 @@ function buildInitialBoardActors(
 
   for (let i = 0; i < ownVisible; i++) {
     list.push({
-      id: `own-${i}`,
-      kind: "propio",
-      color: "azul",
-      label: `${i + 1}`,
+      id: `own-${i}`, kind: "propio", color: "azul", label: `${i + 1}`,
       x: 18 + (i % 4) * 12,
       y: 62 + Math.floor(i / 4) * 14,
     });
@@ -181,10 +178,7 @@ function buildInitialBoardActors(
 
   for (let i = 0; i < rivalVisible; i++) {
     list.push({
-      id: `riv-${i}`,
-      kind: "rival",
-      color: "rojo",
-      label: `R${i + 1}`,
+      id: `riv-${i}`, kind: "rival", color: "rojo", label: `R${i + 1}`,
       x: 26 + (i % 4) * 12,
       y: 26 + Math.floor(i / 4) * 14,
     });
@@ -193,10 +187,7 @@ function buildInitialBoardActors(
   const jokerCount = jokers === "libre" ? 2 : Math.min(jokers, 4);
   for (let i = 0; i < jokerCount; i++) {
     list.push({
-      id: `com-${i}`,
-      kind: "comodin",
-      color: "amarillo",
-      label: `C${i + 1}`,
+      id: `com-${i}`, kind: "comodin", color: "amarillo", label: `C${i + 1}`,
       x: 52 + i * 10,
       y: 48,
     });
@@ -232,7 +223,7 @@ function ActorGlyph({
   if (actor.kind === "herramienta") {
     if (toolLower.includes("balon")) {
       return (
-        <g transform={`translate(${actor.x}, ${cy})`}>
+        <g transform={`translate(${actor.x},${cy})`}>
           <circle
             r="3.4"
             fill="#ffffff"
@@ -248,7 +239,7 @@ function ActorGlyph({
     }
     if (toolLower.includes("cono")) {
       return (
-        <g transform={`translate(${actor.x}, ${cy})`}>
+        <g transform={`translate(${actor.x},${cy})`}>
           <polygon
             points="0,-4.2 -3.4,3.1 3.4,3.1"
             fill="#dc2626"
@@ -262,7 +253,7 @@ function ActorGlyph({
     }
     if (toolLower.includes("escalera") || toolLower.includes("valla")) {
       return (
-        <g transform={`translate(${actor.x}, ${cy})`}>
+        <g transform={`translate(${actor.x},${cy})`}>
           <rect
             x="-6.5"
             y="-2.4"
@@ -280,7 +271,7 @@ function ActorGlyph({
       );
     }
     return (
-      <g transform={`translate(${actor.x}, ${cy})`}>
+      <g transform={`translate(${actor.x},${cy})`}>
         <rect
           x="-4.5"
           y="-3"
@@ -310,7 +301,7 @@ function ActorGlyph({
 
   if (useSilhouette) {
     return (
-      <g transform={`translate(${actor.x}, ${cy})`}>
+      <g transform={`translate(${actor.x},${cy})`}>
         {isSelected && (
           <ellipse
             cx="0"
@@ -339,7 +330,7 @@ function ActorGlyph({
   }
 
   return (
-    <g transform={`translate(${actor.x}, ${cy})`}>
+    <g transform={`translate(${actor.x},${cy})`}>
       <circle
         r="3.4"
         fill={jerseyFill}
@@ -962,3 +953,76 @@ export function TaskEditor({
           title: task ? "Tarea actualizada" : "Tarea creada",
           description: title.trim(),
           duration: 2200,
+        });
+        router.refresh();
+        onClose();
+      } else {
+        setErrorMsg(res.error ?? "No se pudo guardar la tarea.");
+      }
+    });
+  }
+
+  const currentFrame = boardFrames[activeStep];
+
+  return (
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent
+        side="bottom"
+        className="bg-[#fcfaf3] border-[#e3dec8] rounded-t-3xl max-h-[95vh] overflow-y-auto px-4 sm:px-6 pb-10 pt-4"
+      >
+        <SheetHeader className="text-left pb-3 border-b border-[#e3dec8]">
+          <SheetTitle className="text-xl font-black uppercase tracking-tight text-peel">
+            {task ? "Editar tarea" : "Nueva tarea"}
+          </SheetTitle>
+          <SheetDescription className="text-xs text-[#6c8070]">
+            Identidad, clasificación oficial, espacio, carga, dibujo con herramientas y recetas.
+          </SheetDescription>
+        </SheetHeader>
+
+        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 max-w-4xl mx-auto">
+          <SectionCard title="Identidad de la tarea">
+            <label className="block space-y-1">
+              <span className="text-[11px] font-bold text-[#4b6050]">Título</span>
+              <input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="ej. «Salida de balón 4+3 bajo presión media»"
+                className="w-full rounded-xl border border-[#e3dec8] bg-white px-3.5 py-2.5 text-sm font-semibold text-peel focus:outline-none focus:border-brand-600"
+              />
+            </label>
+          </SectionCard>
+
+          <SectionCard title="Sección de trabajo">
+            <label className="block space-y-1">
+              <span className="text-[11px] font-bold text-[#4b6050]">Objetivo de la tarea</span>
+              <textarea
+                rows={2}
+                value={objective}
+                onChange={(e) => setObjective(e.target.value)}
+                placeholder="Objetivo principal de la tarea en lenguaje de míster..."
+                className="w-full rounded-xl border border-[#e3dec8] bg-white px-3.5 py-2.5 text-sm text-peel focus:outline-none focus:border-brand-600"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[11px] font-bold text-[#4b6050]">Momento de juego</span>
+              <textarea
+                rows={2}
+                value={workComments}
+                onChange={(e) => setWorkComments(e.target.value)}
+                placeholder="Notas, matices o variaciones editables de la tarea..."
+                className="w-full rounded-xl border border-[#e3dec8] bg-white px-3.5 py-2.5 text-sm text-peel focus:outline-none focus:border-brand-600"
+              />
+            </label>
+            <div className="pt-1">
+              <p className="text-[10px] font-black uppercase tracking-widest text-[#6c8070] mb-1.5">
+                Fases del juego que trabaja
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {GAME_PHASES.map((gp) => {
+                  const active = phases.includes(gp.id);
+                  return (
+                    <button
+                      key={gp.id}
+                      type="button"
+                      onClick={() => setPhases((prev) => toggleInList(prev, gp.id))}
+                      className={`rounded-full border px-3 py-1.5
