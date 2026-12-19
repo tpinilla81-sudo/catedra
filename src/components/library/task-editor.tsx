@@ -84,36 +84,149 @@ function buildInitialBoardActors(equipment: string[], ownCount: number, rivalCou
   return list;
 }
 
-function ActorGlyph({ actor, cy, useSilhouette, isSelected }: { actor: BoardActor; cy: number; useSilhouette: boolean; isSelected: boolean }) {
-  const toolLower = (actor.tool ?? "").toLowerCase();
-  if (actor.kind === "herramienta") {
-    if (toolLower.includes("balon")) return <g transform={`translate(${actor.x},${cy})`}><circle r="3.4" fill="#ffffff" stroke={isSelected ? "#38bdf8" : "#0f172a"} strokeWidth="0.7" /><polygon points="0,-1.6 1.5,-0.5 0.9,1.4 -0.9,1.4 -1.5,-0.5" fill="#1e1b4b" /></g>;
-    if (toolLower.includes("cono")) return <g transform={`translate(${actor.x},${cy})`}><polygon points="0,-4.2 -3.4,3.1 3.4,3.1" fill="#dc2626" stroke={isSelected ? "#38bdf8" : "#0f172a"} strokeWidth="0.55" /><polygon points="-1.8,-0.5 1.8,-0.5 2.5,1.3 -2.5,1.3" fill="#ffffff" /><rect x="-4" y="2.8" width="8" height="1.1" fill="#1f2937" /></g>;
-    if (toolLower.includes("escalera") || toolLower.includes("valla")) return <g transform={`translate(${actor.x},${cy})`}><rect x="-6.5" y="-2.4" width="13" height="4.8" rx="0.6" fill="#f8fafc" stroke={isSelected ? "#38bdf8" : "#0f172a"} strokeWidth="0.65" /><line x1="-3.2" y1="-2.4" x2="-3.2" y2="2.4" stroke="#0f172a" strokeWidth="0.55" /><line x1="0" y1="-2.4" x2="0" y2="2.4" stroke="#0f172a" strokeWidth="0.55" /><line x1="3.2" y1="-2.4" x2="3.2" y2="2.4" stroke="#0f172a" strokeWidth="0.55" /></g>;
-    return <g transform={`translate(${actor.x},${cy})`}><rect x="-4.5" y="-3" width="9" height="6" rx="1.2" fill="#0f172a" stroke={isSelected ? "#38bdf8" : "#fde047"} strokeWidth="0.6" /><text textAnchor="middle" dy="1" fontSize="2.3" fontWeight="800" fill="#ffffff">{actor.label}</text></g>;
+function FieldBaseLines({ fieldShape }: { fieldShape: FieldShapeKind }) {
+  if (fieldShape === "rect" || fieldShape === "square") {
+    const insetX = fieldShape === "square" ? 19 : 9.5;
+    const insetY = 10.5;
+    return (
+      <rect
+        x={insetX}
+        y={insetY}
+        width={100 - insetX * 2}
+        height={62 - insetY * 2}
+        fill="none"
+        stroke="#ffffff"
+        strokeWidth="0.75"
+      />
+    );
   }
-  const jerseyFill = actor.color === "amarillo" ? "#facc15" : actor.color === "rojo" ? "#ef4444" : actor.color === "negro" ? "#111827" : "#2563eb";
-  const textFill = actor.color === "amarillo" ? "#111827" : "#ffffff";
-  if (useSilhouette) {
+  if (fieldShape === "circle") {
+    return (
+      <ellipse
+        cx="50"
+        cy="31"
+        rx="38"
+        ry="21"
+        fill="none"
+        stroke="#ffffff"
+        strokeWidth="0.75"
+      />
+    );
+  }
+  return null;
+}
+
+function ActorGlyph({
+  actor,
+  cy,
+  useSilhouette,
+  isSelected,
+}: {
+  actor: BoardActor;
+  cy: number;
+  useSilhouette: boolean;
+  isSelected: boolean;
+}) {
+  const toolLower = (actor.tool ?? "").toLowerCase();
+
+  if (actor.kind === "herramienta") {
+    if (toolLower.includes("balon")) {
+      return (
+        <g transform={`translate(${actor.x},${cy})`}>
+          <circle r="2.1" fill="#ffffff" stroke={isSelected ? "#38bdf8" : "#0f172a"} strokeWidth="0.55" />
+          <polygon points="0,-0.95 0.9,-0.25 0.55,0.85 -0.55,0.85 -0.9,-0.25" fill="#0f172a" />
+        </g>
+      );
+    }
+    if (toolLower.includes("cono")) {
+      return (
+        <g transform={`translate(${actor.x},${cy})`}>
+          <polygon points="0,-3.2 -2.4,2.4 2.4,2.4" fill="#f97316" stroke={isSelected ? "#38bdf8" : "#0f172a"} strokeWidth="0.45" />
+          <polygon points="-1.2,-0.2 1.2,-0.2 1.7,1.0 -1.7,1.0" fill="#ffffff" />
+        </g>
+      );
+    }
+    if (toolLower.includes("escalera") || toolLower.includes("valla")) {
+      return (
+        <g transform={`translate(${actor.x},${cy})`}>
+          <rect x="-6.5" y="-2.4" width="13" height="4.8" rx="0.6" fill="#f8fafc" stroke={isSelected ? "#38bdf8" : "#0f172a"} strokeWidth="0.65" />
+          <line x1="-3.2" y1="-2.4" x2="-3.2" y2="2.4" stroke="#0f172a" strokeWidth="0.55" />
+          <line x1="0" y1="-2.4" x2="0" y2="2.4" stroke="#0f172a" strokeWidth="0.55" />
+          <line x1="3.2" y1="-2.4" x2="3.2" y2="2.4" stroke="#0f172a" strokeWidth="0.55" />
+        </g>
+      );
+    }
     return (
       <g transform={`translate(${actor.x},${cy})`}>
-        {isSelected && <ellipse cx="0" cy="3.9" rx="4.2" ry="1.3" fill="none" stroke="#38bdf8" strokeWidth="0.8" />}
-        <circle cx="0" cy="-3.5" r="1.45" fill="#f4a261" stroke="#0f172a" strokeWidth="0.3" />
-        <path d="M-2.8,-1.6 L-1.4,-2.1 L1.4,-2.1 L2.8,-1.6 L3.3,0.4 L2.1,0.8 L1.8,2.2 L-1.8,2.2 L-2.1,0.8 L-3.3,0.4 Z" fill={jerseyFill} stroke="#ffffff" strokeWidth="0.35" />
-        <rect x="-1.5" y="2.2" width="1.15" height="2.1" rx="0.3" fill="#f4a261" />
-        <rect x="0.35" y="2.2" width="1.15" height="2.1" rx="0.3" fill="#f4a261" />
-        <text textAnchor="middle" dy="0.9" fontSize="1.9" fontWeight="900" fill={textFill}>{actor.label}</text>
+        <rect x="-3.6" y="-2.1" width="7.2" height="4.2" rx="0.8" fill="#0f172a" stroke={isSelected ? "#38bdf8" : "#fef08a"} strokeWidth="0.5" />
+        <text textAnchor="middle" dy="0.75" fontSize="1.7" fontWeight="800" fill="#ffffff">{actor.label}</text>
       </g>
     );
   }
-  return <g transform={`translate(${actor.x},${cy})`}><circle r="3.4" fill={jerseyFill} stroke={isSelected ? "#38bdf8" : "#ffffff"} strokeWidth={isSelected ? "0.95" : "0.55"} /><text textAnchor="middle" dy="1.1" fontSize="2.4" fontWeight="800" fill={textFill}>{actor.label}</text></g>;
-}
 
-function FieldBaseLines({ fieldShape }: { fieldShape: FieldShapeKind }) {
-  if (fieldShape === "square") return <g stroke="rgba(255,255,255,0.72)" fill="none"><rect x="24" y="5" width="52" height="52" strokeWidth="0.8" /><line x1="50" y1="5" x2="50" y2="57" strokeWidth="0.5" strokeDasharray="1.8 1.4" /><circle cx="50" cy="31" r="6.5" strokeWidth="0.5" /></g>;
-  if (fieldShape === "rect") return <g stroke="rgba(255,255,255,0.72)" fill="none"><rect x="13" y="9" width="74" height="44" strokeWidth="0.8" /><line x1="50" y1="9" x2="50" y2="53" strokeWidth="0.5" strokeDasharray="1.8 1.4" /><circle cx="50" cy="31" r="7" strokeWidth="0.5" /></g>;
-  if (fieldShape === "circle") return <g stroke="rgba(255,255,255,0.72)" fill="none"><ellipse cx="50" cy="31" rx="34" ry="23" strokeWidth="0.8" /><circle cx="50" cy="31" r="8" strokeWidth="0.55" strokeDasharray="1.8 1.4" /></g>;
-  return <g stroke="rgba(255,255,255,0.65)" fill="none"><rect x="3" y="3" width="94" height="56" strokeWidth="0.6" /><line x1="50" y1="3" x2="50" y2="59" strokeWidth="0.5" /><circle cx="50" cy="31" r="8" strokeWidth="0.5" /><rect x="3" y="16" width="14" height="30" strokeWidth="0.5" /><rect x="83" y="16" width="14" height="30" strokeWidth="0.5" /></g>;
+  const shirtFill =
+    actor.color === "amarillo"
+      ? "#facc15"
+      : actor.color === "rojo"
+        ? "#ef2323"
+        : actor.color === "negro"
+          ? "#111317"
+          : "#1d4ed8";
+  const shortsFill = actor.color === "amarillo" ? "#111317" : "#ffffff";
+  const skinFill = "#e5ae82";
+  const hairFill = "#5b371e";
+
+  const hash = actor.id.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const flipX = hash % 2 === 0 ? 1 : -1;
+  const pose = hash % 3;
+
+  if (!useSilhouette) {
+    return (
+      <g transform={`translate(${actor.x},${cy})`}>
+        <circle r="3.1" fill={shirtFill} stroke={isSelected ? "#38bdf8" : "#ffffff"} strokeWidth={isSelected ? "0.9" : "0.5"} />
+      </g>
+    );
+  }
+
+  const leftLeg =
+    pose === 0
+      ? "M-1.3,1.8 L-2.1,5.3 L-3.1,6.5"
+      : pose === 1
+        ? "M-1.3,1.8 L-2.7,4.9 L-1.9,6.6"
+        : "M-1.2,1.8 L-1.0,5.5 L-2.1,6.7";
+  const rightLeg =
+    pose === 0
+      ? "M1.3,1.8 L2.1,5.0 L3.4,6.2"
+      : pose === 1
+        ? "M1.3,1.8 L2.6,5.5 L3.7,6.4"
+        : "M1.2,1.8 L2.5,4.7 L1.7,6.3";
+
+  return (
+    <g transform={`translate(${actor.x},${cy}) scale(${flipX}, 1)`}>
+      {isSelected && (
+        <ellipse
+          cx="0"
+          cy="6.8"
+          rx="4.6"
+          ry="1.5"
+          fill="none"
+          stroke="#fef08a"
+          strokeWidth="0.75"
+          strokeDasharray="1.4 1"
+        />
+      )}
+      <path d={leftLeg} fill="none" stroke="#ffffff" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={rightLeg} fill="none" stroke="#ffffff" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" />
+      <ellipse cx={pose === 0 ? -3.2 : pose === 1 ? -1.8 : -2.2} cy="6.6" rx="1.25" ry="0.65" fill="#111317" />
+      <ellipse cx={pose === 0 ? 3.5 : pose === 1 ? 3.8 : 1.7} cy="6.4" rx="1.25" ry="0.65" fill="#111317" />
+      <path d="M-2.3,0.2 L2.3,0.2 L2.7,2.4 L0.4,2.4 L0,1.3 L-0.4,2.4 L-2.7,2.4 Z" fill={shortsFill} stroke="#111317" strokeWidth="0.3" />
+      <path d={pose === 1 ? "M-2.5,-3.1 L-5.2,-1.7" : "M-2.5,-3.1 L-3.8,-0.5"} fill="none" stroke={skinFill} strokeWidth="1.2" strokeLinecap="round" />
+      <path d={pose === 2 ? "M2.5,-3.1 L5.1,-2.2" : "M2.5,-3.1 L3.7,-0.7"} fill="none" stroke={skinFill} strokeWidth="1.2" strokeLinecap="round" />
+      <path d="M-2.6,-3.5 L-1.1,-4.2 L1.1,-4.2 L2.6,-3.5 L3.4,-1.5 L2.1,-1.1 L2.0,0.4 L-2.0,0.4 L-2.1,-1.1 L-3.4,-1.5 Z" fill={shirtFill} stroke="#111317" strokeWidth="0.35" strokeLinejoin="round" />
+      <circle cx="0" cy="-5.7" r="1.65" fill={skinFill} stroke="#111317" strokeWidth="0.3" />
+      <path d="M-1.65,-5.9 A1.65,1.65 0 0,1 1.65,-5.9 C1.0,-6.6 -0.8,-6.7 -1.65,-5.9 Z" fill={hairFill} />
+    </g>
+  );
 }
 
 function SectionCard({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
@@ -355,7 +468,7 @@ export function TaskEditor({
 
   const addShape = (kind: "circle" | "square" | "rect") => {
     const id = `shape-${kind}-${Date.now()}`;
-    const newShape: BoardShape = { id, kind, x: 50, y: 50, w: kind === "rect" ? 26 : 16, h: kind === "rect" ? 15 : 16, stroke: "#fde047" };
+    const newShape: BoardShape = { id, kind, x: 50, y: 50, w: kind === "rect" ? 26 : 16, h: kind === "rect" ? 15 : 16, stroke: "#e8f500" };
     setBoardFrames((prev) => prev.map((f) => (f.step !== activeStep ? f : { ...f, shapes: [...f.shapes, newShape] })) as [BoardFrame, BoardFrame]);
     setSelectedId(id);
   };
@@ -412,8 +525,8 @@ export function TaskEditor({
     if (!dragTarget || !boardSvgRef.current) return;
     const rect = boardSvgRef.current.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    const x = Math.min(95, Math.max(5, ((e.clientX - rect.left) / rect.width) * 100));
-    const y = Math.min(95, Math.max(5, ((e.clientY - rect.top) / rect.height) * 100));
+    const x = Math.min(92, Math.max(8, ((e.clientX - rect.left) / rect.width) * 100));
+    const y = Math.min(88, Math.max(14, ((e.clientY - rect.top) / rect.height) * 100));
     setBoardFrames((prev) =>
       prev.map((frame) => {
         if (frame.step !== activeStep) return frame;
@@ -973,15 +1086,15 @@ export function TaskEditor({
                   onPointerMove={handlePointerMoveBoard}
                   onPointerUp={() => setDragTarget(null)}
                   onPointerLeave={() => setDragTarget(null)}
-                  className="w-full aspect-[16/10] rounded-2xl border-2 border-[#2a4630]/30 bg-[#1f6f43] touch-none select-none cursor-grab active:cursor-grabbing"
+                  className="w-full aspect-[16/10] rounded-2xl border-2 border-[#2a4630]/30 bg-[#00a600] touch-none select-none cursor-grab active:cursor-grabbing"
                   aria-label="Lienzo interactivo de dibujo de la tarea"
                 >
                   <defs>
                     <marker id="arrow-solid-head" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
-                      <polygon points="0 0, 5 2.5, 0 5" fill="#fde047" />
+                      <polygon points="0 0, 5 2.5, 0 5" fill="#e8f500" />
                     </marker>
                     <marker id="arrow-dashed-head" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto">
-                      <polygon points="0 0, 5 2.5, 0 5" fill="#ffffff" />
+                      <polygon points="0 0, 5 2.5, 0 5" fill="#e8f500" />
                     </marker>
                   </defs>
 
@@ -997,9 +1110,9 @@ export function TaskEditor({
                           cx={shape.x}
                           cy={cy}
                           r={shape.w / 2}
-                          fill="rgba(253,224,71,0.12)"
-                          stroke={isSel ? "#38bdf8" : shape.stroke}
-                          strokeWidth="0.8"
+                          fill="rgba(232,245,0,0.08)"
+                          stroke={isSel ? "#38bdf8" : "#e8f500"}
+                          strokeWidth="0.75"
                           onPointerDown={(e) => {
                             e.stopPropagation();
                             setSelectedId(shape.id);
@@ -1016,9 +1129,9 @@ export function TaskEditor({
                         y={cy - hScaled / 2}
                         width={shape.w}
                         height={hScaled}
-                        fill="rgba(253,224,71,0.12)"
-                        stroke={isSel ? "#38bdf8" : shape.stroke}
-                        strokeWidth="0.8"
+                        fill="rgba(232,245,0,0.08)"
+                        stroke={isSel ? "#38bdf8" : "#e8f500"}
+                        strokeWidth="0.75"
                         onPointerDown={(e) => {
                           e.stopPropagation();
                           setSelectedId(shape.id);
@@ -1039,9 +1152,9 @@ export function TaskEditor({
                           y1={y1}
                           x2={ar.x2}
                           y2={y2}
-                          stroke={isSolid ? "#fde047" : "#ffffff"}
-                          strokeWidth="0.9"
-                          strokeDasharray={isSolid ? undefined : "2 1.6"}
+                          stroke="#e8f500"
+                          strokeWidth="0.85"
+                          strokeDasharray={isSolid ? undefined : "2.2 1.5"}
                           markerEnd={isSolid ? "url(#arrow-solid-head)" : "url(#arrow-dashed-head)"}
                           onPointerDown={(e) => {
                             e.stopPropagation();
@@ -1051,8 +1164,8 @@ export function TaskEditor({
                         <circle
                           cx={ar.x1}
                           cy={y1}
-                          r="1.6"
-                          fill="#fde047"
+                          r="1.5"
+                          fill="#e8f500"
                           onPointerDown={(e) => {
                             e.stopPropagation();
                             setSelectedId(ar.id);
@@ -1062,7 +1175,7 @@ export function TaskEditor({
                         <circle
                           cx={ar.x2}
                           cy={y2}
-                          r="1.6"
+                          r="1.5"
                           fill="#38bdf8"
                           onPointerDown={(e) => {
                             e.stopPropagation();
