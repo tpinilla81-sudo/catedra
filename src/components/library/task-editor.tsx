@@ -117,6 +117,7 @@ type DragTarget =
   | { type: "shape"; id: string }
   | { type: "shape-scale"; id: string; startX: number; startY: number; baseW: number; baseH: number }
   | { type: "shape-rotate"; id: string }
+  | { type: "arrow-move"; id: string; lastX: number; lastY: number }
   | { type: "arrow-start"; id: string }
   | { type: "arrow-end"; id: string }
   | { type: "arrow-rotate"; id: string; cx: number; cy: number; halfLen: number }
@@ -631,7 +632,7 @@ export function TaskEditor({
 
     return {
       ...base,
-      source: "editor-drawing-v9",
+      source: "editor-drawing-v10",
       zoneLabel: fieldZone,
       fieldShape,
       usePlayerSilhouette,
@@ -647,6 +648,17 @@ export function TaskEditor({
   useEffect(() => {
     setAnimationData(compiledDrawingAnimation);
   }, [compiledDrawingAnimation]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSelectedId(null);
+        setDragTarget(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const toSvgCoords = (clientX: number, clientY: number) => {
     const rect = boardSvgRef.current?.getBoundingClientRect();
@@ -879,6 +891,26 @@ export function TaskEditor({
           };
         }
 
+        if (dragTarget.type === "arrow-move") {
+          const dxPct = pctX - dragTarget.lastX;
+          const dyPct = pctY - dragTarget.lastY;
+          dragTarget.lastX = pctX;
+          dragTarget.lastY = pctY;
+          return {
+            ...frame,
+            arrows: frame.arrows.map((ar) =>
+              ar.id === dragTarget.id
+                ? {
+                    ...ar,
+                    x1: Math.min(96, Math.max(4, ar.x1 + dxPct)),
+                    y1: Math.min(96, Math.max(4, ar.y1 + dyPct)),
+                    x2: Math.min(96, Math.max(4, ar.x2 + dxPct)),
+                    y2: Math.min(96, Math.max(4, ar.y2 + dyPct)),
+                  }
+                : ar,
+            ),
+          };
+        }
         if (dragTarget.type === "arrow-start") {
           return { ...frame, arrows: frame.arrows.map((ar) => (ar.id === dragTarget.id ? { ...ar, x1: pctX, y1: pctY } : ar)) };
         }
@@ -1380,7 +1412,7 @@ export function TaskEditor({
 
           <SectionCard
             title="Herramienta de dibujo · base de la animación"
-            subtitle="Elige una figura o flecha y arrastra sus tiradores azul (tamaño) o ámbar (giro), o usa la rueda del ratón."
+            subtitle="Pincha una figura o flecha para ver sus tiradores (azul tamaño/fin, ámbar giro). Pincha fuera o pulsa Esc para ocultarlos."
           >
             <div className="flex flex-wrap items-center gap-1.5">
               <button
@@ -1544,6 +1576,10 @@ export function TaskEditor({
                 <svg
                   ref={boardSvgRef}
                   viewBox="0 0 100 62"
+                  onPointerDown={() => {
+                    setSelectedId(null);
+                    setDragTarget(null);
+                  }}
                   onPointerMove={handlePointerMoveBoard}
                   onPointerUp={() => setDragTarget(null)}
                   onPointerLeave={() => setDragTarget(null)}
@@ -1560,6 +1596,7 @@ export function TaskEditor({
                     </marker>
                   </defs>
 
+                  <rect x="0" y="0" width="100" height="62" fill="transparent" />
                   <FieldBaseLines fieldShape={fieldShape} />
 
                   {currentFrame.shapes.map((shape) => {
@@ -1650,51 +1687,73 @@ export function TaskEditor({
                           y1={y1}
                           x2={ar.x2}
                           y2={y2}
+                          stroke="transparent"
+                          strokeWidth={Math.max(3.2, strokeW * 2.6)}
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            setSelectedId(ar.id);
+                            const pt = toSvgCoords(e.clientX, e.clientY);
+                            setDragTarget({
+                              type: "arrow-move",
+                              id: ar.id,
+                              lastX: pt.x,
+                              lastY: (pt.y / 62) * 100,
+                            });
+                          }}
+                        />
+                        <line
+                          x1={ar.x1}
+                          y1={y1}
+                          x2={ar.x2}
+                          y2={y2}
                           stroke={isSel ? "#38bdf8" : "#e8f500"}
                           strokeWidth={strokeW}
                           strokeDasharray={isDashed ? `${strokeW * 2.4} ${strokeW * 1.6}` : undefined}
                           markerStart={hasStart ? "url(#arrow-start-head)" : undefined}
                           markerEnd={hasEnd ? "url(#arrow-end-head)" : undefined}
-                          onPointerDown={(e) => {
-                            e.stopPropagation();
-                            setSelectedId(ar.id);
-                          }}
-                        />
-                        <circle
-                          cx={ar.x1}
-                          cy={y1}
-                          r="1.45"
-                          fill="#e8f500"
-                          onPointerDown={(e) => {
-                            e.stopPropagation();
-                            setSelectedId(ar.id);
-                            setDragTarget({ type: "arrow-start", id: ar.id });
-                          }}
-                        />
-                        <circle
-                          cx={ar.x2}
-                          cy={y2}
-                          r="1.45"
-                          fill="#38bdf8"
-                          onPointerDown={(e) => {
-                            e.stopPropagation();
-                            setSelectedId(ar.id);
-                            setDragTarget({ type: "arrow-end", id: ar.id });
-                          }}
+                          pointerEvents="none"
                         />
                         {isSel && (
-                          <circle
-                            cx={cx}
-                            cy={cy}
-                            r="1.35"
-                            fill="#f59e0b"
-                            stroke="#0f172a"
-                            strokeWidth="0.25"
-                            onPointerDown={(e) => {
-                              e.stopPropagation();
-                              setDragTarget({ type: "arrow-rotate", id: ar.id, cx, cy, halfLen });
-                            }}
-                          />
+                          <>
+                            <circle
+                              cx={ar.x1}
+                              cy={y1}
+                              r="1.45"
+                              fill="#e8f500"
+                              stroke="#0f172a"
+                              strokeWidth="0.22"
+                              onPointerDown={(e) => {
+                                e.stopPropagation();
+                                setSelectedId(ar.id);
+                                setDragTarget({ type: "arrow-start", id: ar.id });
+                              }}
+                            />
+                            <circle
+                              cx={ar.x2}
+                              cy={y2}
+                              r="1.45"
+                              fill="#38bdf8"
+                              stroke="#0f172a"
+                              strokeWidth="0.22"
+                              onPointerDown={(e) => {
+                                e.stopPropagation();
+                                setSelectedId(ar.id);
+                                setDragTarget({ type: "arrow-end", id: ar.id });
+                              }}
+                            />
+                            <circle
+                              cx={cx}
+                              cy={cy}
+                              r="1.35"
+                              fill="#f59e0b"
+                              stroke="#0f172a"
+                              strokeWidth="0.25"
+                              onPointerDown={(e) => {
+                                e.stopPropagation();
+                                setDragTarget({ type: "arrow-rotate", id: ar.id, cx, cy, halfLen });
+                              }}
+                            />
+                          </>
                         )}
                       </g>
                     );
