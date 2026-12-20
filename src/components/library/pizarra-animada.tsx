@@ -1,498 +1,347 @@
 "use client";
 
-// ============================================================================
-// PIZARRA ANIMADA — Biblioteca (mini-pizarra táctica en movimiento)
-// ----------------------------------------------------------------------------
-// Renderiza una Animacion (src/lib/animaciones-ejercicio.ts) sobre un campo
-// SVG 105×68: las fichas (jugadores) y el balón se desplazan entre
-// fotogramas con transiciones CSS (el navegador interpola — 60 fps fluidos
-// sin rAF ni re-renders por frame).
-//
-// Rendimiento y respeto por el usuario:
-//   · IntersectionObserver → solo anima lo visible en pantalla.
-//   · visibilitychange → pausa si la pestaña está en segundo plano.
-//   · prefers-reduced-motion → arranca en pausa (frame estático) con aviso.
-//   · Los carriles de pase se dibujan como línea discontinua con dash
-//     animado; el tiro se destaca en ámbar.
-//
-// Variantes:
-//   · mini    → dentro de la tarjeta de tarea: bucle automático, sin mandos.
-//   · detalle → en la ficha: mando reproducir/pausa, reinicio y velocidad,
-//               más subtítulo del beat (qué idea táctica se ilustra).
-// ============================================================================
+import { useEffect, useMemo, useState } from "react";
+import { Pause, Play, RotateCcw } from "lucide-react";
+import {
+  extractFramesFromAnimation,
+  hasBoardFrameContent,
+  interpolateBoardFrame,
+  isBoardAnimationPayload,
+  normalizeBoardStrokeWidth,
+  type BoardActor,
+  type BoardFieldShape,
+  type BoardFrame,
+} from "@/lib/board-animation";
+import { seleccionarAnimacion } from "@/lib/animaciones-ejercicio";
+import type { TaskCard } from "@/components/library/types";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Gauge, Pause, Play, RotateCcw } from "lucide-react";
-import { msDe, type Animacion, type FichaAnim, type Fotograma } from "@/lib/animaciones-ejercicio";
-import { colocarMaterial, type MaterialAnim } from "@/lib/gear-placement";
-import { equipmentChips, type TaskEquipment } from "@/lib/training-gear";
+const KIT_HEX: Record<string, { fill: string; stroke: string; text: string }> = {
+  azul: { fill: "#1d4ed8", stroke: "#0f172a", text: "#ffffff" },
+  rojo: { fill: "#ef2323", stroke: "#0f172a", text: "#ffffff" },
+  amarillo: { fill: "#facc15", stroke: "#0f172a", text: "#0f172a" },
+  negro: { fill: "#111317", stroke: "#0f172a", text: "#ffffff" },
+  blanco: { fill: "#ffffff", stroke: "#0f172a", text: "#0f172a" },
+  verde: { fill: "#15803d", stroke: "#0f172a", text: "#ffffff" },
+};
 
-const HOLD_MS = 420; // pausa al llegar a cada fotograma (legibilidad del patrón)
-const EASING = "cubic-bezier(.45,.05,.35,1)";
-
-type Punto = { x: number; y: number };
-
-/** Posición absoluta del balón en un fotograma (resuelve el `con`) */
-function posBalon(fr: Fotograma): Punto {
-  const b = fr.balon;
-  if (b.con) {
-    const ficha = fr.fichas.find((f) => f.id === b.con);
-    if (ficha) return { x: ficha.x, y: ficha.y };
+function FieldLines({ shape }: { shape: BoardFieldShape }) {
+  if (shape === "rect" || shape === "square") {
+    const insetX = shape === "square" ? 21 : 10;
+    const insetY = 9;
+    return (
+      <rect
+        x={insetX}
+        y={insetY}
+        width={100 - insetX * 2}
+        height={62 - insetY * 2}
+        fill="none"
+        stroke="rgba(255,255,255,0.85)"
+        strokeWidth="0.65"
+      />
+    );
   }
-  return { x: b.x, y: b.y };
+  if (shape === "circle") {
+    return (
+      <ellipse
+        cx="50"
+        cy="31"
+        rx="36"
+        ry="21"
+        fill="none"
+        stroke="rgba(255,255,255,0.85)"
+        strokeWidth="0.65"
+      />
+    );
+  }
+  return null;
 }
 
-// ---------- Campo 105×68 ----------
+function ActorNode({ actor }: { actor: BoardActor }) {
+  const cy = (actor.y / 100) * 62;
+  const scale = actor.scale ?? 1;
+  const rot = actor.rotation ?? 0;
 
-function CampoSVG() {
-  return (
-    <svg
-      viewBox="0 0 105 68"
-      className="absolute inset-0 h-full w-full"
-      preserveAspectRatio="none"
-      aria-hidden
-    >
-      {/* césped a rayas */}
-      {Array.from({ length: 7 }, (_, i) => (
-        <rect
-          key={i}
-          x={(105 / 7) * i}
-          y={0}
-          width={105 / 7}
-          height={68}
-          fill={i % 2 === 0 ? "#3e8e4f" : "#377f45"}
-        />
-      ))}
-      <g stroke="rgba(255,255,255,.65)" strokeWidth=".5" fill="none">
-        {/* perímetro */}
-        <rect x="1.5" y="1.5" width="102" height="65" />
-        {/* medio campo */}
-        <line x1="52.5" y1="1.5" x2="52.5" y2="66.5" />
-        <circle cx="52.5" cy="34" r="7.5" />
-        <circle cx="52.5" cy="34" r=".6" fill="rgba(255,255,255,.65)" stroke="none" />
-        {/* áreas izquierda (arco propio) */}
-        <rect x="1.5" y="13.85" width="16.5" height="40.3" />
-        <rect x="1.5" y="24.85" width="5.5" height="18.3" />
-        <circle cx="11" cy="34" r=".6" fill="rgba(255,255,255,.65)" stroke="none" />
-        <path d="M 18 26.7 A 9 9 0 0 1 18 41.3" />
-        {/* áreas derecha (arco rival) */}
-        <rect x="87" y="13.85" width="16.5" height="40.3" />
-        <rect x="98" y="24.85" width="5.5" height="18.3" />
-        <circle cx="94" cy="34" r=".6" fill="rgba(255,255,255,.65)" stroke="none" />
-        <path d="M 87 26.7 A 9 9 0 0 0 87 41.3" />
-        {/* esquinas */}
-        <path d="M 1.5 4 A 3 3 0 0 0 4.5 1.5" />
-        <path d="M 1.5 64 A 3 3 0 0 1 4.5 66.5" />
-        <path d="M 103.5 4 A 3 3 0 0 1 100.5 1.5" />
-        <path d="M 103.5 64 A 3 3 0 0 0 100.5 66.5" />
+  if (actor.kind === "herramienta") {
+    return (
+      <g transform={`translate(${actor.x},${cy}) rotate(${rot}) scale(${scale})`}>
+        <rect x="-1.6" y="-0.9" width="3.2" height="1.8" rx="0.35" fill="#f97316" stroke="#0f172a" strokeWidth="0.18" />
+        <text y="0.32" textAnchor="middle" fontSize="0.95" fontWeight="900" fill="#ffffff">
+          {(actor.tool ?? actor.label).slice(0, 3).toUpperCase()}
+        </text>
       </g>
-      {/* porterías */}
-      <g fill="rgba(255,255,255,.28)">
-        <rect x="0" y="30.2" width="1.5" height="7.6" />
-        <rect x="103.5" y="30.2" width="1.5" height="7.6" />
-      </g>
-    </svg>
-  );
-}
+    );
+  }
 
-// ---------- Ficha (jugador) ----------
-
-function FichaView({
-  ficha,
-  left,
-  top,
-  trans,
-  mini,
-}: {
-  ficha: FichaAnim;
-  left: number;
-  top: number;
-  trans: string;
-  mini: boolean;
-}) {
-  const portero = ficha.eq === "propia" && ficha.num === 1;
-  const color =
-    ficha.eq === "propia"
-      ? portero
-        ? "bg-gradient-to-br from-[#e3a93c] to-[#8a6206] border-white/70"
-        : "bg-gradient-to-br from-brand-400 to-brand-600 border-white/70"
-      : "bg-gradient-to-br from-[#e05252] to-[#b4232a] border-white/60";
+  const palette = KIT_HEX[actor.color ?? "azul"] ?? KIT_HEX.azul;
+  const dorsal = (actor.jerseyNumber ?? actor.label ?? "").trim().slice(0, 3);
 
   return (
-    <span
-      style={{
-        left: `${(left / 105) * 100}%`,
-        top: `${(top / 68) * 100}%`,
-        transform: "translate(-50%, -50%)",
-        transition: trans,
-        willChange: "left, top",
-      }}
-      className={`absolute z-20 flex items-center justify-center rounded-full border font-black text-white shadow ${
-        mini ? "h-3.5 w-3.5 text-[7px]" : "h-5 w-5 text-[9px] sm:h-6 sm:w-6 sm:text-[10px]"
-      } ${color}`}
-    >
-      {ficha.eq === "propia" ? (ficha.num ?? "") : ""}
-    </span>
-  );
-}
-
-// ---------- Material del entrenamiento (conos, vallas, picas…) ----------
-
-// Los glifos son estilizados (no a escala): los jugadores ya se dibujan más
-// grandes que su tamaño real para que se lean en el vídeo. El material hace
-// lo mismo: escala 1.6 en detalle y 1.25 en la tarjeta mini.
-// Exportado: el builder de la pizarra (TacticalAnimationBuilder) usa EXACTAMENTE
-// los mismos glifos, así el material se ve igual mientras se «realiza» el vídeo
-// que en el vídeo final de la ficha.
-export function GearGlyph({ item, mini }: { item: MaterialAnim; mini: boolean }) {
-  const escala = mini ? 1.25 : 1.6;
-  const wrap = (children: React.ReactNode) => (
-    <g
-      transform={`translate(${item.x} ${item.y}) rotate(${item.rot}) scale(${escala})`}
-      data-material-code={item.code}
-    >
-      {children}
+    <g transform={`translate(${actor.x},${cy}) rotate(${rot}) scale(${scale})`}>
+      <ellipse cx="0" cy="0.55" rx="2.3" ry="2.1" fill="rgba(0,0,0,0.3)" />
+      <circle r="2.2" fill={palette.fill} stroke={palette.stroke} strokeWidth="0.32" />
+      <circle r="1.9" fill="none" stroke="rgba(255,255,255,0.65)" strokeWidth="0.16" />
+      {dorsal && (
+        <text
+          y="0.58"
+          textAnchor="middle"
+          fontSize={dorsal.length > 2 ? "1.3" : dorsal.length === 2 ? "1.58" : "1.8"}
+          fontWeight="900"
+          fill={palette.text}
+        >
+          {dorsal}
+        </text>
+      )}
     </g>
   );
-
-  switch (item.code) {
-    case "CONOS":
-      return wrap(
-        <path d="M0,-0.9 L0.75,0.7 L-0.75,0.7 Z" fill="#fb923c" stroke="#9a3412" strokeWidth=".18" />,
-      );
-    case "VALLAS":
-      return wrap(
-        <>
-          <line x1="-1.4" y1="-0.55" x2="1.4" y2="-0.55" stroke="#fbbf24" strokeWidth=".42" strokeLinecap="round" />
-          <line x1="-1.05" y1="-0.55" x2="-1.05" y2="0.6" stroke="#fbbf24" strokeWidth=".3" />
-          <line x1="1.05" y1="-0.55" x2="1.05" y2="0.6" stroke="#fbbf24" strokeWidth=".3" />
-        </>,
-      );
-    case "PICAS":
-      return wrap(
-        <>
-          <circle r="0.42" fill="#e7e5e4" stroke="#a8a29e" strokeWidth=".12" />
-          <line x1="0" y1="0" x2="0" y2="-1.9" stroke="#e7e5e4" strokeWidth=".3" strokeLinecap="round" />
-        </>,
-      );
-    case "ESCALERA":
-      return wrap(
-        <g stroke="#f5f5f4" strokeWidth=".26" opacity="0.85">
-          <line x1="-5" y1="-2" x2="5" y2="-2" />
-          <line x1="-5" y1="2" x2="5" y2="2" />
-          <line x1="-3" y1="-2" x2="-3" y2="2" />
-          <line x1="-1" y1="-2" x2="-1" y2="2" />
-          <line x1="1" y1="-2" x2="1" y2="2" />
-          <line x1="3" y1="-2" x2="3" y2="2" />
-        </g>,
-      );
-    case "BALONES":
-      return wrap(<circle r="0.6" fill="#fff" stroke="#1d1d1b" strokeWidth=".18" />);
-    case "AROS":
-      return wrap(<circle r="1.15" fill="none" stroke="#fb923c" strokeWidth=".28" />);
-    case "PETOS":
-      return wrap(<rect x="-0.6" y="-0.6" width="1.2" height="1.2" rx="0.25" fill="#38bdf8" opacity="0.9" />);
-    case "BALIZAS":
-      return wrap(
-        <path d="M-1.6,0.9 L-1.6,-0.9 L1.6,-0.9 L1.6,0.9" fill="none" stroke="#fff" strokeWidth=".3" strokeLinecap="round" />,
-      );
-    case "PORTERIAS":
-      return wrap(
-        <path d="M-2.6,1.4 L-2.6,-1.4 L2.6,-1.4 L2.6,1.4" fill="none" stroke="#fff" strokeWidth=".4" strokeLinecap="round" />,
-      );
-    case "MANIQUIES":
-      return wrap(
-        <>
-          <line x1="0" y1="1" x2="0" y2="-1.2" stroke="#f87171" strokeWidth=".36" strokeLinecap="round" />
-          <circle cy="-1.5" r="0.38" fill="#f87171" />
-        </>,
-      );
-    case "CUERDAS":
-      return wrap(<circle r="0.85" fill="none" stroke="#d6d3d1" strokeWidth=".3" strokeDasharray=".7 .4" />);
-    case "COLCHONETAS":
-      return wrap(<rect x="-1.7" y="-0.9" width="3.4" height="1.8" rx="0.4" fill="#a3e635" opacity="0.8" />);
-    default:
-      return wrap(<circle r="0.6" fill="#fff" stroke="#1d1d1b" strokeWidth=".15" />);
-  }
 }
-
-// ---------- Componente principal ----------
 
 export function PizarraAnimada({
   animacion,
-  variante = "mini",
-  equipment,
-  taskId,
-  zoneLabel,
+  variante = "detalle",
+  equipment = [],
+  taskId = "draft",
+  zoneLabel = "Todo el campo",
 }: {
-  animacion: Animacion;
-  /** mini: tarjeta de tarea (bucle automático) · detalle: ficha (con mandos) */
-  variante?: "mini" | "detalle";
-  /** Herramientas de la tarea → se dibujan sobre el campo (el vídeo). */
-  equipment?: TaskEquipment[];
-  /** Id de la tarea: semilla determinista de la colocación del material. */
+  animacion: unknown;
+  variante?: "tarjeta" | "detalle";
+  equipment?: string[];
   taskId?: string;
-  /** Zona del campo (FIELD_ZONES) que encuadra el material. */
-  zoneLabel?: string | null;
+  zoneLabel?: string;
 }) {
-  const mini = variante === "mini";
-  const frames = useMemo(() => animacion.fotogramas, [animacion]);
-  const material = useMemo(
-    () => (taskId && equipment && equipment.length > 0 ? colocarMaterial(taskId, equipment, zoneLabel) : []),
-    [taskId, equipment, zoneLabel],
+  const isBoardSource = isBoardAnimationPayload(animacion);
+
+  const fallbackLegacy = useMemo(() => {
+    if (isBoardSource) return null;
+    return seleccionarAnimacion({
+      id: taskId,
+      title: "",
+      objective: "",
+      family: "activacion",
+      phases: [],
+      equipment,
+      fieldZoneLabel: zoneLabel,
+    } as TaskCard);
+  }, [isBoardSource, taskId, equipment, zoneLabel]);
+
+  const emptyFrames: [BoardFrame, BoardFrame] = useMemo(
+    () => [
+      { step: 0, actors: [], shapes: [], arrows: [] },
+      { step: 1, actors: [], shapes: [], arrows: [] },
+    ],
+    [],
   );
 
-  const contenedorRef = useRef<HTMLDivElement>(null);
-  const [beat, setBeat] = useState(0);
-  const [sinTransicion, setSinTransicion] = useState(true);
+  const frames = useMemo(
+    () => extractFramesFromAnimation(animacion, emptyFrames),
+    [animacion, emptyFrames],
+  );
+
+  const hasContent = useMemo(
+    () => (isBoardSource ? hasBoardFrameContent(frames) : Boolean(fallbackLegacy)),
+    [isBoardSource, frames, fallbackLegacy],
+  );
+
+  const fieldShape: BoardFieldShape = useMemo(() => {
+    if (isBoardSource && animacion.fieldShape) return animacion.fieldShape;
+    return frames[0]?.fieldShape ?? "rect";
+  }, [isBoardSource, animacion, frames]);
+
+  const [mode, setMode] = useState<"anim" | "step0" | "step1">("anim");
   const [playing, setPlaying] = useState(true);
-  const [visible, setVisible] = useState(false);
-  const [tabVisible, setTabVisible] = useState(true);
-  const [reducido, setReducido] = useState(false);
-  const [velocidad, setVelocidad] = useState(1);
+  const [speed, setSpeed] = useState<0.5 | 1 | 1.5>(1);
+  const [progress, setProgress] = useState(0); // 0..1 en sentido ida-vuelta o bucle
 
-  // Sólo anima lo visible (ahorro de CPU/batería con muchas tarjetas)
   useEffect(() => {
-    const el = contenedorRef.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      ([entry]) => setVisible(entry.isIntersecting),
-      { rootMargin: "120px", threshold: 0.05 },
+    if (!isBoardSource || !hasContent || mode !== "anim" || !playing) return;
+    let raf = 0;
+    let last = performance.now();
+    let dir = 1;
+
+    const tick = (now: number) => {
+      const dt = (now - last) / 1000;
+      last = now;
+      setProgress((prev) => {
+        const next = prev + dir * dt * 0.45 * speed;
+        if (next >= 1) {
+          dir = -1;
+          return 1;
+        }
+        if (next <= 0) {
+          dir = 1;
+          return 0;
+        }
+        return next;
+      });
+      raf = requestAnimationFrame(tick);
+    };
+
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [isBoardSource, hasContent, mode, playing, speed]);
+
+  const renderedFrame = useMemo(() => {
+    if (mode === "step0") {
+      return { actors: frames[0].actors, shapes: frames[0].shapes, arrows: frames[0].arrows };
+    }
+    if (mode === "step1") {
+      return { actors: frames[1].actors, shapes: frames[1].shapes, arrows: frames[1].arrows };
+    }
+    return interpolateBoardFrame(frames[0], frames[1], progress);
+  }, [mode, frames, progress]);
+
+  if (isBoardSource && !hasContent) {
+    return (
+      <div className="rounded-xl border-2 border-dashed border-[#1c2b36]/40 bg-[#fcfaf3] p-6 text-center space-y-1.5">
+        <p className="text-xs font-black uppercase tracking-wider text-[#1c2b36]">
+          Sin elementos en el tapiz todavía
+        </p>
+        <p className="text-[11px] text-[#4b6050] max-w-md mx-auto">
+          Pulsa <strong>Sincronizar fichas</strong> o <strong>Incorporar al tapiz</strong>, coloca la disposición en <strong>Fase 1</strong>, mueve fichas/flechas en <strong>Fase 2</strong> y vuelve aquí: la animación se generará desde esos dos estados.
+        </p>
+      </div>
     );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+  }
 
-  // Pausa si la pestaña queda en segundo plano
-  useEffect(() => {
-    const onVis = () => setTabVisible(document.visibilityState === "visible");
-    document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
-  }, []);
-
-  // Movimiento reducido: arranca en pausa con frame estático
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const on = () => {
-      setReducido(mq.matches);
-      if (mq.matches) setPlaying(false);
-    };
-    on();
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-
-  const activo =
-    playing && visible && tabVisible && !reducido && frames.length > 1;
-
-  // Motor de beats: baja frecuencia (un cambio por beat; CSS interpola)
-  useEffect(() => {
-    if (!activo) return;
-    const espera = (msDe(frames[beat]) + HOLD_MS) / velocidad;
-    const id = setTimeout(() => {
-      const nb = (beat + 1) % frames.length;
-      if (nb === 0) setSinTransicion(true);
-      setBeat(nb);
-    }, espera);
-    return () => clearTimeout(id);
-  }, [activo, beat, velocidad, frames]);
-
-  // El salto al fotograma 0 es sin transición (rebobinado instantáneo)
-  useEffect(() => {
-    if (!sinTransicion) return;
-    let raf2 = 0;
-    const raf1 = requestAnimationFrame(() => {
-      raf2 = requestAnimationFrame(() => setSinTransicion(false));
-    });
-    return () => {
-      cancelAnimationFrame(raf1);
-      cancelAnimationFrame(raf2);
-    };
-  }, [sinTransicion]);
-
-  const alternar = useCallback(() => setPlaying((p) => !p), []);
-  const reiniciar = useCallback(() => {
-    setSinTransicion(true);
-    setBeat(0);
-    setPlaying(true);
-  }, []);
-  const cambiarVelocidad = useCallback(() => {
-    setVelocidad((v) => (v === 1 ? 1.5 : v === 1.5 ? 2 : 1));
-  }, []);
-
-  const actual = frames[beat];
-  const previa = frames[(beat - 1 + frames.length) % frames.length];
-  const dur = Math.round(msDe(actual) / velocidad);
-  const trans = sinTransicion
-    ? "none"
-    : `left ${dur}ms ${EASING}, top ${dur}ms ${EASING}`;
-
-  const balonPos = posBalon(actual);
-  const balonPrev = posBalon(previa);
-  const trazo = actual.balon.trazo ?? "pase";
-  const distPase = Math.hypot(balonPos.x - balonPrev.x, balonPos.y - balonPrev.y);
-  const mostrarCarril =
-    beat > 0 && !sinTransicion && trazo !== "conduccion" && distPase > 5;
-  const carrilColor = trazo === "tiro" ? "#fbbf24" : "rgba(255,255,255,.9)";
-
-  const etiqueta = actual.etiqueta ?? animacion.titulo;
+  const totalActors = Math.max(frames[0].actors.length, frames[1].actors.length);
+  const totalArrows = Math.max(frames[0].arrows.length, frames[1].arrows.length);
 
   return (
-    <div className={mini ? "group/pizarra relative" : ""}>
-      <div
-        ref={contenedorRef}
-        role="img"
-        aria-label={`Pizarra animada: ${animacion.titulo}. ${animacion.descripcion}`}
-        className={`relative aspect-[105/68] w-full overflow-hidden rounded-2xl border border-black/15 shadow-sm ${
-          mini ? "transition-transform duration-300 group-hover/pizarra:scale-[1.015]" : ""
-        }`}
-      >
-        <CampoSVG />
+    <div className="space-y-2">
+      {variante === "detalle" && isBoardSource && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-2.5 py-1.5 text-[11px]">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setMode("anim")}
+              className={`rounded px-2 py-0.5 font-bold ${mode === "anim" ? "bg-brand-600 text-white" : "bg-white border border-[#d6d0b8] text-[#2a4630]"}`}
+            >
+              Interpolación
+            </button>
+            <button
+              type="button"
+              onClick={() => { setMode("step0"); setPlaying(false); setProgress(0); }}
+              className={`rounded px-2 py-0.5 font-bold ${mode === "step0" ? "bg-[#2a4630] text-white" : "bg-white border border-[#d6d0b8] text-[#2a4630]"}`}
+            >
+              Fase 1
+            </button>
+            <button
+              type="button"
+              onClick={() => { setMode("step1"); setPlaying(false); setProgress(1); }}
+              className={`rounded px-2 py-0.5 font-bold ${mode === "step1" ? "bg-[#2a4630] text-white" : "bg-white border border-[#d6d0b8] text-[#2a4630]"}`}
+            >
+              Fase 2
+            </button>
+          </div>
 
-        {/* Material del entrenamiento: conos, vallas, picas… capa estática */}
-        {material.length > 0 && (
-          <svg
-            viewBox="0 0 105 68"
-            preserveAspectRatio="none"
-            className="absolute inset-0 z-[5] h-full w-full"
-            data-testid="pizarra-material"
-            aria-hidden
-          >
-            {material.map((m) => (
-              <GearGlyph key={m.id} item={m} mini={mini} />
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => { setMode("anim"); setPlaying((p) => !p); }}
+              className="rounded border border-[#d6d0b8] bg-white px-2 py-0.5 font-bold text-[#2a4630] inline-flex items-center gap-1"
+            >
+              {playing && mode === "anim" ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+              {playing && mode === "anim" ? "Pausa" : "Reproducir"}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setMode("anim"); setProgress(0); setPlaying(true); }}
+              className="rounded border border-[#d6d0b8] bg-white p-1 text-[#2a4630]"
+              aria-label="Reiniciar animación"
+            >
+              <RotateCcw className="w-3 h-3" />
+            </button>
+            {([0.5, 1, 1.5] as const).map((sp) => (
+              <button
+                key={sp}
+                type="button"
+                onClick={() => setSpeed(sp)}
+                className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${speed === sp ? "bg-[#2a4630] text-white" : "bg-white border border-[#e3dec8]"}`}
+              >
+                {sp}×
+              </button>
             ))}
-          </svg>
-        )}
-
-        {/* Carril de pase / tiro del beat actual */}
-        <svg
-          viewBox="0 0 105 68"
-          preserveAspectRatio="none"
-          className="absolute inset-0 z-10 h-full w-full"
-          aria-hidden
-        >
-          {mostrarCarril && (
-            <line
-              key={beat}
-              x1={balonPrev.x}
-              y1={balonPrev.y}
-              x2={balonPos.x}
-              y2={balonPos.y}
-              stroke={carrilColor}
-              strokeWidth={trazo === "tiro" ? 1.3 : 0.8}
-              strokeLinecap="round"
-              strokeDasharray="2.2 1.8"
-              className="pizarra-dash"
-            />
-          )}
-        </svg>
-
-        {/* Fichas */}
-        {actual.fichas.map((fi) => (
-          <FichaView
-            key={fi.id}
-            ficha={fi}
-            left={fi.x}
-            top={fi.y}
-            trans={trans}
-            mini={mini}
-          />
-        ))}
-
-        {/* Balón */}
-        <span
-          style={{
-            left: `${(balonPos.x / 105) * 100}%`,
-            top: `${(balonPos.y / 68) * 100}%`,
-            transform: "translate(-50%, -50%)",
-            transition: trans,
-            willChange: "left, top",
-          }}
-          className={`absolute z-30 rounded-full bg-white border-2 border-[#1d1d1b] shadow ${
-            mini ? "h-2.5 w-2.5" : "h-3 w-3 sm:h-3.5 sm:w-3.5"
-          }`}
-          aria-hidden
-        />
-
-        {/* Aviso de movimiento reducido */}
-        {reducido && (
-          <span className="absolute bottom-1.5 left-1.5 z-30 inline-flex items-center gap-1 rounded-md bg-black/55 px-1.5 py-0.5 text-[9px] font-bold text-white">
-            <Pause className="h-2.5 w-2.5" aria-hidden /> Animación en pausa
-          </span>
-        )}
-      </div>
-
-      {/* Material de la tarea en texto (solo variante detalle) */}
-      {!mini && equipment && equipment.length > 0 && (
-        <p
-          data-testid="pizarra-material-chips"
-          className="mt-2 rounded-xl border border-cream-border bg-white px-3 py-1.5 text-[10px] font-bold text-[#3d5844]"
-        >
-          <span className="text-[#6c8070]">Material sobre el campo: </span>
-          {equipmentChips(equipment).join(" · ")}
-        </p>
+          </div>
+        </div>
       )}
 
-      {/* ---------- Mandos y subtítulo (solo variante detalle) ---------- */}
-      {!mini && (
-        <div className="mt-2 space-y-2">
-          <div className="flex min-h-[28px] items-center justify-between gap-2 rounded-xl bg-cream-dark/60 border border-cream-border px-3 py-1.5">
-            <p
-              className="text-xs font-bold text-[#2a4630] leading-snug flex-1"
-              aria-live="polite"
+      <div className="rounded-xl border-2 border-[#1c2b36] bg-[#00a600] overflow-hidden">
+        <svg viewBox="0 0 100 62" className="w-full aspect-[16/10] block">
+          <defs>
+            <marker
+              id={`anim-arrow-${taskId}`}
+              markerWidth="4.2"
+              markerHeight="4.2"
+              refX="3.4"
+              refY="2.1"
+              orient="auto"
             >
-              {etiqueta}
-            </p>
-            <span className="shrink-0 flex items-center gap-1" aria-hidden>
-              {frames.map((_, i) => (
-                <span
-                  key={i}
-                  className={`rounded-full transition-colors ${
-                    i === beat ? "h-1.5 w-3 bg-brand-600" : "h-1.5 w-1.5 bg-cream-border-strong"
-                  }`}
-                />
-              ))}
-            </span>
-          </div>
+              <polygon points="0 0, 4.2 2.1, 0 4.2" fill="#e8f500" />
+            </marker>
+          </defs>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={alternar}
-              aria-label={playing ? "Pausar animación" : "Reproducir animación"}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-cream-border bg-white text-brand-600 hover:bg-brand-600/10 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
-            >
-              {playing ? (
-                <Pause className="h-5 w-5" aria-hidden />
-              ) : (
-                <Play className="h-5 w-5" aria-hidden />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={reiniciar}
-              aria-label="Reiniciar animación"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-cream-border bg-white text-[#5d7263] hover:text-[#2a4630] hover:bg-cream-dark/60 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
-            >
-              <RotateCcw className="h-4 w-4" aria-hidden />
-            </button>
-            <button
-              type="button"
-              onClick={cambiarVelocidad}
-              aria-label={`Velocidad ${velocidad} — tocar para cambiar`}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-cream-border bg-white px-3 text-sm font-black text-[#5d7263] hover:text-[#2a4630] hover:bg-cream-dark/60 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
-            >
-              <Gauge className="h-4 w-4" aria-hidden /> {velocidad}×
-            </button>
-            <p className="ml-auto text-[10px] font-semibold text-[#8a9a8d] leading-tight text-right">
-              {animacion.titulo}
-              <br />
-              <span className="text-[#8a9a8d]/80">{animacion.descripcion}</span>
-            </p>
-          </div>
+          <FieldLines shape={fieldShape} />
+
+          {renderedFrame.shapes.map((s) => {
+            const cy = (s.y / 100) * 62;
+            const hScaled = (s.h / 100) * 62;
+            const fillHex = s.fillColor ?? "#facc15";
+            const strokeHex = s.noStroke ? "none" : (s.stroke || fillHex);
+            return (
+              <g key={s.id} transform={`translate(${s.x},${cy}) rotate(${s.rotation ?? 0})`}>
+                {s.kind === "circle" ? (
+                  <circle r={s.w / 2} fill={fillHex} fillOpacity={s.fillOpacity ?? 0.24} stroke={strokeHex} strokeWidth="0.7" />
+                ) : (
+                  <rect x={-s.w / 2} y={-hScaled / 2} width={s.w} height={hScaled} fill={fillHex} fillOpacity={s.fillOpacity ?? 0.24} stroke={strokeHex} strokeWidth="0.7" />
+                )}
+              </g>
+            );
+          })}
+
+          {renderedFrame.arrows.map((ar) => {
+            const y1 = (ar.y1 / 100) * 62;
+            const y2 = (ar.y2 / 100) * 62;
+            const w = normalizeBoardStrokeWidth(ar.strokeWidth);
+            return (
+              <line
+                key={ar.id}
+                x1={ar.x1}
+                y1={y1}
+                x2={ar.x2}
+                y2={y2}
+                stroke="#e8f500"
+                strokeWidth={w}
+                strokeDasharray={ar.style === "dashed" ? `${w * 2.5} ${w * 1.8}` : undefined}
+                markerEnd={`url(#anim-arrow-${taskId})`}
+              />
+            );
+          })}
+
+          {renderedFrame.actors.map((actor) => (
+            <ActorNode key={actor.id} actor={actor} />
+          ))}
+        </svg>
+      </div>
+
+      {variante === "detalle" && isBoardSource && (
+        <div className="flex items-center justify-between gap-3 text-[10px] font-bold text-[#4b6050]">
+          <span>
+            Origen: tapiz (Fase 1 ↔ Fase 2) · {totalActors} fichas · {totalArrows} flechas
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={Math.round(progress * 100)}
+            onChange={(e) => {
+              setMode("anim");
+              setPlaying(false);
+              setProgress(Number(e.target.value) / 100);
+            }}
+            aria-label="Progreso de interpolación"
+            className="w-36 accent-[#2a4630]"
+          />
         </div>
       )}
     </div>
   );
 }
-
