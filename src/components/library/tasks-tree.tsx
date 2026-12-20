@@ -16,71 +16,6 @@ type EditorState =
       lockClassification: boolean;
     };
 
-const DEFAULT_SUBTAREAS_BY_FAMILY: Record<string, Array<{ id: string; name: string }>> = {
-  activacion: [
-    { id: "sub-act-movilidad", name: "Movilidad articular y activación neuromuscular" },
-    { id: "sub-act-rondo", name: "Rondos y conservación en espacios reducidos" },
-    { id: "sub-act-coordinacion", name: "Coordinación, apoyos y orientación corporal" },
-  ],
-  fase_ofensiva: [
-    { id: "sub-of-salida", name: "Salida de balón y superación de líneas" },
-    { id: "sub-of-progresion", name: "Progresión y ocupación de carriles" },
-    { id: "sub-of-finalizacion", name: "Finalización y ataque en último tercio" },
-  ],
-  transicion_ofensiva: [
-    { id: "sub-to-contra", name: "Contraataque rápido y verticalidad" },
-    { id: "sub-to-espacios", name: "Ataque a espacios libres tras robo" },
-  ],
-  fase_defensiva: [
-    { id: "sub-def-bloque", name: "Organización de bloque y basculaciones" },
-    { id: "sub-def-presion", name: "Presión tras pérdida y recuperación" },
-    { id: "sub-def-area", name: "Defensa de área y duelos individuales" },
-  ],
-  transicion_defensiva: [
-    { id: "sub-td-replegar", name: "Replegar y cerrar carriles centrales" },
-    { id: "sub-td-coberturas", name: "Coberturas, permutas y temporización" },
-  ],
-  abp: [
-    { id: "sub-abp-of", name: "Acciones a balón parado ofensivas" },
-    { id: "sub-abp-def", name: "Acciones a balón parado defensivas" },
-  ],
-  fisico: [
-    { id: "sub-fis-fuerza", name: "Fuerza aplicada y prevención" },
-    { id: "sub-fis-resistencia", name: "Resistencia específica y cambios de ritmo" },
-  ],
-};
-
-function mergeWithDefaultSubTareas(incoming: SubTareaNode[]): SubTareaNode[] {
-  const merged: SubTareaNode[] = [];
-  const seenIds = new Set<string>();
-  const seenKeys = new Set<string>();
-
-  for (const item of incoming) {
-    const key = `${item.family}::${item.name.trim().toLowerCase()}`;
-    if (seenIds.has(item.id) || seenKeys.has(key)) continue;
-    seenIds.add(item.id);
-    seenKeys.add(key);
-    merged.push(item);
-  }
-
-  for (const tipo of TASK_TIPOS) {
-    const defaults = DEFAULT_SUBTAREAS_BY_FAMILY[tipo.id] ?? [];
-    for (const def of defaults) {
-      const key = `${tipo.id}::${def.name.trim().toLowerCase()}`;
-      if (seenIds.has(def.id) || seenKeys.has(key)) continue;
-      seenIds.add(def.id);
-      seenKeys.add(key);
-      merged.push({
-        id: def.id,
-        family: tipo.id,
-        name: def.name,
-      });
-    }
-  }
-
-  return merged;
-}
-
 export function TaskTree({
   tasks,
   subTareas,
@@ -98,24 +33,13 @@ export function TaskTree({
     return map;
   });
 
-  const [localSubTareas, setLocalSubTareas] = useState<SubTareaNode[]>(() =>
-    mergeWithDefaultSubTareas(subTareas),
-  );
+  const [localSubTareas, setLocalSubTareas] = useState<SubTareaNode[]>(subTareas);
   const [creatingSubTareaFor, setCreatingSubTareaFor] = useState<string | null>(null);
   const [newSubTareaName, setNewSubTareaName] = useState("");
   const [editorState, setEditorState] = useState<EditorState>({ mode: "closed" });
 
   useEffect(() => {
-    setLocalSubTareas((prev) => {
-      const customOnly = prev.filter(
-        (item) =>
-          !subTareas.some((s) => s.id === item.id) &&
-          !Object.values(DEFAULT_SUBTAREAS_BY_FAMILY)
-            .flat()
-            .some((d) => d.id === item.id),
-      );
-      return mergeWithDefaultSubTareas([...subTareas, ...customOnly]);
-    });
+    setLocalSubTareas(subTareas);
   }, [subTareas]);
 
   const tasksBySubTarea = useMemo(() => {
@@ -285,11 +209,6 @@ export function TaskTree({
 
       {editorState.mode !== "closed" && (
         <TaskEditor
-          key={
-            editorState.mode === "edit"
-              ? `edit-${editorState.task.id}`
-              : `create-${editorState.presetTipo}-${editorState.presetSubTareaId}`
-          }
           task={editorState.mode === "edit" ? editorState.task : null}
           presetTipo={editorState.mode === "create" ? editorState.presetTipo : undefined}
           presetSubTareaId={editorState.mode === "create" ? editorState.presetSubTareaId : undefined}
