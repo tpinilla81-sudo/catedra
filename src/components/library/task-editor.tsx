@@ -10,7 +10,6 @@ import {
   MonitorPlay,
   Move,
   MoveRight,
-  Play,
   Plus,
   RectangleHorizontal,
   RotateCcw,
@@ -26,6 +25,7 @@ import { PHASE_META } from "@/lib/taxonomy";
 import { saveTask } from "@/app/dashboard/library/actions";
 import type { LibraryData, SubTareaNode, TaskCard } from "@/components/library/types";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { PizarraAnimada } from "@/components/library/pizarra-animada";
 import { seleccionarAnimacion } from "@/lib/animaciones-ejercicio";
@@ -660,6 +660,7 @@ export function TaskEditor({
   const [arrowStrokeDraft, setArrowStrokeDraft] = useState<number>(0.55);
 
   const [drawingOpen, setDrawingOpen] = useState(true);
+  const [animationModalOpen, setAnimationModalOpen] = useState(false);
   const [activeStep, setActiveStep] = useState<0 | 1>(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dragTarget, setDragTarget] = useState<DragTarget>(null);
@@ -1287,915 +1288,942 @@ export function TaskEditor({
   const markerScale = Math.max(0.65, Math.min(1.25, activeArrowStroke / 0.55));
 
   return (
-    <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent
-        side="bottom"
-        className="bg-[#f4f1e6] border-[#1c2b36] rounded-t-2xl h-[96vh] max-h-[96vh] overflow-y-auto px-3 sm:px-5 pb-8 pt-3"
-      >
-        <SheetHeader className="text-left pb-2.5 border-b border-[#1c2b36]/25 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <SheetTitle className="text-lg sm:text-xl font-black uppercase tracking-tight text-peel">
-                {task ? "Editar tarea" : "Nueva tarea"}
-              </SheetTitle>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#2a4630] text-white px-2.5 py-0.5 text-[11px] font-bold">
-                <span aria-hidden>{currentTipoMeta.emoji}</span>
-                <span>Clase: {currentTipoMeta.name}</span>
-              </span>
-            </div>
-            <SheetDescription className="text-xs text-[#4b6050]">
-              Formato diapositiva: datos a la izquierda y tapiz + herramientas integradas a la derecha.
-            </SheetDescription>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <Button type="button" variant="outline" onClick={onClose} className="rounded-xl border-[#1c2b36]/40 bg-white text-[#2a4630] font-bold">
-              Cancelar
-            </Button>
-            <Button type="submit" form="slide-task-form" disabled={busy} className="rounded-xl bg-brand-600 hover:bg-brand text-white font-black px-5">
-              {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : task ? "Guardar cambios" : "Crear tarea"}
-            </Button>
-          </div>
-        </SheetHeader>
-
-        <form id="slide-task-form" onSubmit={handleSubmit} className="mt-3 space-y-3">
-          {/* Barra superior de título y clasificación pre-encaminada */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 rounded-xl border-2 border-[#1c2b36] bg-white p-3">
-            <label className="lg:col-span-6 block space-y-1">
-              <span className="text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Título de la tarea</span>
-              <input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="ej. «Salida de balón 4+3 bajo presión media»"
-                className="w-full rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-3 py-2 text-sm font-bold text-peel focus:outline-none focus:border-brand-600"
-              />
-            </label>
-
-            <label className="lg:col-span-3 block space-y-1">
-              <span className="text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Clase / tipo de tarea</span>
-              <select
-                value={tipoId}
-                onChange={(e) => {
-                  setTipoId(e.target.value);
-                  setSubTareaId("");
-                }}
-                className="w-full rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-2.5 py-2 text-xs font-bold text-peel focus:outline-none focus:border-brand-600"
-              >
-                {TASK_TIPOS.map((tipo) => (
-                  <option key={tipo.id} value={tipo.id}>
-                    {tipo.emoji} {tipo.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="lg:col-span-3 block space-y-1">
-              <span className="text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Sub-tarea</span>
-              <select
-                value={subTareaId}
-                onChange={(e) => setSubTareaId(e.target.value)}
-                className="w-full rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-2.5 py-2 text-xs font-semibold text-peel focus:outline-none focus:border-brand-600"
-              >
-                <option value="">— Sin sub-tarea —</option>
-                {availableSubTareas.map((st) => (
-                  <option key={st.id} value={st.id}>
-                    {st.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          {/* Layout principal en 2 columnas: izquierda datos, derecha tapiz + herramientas */}
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
-            {/* IZQUIERDA: Datos de la tarea (estructura de diapositiva) */}
-            <div className="xl:col-span-5 border-2 border-[#1c2b36] bg-white overflow-hidden">
-              <SlideFieldBlock label="Objetivo">
-                <textarea
-                  rows={2}
-                  value={objective}
-                  onChange={(e) => setObjective(e.target.value)}
-                  placeholder="Objetivo principal de la tarea..."
-                  className="w-full rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1.5 text-xs text-peel focus:outline-none focus:border-brand-600"
-                />
-              </SlideFieldBlock>
-
-              <SlideFieldBlock label="Descripción / Definición del trabajo">
-                <textarea
-                  rows={3}
-                  value={definicionTrabajo}
-                  onChange={(e) => setDefinicionTrabajo(e.target.value)}
-                  placeholder="Qué es este trabajo, organización y dinámica..."
-                  className="w-full rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1.5 text-xs text-peel focus:outline-none focus:border-brand-600"
-                />
-              </SlideFieldBlock>
-
-              <SlideFieldBlock label="Reglas de provocación">
-                <div className="flex gap-1.5">
-                  <input
-                    value={provocationDraft}
-                    onChange={(e) => setProvocationDraft(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addProvocation())}
-                    placeholder="ej. «robo en 5s = gol vale doble»"
-                    className="flex-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1.5 text-xs text-peel focus:outline-none focus:border-brand-600"
-                  />
-                  <button type="button" onClick={addProvocation} aria-label="Añadir regla" className="h-8 w-8 rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center text-[#2a4630]">
-                    <Plus className="w-3.5 h-3.5" aria-hidden />
-                  </button>
-                </div>
-                {provocationRules.length > 0 && (
-                  <ul className="mt-1.5 space-y-1">
-                    {provocationRules.map((item, idx) => (
-                      <li key={`${item}-${idx}`} className="flex items-center justify-between gap-2 rounded bg-[#f7f4e8] px-2 py-1 text-[11px] font-semibold text-peel">
-                        <span>{item}</span>
-                        <button type="button" onClick={() => setProvocationRules((prev) => prev.filter((_, i) => i !== idx))}>
-                          <X className="w-3 h-3" aria-hidden />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </SlideFieldBlock>
-
-              <SlideFieldBlock label="Puntuación / Evaluación del entrenador">
-                <div className="flex gap-1.5">
-                  <input
-                    value={coachingDraft}
-                    onChange={(e) => setCoachingDraft(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addCoaching())}
-                    placeholder="ej. «ángulos de pase > 45°»"
-                    className="flex-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1.5 text-xs text-peel focus:outline-none focus:border-brand-600"
-                  />
-                  <button type="button" onClick={addCoaching} aria-label="Añadir evaluación" className="h-8 w-8 rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center text-[#2a4630]">
-                    <Plus className="w-3.5 h-3.5" aria-hidden />
-                  </button>
-                </div>
-                {coachingPoints.length > 0 && (
-                  <ul className="mt-1.5 space-y-1">
-                    {coachingPoints.map((item, idx) => (
-                      <li key={`${item}-${idx}`} className="flex items-center justify-between gap-2 rounded bg-[#f7f4e8] px-2 py-1 text-[11px] font-semibold text-peel">
-                        <span>{item}</span>
-                        <button type="button" onClick={() => setCoachingPoints((prev) => prev.filter((_, i) => i !== idx))}>
-                          <X className="w-3 h-3" aria-hidden />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </SlideFieldBlock>
-
-              {/* Fila tripartita de la diapositiva: Espacio | Tiempo | Jugadores */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 border-b border-[#1c2b36]">
-                <div className="p-2.5 border-b sm:border-b-0 sm:border-r border-[#1c2b36] space-y-1.5">
-                  <span className="block text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Espacio</span>
-                  <div className="grid grid-cols-2 gap-1">
-                    <input
-                      type="number"
-                      min={0}
-                      value={spaceLengthM}
-                      onChange={(e) => setSpaceLengthM(e.target.value)}
-                      placeholder="Largo m"
-                      className="rounded border border-[#e3dec8] bg-[#fcfaf3] px-1.5 py-1 text-[11px] font-bold"
-                    />
-                    <input
-                      type="number"
-                      min={0}
-                      value={spaceWidthM}
-                      onChange={(e) => setSpaceWidthM(e.target.value)}
-                      placeholder="Ancho m"
-                      className="rounded border border-[#e3dec8] bg-[#fcfaf3] px-1.5 py-1 text-[11px] font-bold"
-                    />
-                  </div>
-                  <input
-                    value={spaceNote}
-                    onChange={(e) => setSpaceNote(e.target.value)}
-                    placeholder="Nota espacio"
-                    className="w-full rounded border border-[#e3dec8] bg-[#fcfaf3] px-1.5 py-1 text-[11px]"
-                  />
-                </div>
-
-                <div className="p-2.5 border-b sm:border-b-0 sm:border-r border-[#1c2b36] space-y-1.5">
-                  <span className="block text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Tiempo</span>
-                  <div className="flex items-center justify-between gap-1">
-                    <button type="button" onClick={() => setDurationMin((v) => Math.max(5, v - 5))} className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"><Minus className="w-3 h-3" aria-hidden /></button>
-                    <span className="text-xs font-black text-peel">{durationMin}′</span>
-                    <button type="button" onClick={() => setDurationMin((v) => Math.min(120, v + 5))} className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"><Plus className="w-3 h-3" aria-hidden /></button>
-                  </div>
-                  <input
-                    value={repetitions}
-                    onChange={(e) => setRepetitions(e.target.value)}
-                    placeholder="Series (ej. 3×6′)"
-                    className="w-full rounded border border-[#e3dec8] bg-[#fcfaf3] px-1.5 py-1 text-[11px]"
-                  />
-                </div>
-
-                <div className="p-2.5 space-y-1.5">
-                  <span className="block text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Jugadores</span>
-                  <div className="flex items-center justify-between gap-1">
-                    <button type="button" onClick={() => setTeamAPlayers((v) => Math.max(1, v - 1))} className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"><Minus className="w-3 h-3" aria-hidden /></button>
-                    <span className="text-[11px] font-black">{teamAPlayers}v{teamBPlayers}</span>
-                    <button type="button" onClick={() => setTeamBPlayers((v) => Math.min(22, v + 1))} className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"><Plus className="w-3 h-3" aria-hidden /></button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setJokers((prev) => (prev === "libre" ? 1 : prev >= 6 ? "libre" : prev + 1))}
-                    className="w-full rounded border border-[#d6d0b8] bg-[#f7f4e8] px-1.5 py-1 text-[10px] font-black text-[#2a4630]"
-                  >
-                    Comodines: {jokers === "libre" ? "libre" : jokers}
-                  </button>
-                </div>
+    <>
+      <Sheet open onOpenChange={(open) => !open && onClose()}>
+        <SheetContent
+          side="bottom"
+          className="bg-[#f4f1e6] border-[#1c2b36] rounded-t-2xl h-[96vh] max-h-[96vh] overflow-y-auto px-3 sm:px-5 pb-8 pt-3"
+        >
+          <SheetHeader className="text-left pb-2.5 border-b border-[#1c2b36]/25 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <SheetTitle className="text-lg sm:text-xl font-black uppercase tracking-tight text-peel">
+                  {task ? "Editar tarea" : "Nueva tarea"}
+                </SheetTitle>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#2a4630] text-white px-2.5 py-0.5 text-[11px] font-bold">
+                  <span aria-hidden>{currentTipoMeta.emoji}</span>
+                  <span>Clase: {currentTipoMeta.name}</span>
+                </span>
               </div>
-
-              <SlideFieldBlock label="Trabajo · Fases, intensidad y etapas">
-                <div className="flex flex-wrap gap-1 mb-2">
-                  {GAME_PHASES.map((gp) => {
-                    const active = phases.includes(gp.id);
-                    return (
-                      <button
-                        key={gp.id}
-                        type="button"
-                        onClick={() => setPhases((prev) => toggleInList(prev, gp.id))}
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
-                          active ? "border-brand-600 bg-brand-600 text-white" : "border-[#dcd6be] bg-[#fcfaf3] text-[#3d5844]"
-                        }`}
-                      >
-                        {gp.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="grid grid-cols-3 gap-1 mb-2">
-                  {INTENSITY_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setIntensity(opt.id)}
-                      className={`rounded-lg border py-1 px-2 text-[10px] font-black inline-flex items-center justify-center gap-1 ${
-                        intensity === opt.id ? opt.active : "border-[#e3dec8] bg-[#fcfaf3] text-[#4b6050]"
-                      }`}
-                    >
-                      <span className={`w-1.5 h-1.5 rounded-full ${opt.dot}`} aria-hidden />
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {FORMATION_STAGES.map((stage) => {
-                    const active = etapasFormacion.includes(stage);
-                    return (
-                      <button
-                        key={stage}
-                        type="button"
-                        onClick={() => setEtapasFormacion((prev) => toggleInList(prev, stage))}
-                        className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
-                          active ? "border-[#2a4630] bg-[#2a4630] text-white" : "border-[#e3dec8] bg-[#fcfaf3] text-[#4b6050]"
-                        }`}
-                      >
-                        {stage.split(" (")[0]}
-                      </button>
-                    );
-                  })}
-                </div>
-              </SlideFieldBlock>
-
-              <SlideFieldBlock label="Comentarios · Momento de juego">
-                <textarea
-                  rows={2}
-                  value={workComments}
-                  onChange={(e) => setWorkComments(e.target.value)}
-                  placeholder="Notas, matices o variaciones de la tarea..."
-                  className="w-full rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1.5 text-xs text-peel focus:outline-none focus:border-brand-600"
-                />
-              </SlideFieldBlock>
-
-              <SlideFieldBlock label="Zona, materiales, vídeo y diagrama">
-                <div className="flex flex-wrap gap-1 mb-2">
-                  {fieldZoneOptions.map((zone) => (
-                    <button
-                      key={zone.value}
-                      type="button"
-                      onClick={() => setFieldZone(zone.value)}
-                      className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${
-                        fieldZone === zone.value ? "border-brand-600 bg-brand-600 text-white" : "border-[#e3dec8] bg-[#fcfaf3] text-[#2a4630]"
-                      }`}
-                    >
-                      {zone.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex gap-1.5 mb-1.5">
-                  <input
-                    value={materialDraft}
-                    onChange={(e) => setMaterialDraft(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addMaterial())}
-                    placeholder="Material extra (ej. petos)"
-                    className="flex-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1 text-xs"
-                  />
-                  <button type="button" onClick={addMaterial} className="h-7 w-7 rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"><Plus className="w-3.5 h-3.5" aria-hidden /></button>
-                </div>
-                {materials.length > 0 && (
-                  <div className="flex flex-wrap gap-1 mb-2">
-                    {materials.map((m, idx) => (
-                      <span key={`${m}-${idx}`} className="inline-flex items-center gap-1 rounded-full bg-[#f7f4e8] border border-[#e3dec8] px-2 py-0.5 text-[10px] font-bold">
-                        {m}
-                        <button type="button" onClick={() => setMaterials((prev) => prev.filter((_, i) => i !== idx))}><X className="w-2.5 h-2.5" aria-hidden /></button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  <input
-                    value={videoUrl}
-                    onChange={(e) => setVideoUrl(e.target.value)}
-                    placeholder="URL vídeo real"
-                    className="rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1 text-xs"
-                  />
-                  <input
-                    value={diagramUrl}
-                    onChange={(e) => setDiagramUrl(e.target.value)}
-                    placeholder="URL diagrama opcional"
-                    className="rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1 text-xs"
-                  />
-                </div>
-              </SlideFieldBlock>
-
-              <SlideFieldBlock label="Subprincipios que corrige" hint={`${selectedRecipes.length} conectados`}>
-                <div className="relative mb-1.5">
-                  <Search className="w-3.5 h-3.5 text-[#6c8070] absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden />
-                  <input
-                    value={spQuery}
-                    onChange={(e) => setSpQuery(e.target.value)}
-                    placeholder="Buscar subprincipio..."
-                    className="w-full rounded-lg border border-[#e3dec8] bg-[#fcfaf3] pl-8 pr-2.5 py-1 text-xs"
-                  />
-                </div>
-                <div className="flex flex-wrap gap-1 max-h-28 overflow-y-auto">
-                  {filteredSubprinciples.map((sp) => {
-                    const active = selectedRecipes.some((r) => r.subPrincipleId === sp.id);
-                    const pMeta = PHASE_META[sp.phase];
-                    return (
-                      <button
-                        key={sp.id}
-                        type="button"
-                        onClick={() => toggleRecipe(sp.id)}
-                        className={`rounded-md border px-2 py-0.5 text-[10px] font-bold inline-flex items-center gap-1 ${
-                          active ? "border-brand-600 bg-brand-600 text-white" : "border-[#dcd6be] bg-[#fcfaf3] text-[#3d5844]"
-                        }`}
-                      >
-                        {active && <Check className="w-3 h-3" aria-hidden />}
-                        <span>{sp.name}</span>
-                        {pMeta && <span className="opacity-75">· {pMeta.label}</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-              </SlideFieldBlock>
+              <SheetDescription className="text-xs text-[#4b6050]">
+                Formato diapositiva: datos a la izquierda y tapiz + herramientas integradas a la derecha.
+              </SheetDescription>
             </div>
 
-            {/* DERECHA: Tapiz de realización + todas las herramientas integradas */}
-            <div className="xl:col-span-7 border-2 border-[#1c2b36] bg-white p-2.5 sm:p-3 space-y-2.5">
-              {/* Cabecera del tapiz y fases */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={incorporateSelectedToolsToBoard}
-                    className="rounded-lg bg-brand-600 px-2.5 py-1.5 text-[11px] font-black text-white hover:bg-brand inline-flex items-center gap-1"
-                  >
-                    <Move className="w-3.5 h-3.5" aria-hidden />
-                    Incorporar al tapiz
-                  </button>
-                  <button
-                    type="button"
-                    onClick={syncPlayersToBoard}
-                    className="rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] px-2.5 py-1.5 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" aria-hidden />
-                    Sincronizar fichas
-                  </button>
-                  <div className="flex items-center gap-0.5 rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] p-0.5">
-                    {(
-                      [
-                        { id: "rect", label: "Rect." },
-                        { id: "square", label: "Cuad." },
-                        { id: "circle", label: "Circ." },
-                        { id: "pitch", label: "Campo" },
-                      ] as Array<{ id: FieldShapeKind; label: string }>
-                    ).map((shapeOpt) => (
-                      <button
-                        key={shapeOpt.id}
-                        type="button"
-                        onClick={() => setFieldShape(shapeOpt.id)}
-                        className={`rounded px-2 py-0.5 text-[10px] font-bold ${
-                          fieldShape === shapeOpt.id ? "bg-[#2a4630] text-white" : "text-[#3d5844]"
-                        }`}
-                      >
-                        {shapeOpt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button type="button" variant="outline" onClick={onClose} className="rounded-xl border-[#1c2b36]/40 bg-white text-[#2a4630] font-bold">
+                Cancelar
+              </Button>
+              <Button type="submit" form="slide-task-form" disabled={busy} className="rounded-xl bg-brand-600 hover:bg-brand text-white font-black px-5">
+                {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : task ? "Guardar cambios" : "Crear tarea"}
+              </Button>
+            </div>
+          </SheetHeader>
 
-                <div className="flex items-center gap-1">
-                  <div className="flex items-center gap-0.5 rounded-lg bg-[#f7f4e8] border border-[#d6d0b8] p-0.5">
-                    <button type="button" onClick={() => setActiveStep(0)} className={`rounded px-2.5 py-1 text-[11px] font-bold ${activeStep === 0 ? "bg-brand-600 text-white" : "text-[#3d5844]"}`}>
-                      Fase 1
-                    </button>
-                    <button type="button" onClick={() => setActiveStep(1)} className={`rounded px-2.5 py-1 text-[11px] font-bold ${activeStep === 1 ? "bg-brand-600 text-white" : "text-[#3d5844]"}`}>
-                      Fase 2
-                    </button>
-                  </div>
-                  <button type="button" onClick={() => setDrawingOpen((v) => !v)} className="rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] px-2.5 py-1 text-[11px] font-bold text-[#2a4630]">
-                    {drawingOpen ? "Ocultar" : "Ver"}
-                  </button>
-                </div>
-              </div>
+          <form id="slide-task-form" onSubmit={handleSubmit} className="mt-3 space-y-3">
+            {/* Barra superior de título y clasificación pre-encaminada */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 rounded-xl border-2 border-[#1c2b36] bg-white p-3">
+              <label className="lg:col-span-6 block space-y-1">
+                <span className="text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Título de la tarea</span>
+                <input
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="ej. «Salida de balón 4+3 bajo presión media»"
+                  className="w-full rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-3 py-2 text-sm font-bold text-peel focus:outline-none focus:border-brand-600"
+                />
+              </label>
 
-              {/* Barra integrada de fichas, figuras y flechas */}
-              <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] p-1.5">
-                {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as JerseyColor[]).map((col) => (
-                  <button
-                    key={col}
-                    type="button"
-                    onClick={() => addColoredPlayer(col)}
-                    className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1"
-                  >
-                    <span className={`w-2.5 h-2.5 rounded-full border border-slate-500 ${KIT_PALETTE[col].swatch}`} />
-                    {KIT_PALETTE[col].label}
-                  </button>
-                ))}
-
-                <button type="button" onClick={() => addShape("circle")} className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1">
-                  <Circle className="w-3 h-3" aria-hidden />
-                  Círculo
-                </button>
-                <button type="button" onClick={() => addShape("square")} className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1">
-                  <Square className="w-3 h-3" aria-hidden />
-                  Cuadrado
-                </button>
-                <button type="button" onClick={() => addShape("rect")} className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1">
-                  <RectangleHorizontal className="w-3 h-3" aria-hidden />
-                  Rect.
-                </button>
-
-                {ARROW_STYLE_OPTIONS.map((opt) => {
-                  const active = (selectedArrow?.style ?? arrowStyleDraft) === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setSelectedArrowStyle(opt.id)}
-                      className={`rounded-md px-2 py-1 text-[10px] font-bold ${
-                        active ? "bg-[#2a4630] text-white" : "bg-white border border-[#d6d0b8] text-[#3d5844]"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-
-                <div className="flex items-center gap-0.5">
-                  <button type="button" onClick={() => setSelectedArrowStroke(activeArrowStroke - 0.14)} aria-label="Reducir grosor" className="h-6 w-6 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"><Minus className="w-3 h-3" aria-hidden /></button>
-                  {ARROW_STROKE_PRESETS.map((w) => (
-                    <button
-                      key={w}
-                      type="button"
-                      onClick={() => setSelectedArrowStroke(w)}
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                        Math.abs(activeArrowStroke - w) < 0.08 ? "bg-brand-600 text-white" : "bg-white border border-[#e3dec8] text-[#3d5844]"
-                      }`}
-                    >
-                      {STROKE_LABELS[w] ?? w.toFixed(2)}
-                    </button>
-                  ))}
-                  <button type="button" onClick={() => setSelectedArrowStroke(activeArrowStroke + 0.18)} aria-label="Aumentar grosor" className="h-6 w-6 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"><Plus className="w-3 h-3" aria-hidden /></button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => addArrow(arrowStyleDraft)}
-                  className="rounded-md bg-brand-600 px-2.5 py-1 text-[11px] font-black text-white inline-flex items-center gap-1"
+              <label className="lg:col-span-3 block space-y-1">
+                <span className="text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Clase / tipo de tarea</span>
+                <select
+                  value={tipoId}
+                  onChange={(e) => {
+                    setTipoId(e.target.value);
+                    setSubTareaId("");
+                  }}
+                  className="w-full rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-2.5 py-2 text-xs font-bold text-peel focus:outline-none focus:border-brand-600"
                 >
-                  <MoveRight className="w-3.5 h-3.5" aria-hidden />
-                  Flecha
-                </button>
+                  {TASK_TIPOS.map((tipo) => (
+                    <option key={tipo.id} value={tipo.id}>
+                      {tipo.emoji} {tipo.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
-                {selectedId && (
-                  <button type="button" onClick={deleteSelectedElement} className="rounded-md border border-rose-300 bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700 inline-flex items-center gap-1">
-                    <Trash2 className="w-3 h-3" aria-hidden />
-                    Quitar
-                  </button>
-                )}
+              <label className="lg:col-span-3 block space-y-1">
+                <span className="text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Sub-tarea</span>
+                <select
+                  value={subTareaId}
+                  onChange={(e) => setSubTareaId(e.target.value)}
+                  className="w-full rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-2.5 py-2 text-xs font-semibold text-peel focus:outline-none focus:border-brand-600"
+                >
+                  <option value="">— Sin sub-tarea —</option>
+                  {availableSubTareas.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {/* Layout principal en 2 columnas: izquierda datos, derecha tapiz + herramientas */}
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
+              {/* IZQUIERDA: Datos de la tarea (estructura de diapositiva) */}
+              <div className="xl:col-span-5 border-2 border-[#1c2b36] bg-white overflow-hidden">
+                <SlideFieldBlock label="Objetivo">
+                  <textarea
+                    rows={2}
+                    value={objective}
+                    onChange={(e) => setObjective(e.target.value)}
+                    placeholder="Objetivo principal de la tarea..."
+                    className="w-full rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1.5 text-xs text-peel focus:outline-none focus:border-brand-600"
+                  />
+                </SlideFieldBlock>
+
+                <SlideFieldBlock label="Descripción / Definición del trabajo">
+                  <textarea
+                    rows={3}
+                    value={definicionTrabajo}
+                    onChange={(e) => setDefinicionTrabajo(e.target.value)}
+                    placeholder="Qué es este trabajo, organización y dinámica..."
+                    className="w-full rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1.5 text-xs text-peel focus:outline-none focus:border-brand-600"
+                  />
+                </SlideFieldBlock>
+
+                <SlideFieldBlock label="Reglas de provocación">
+                  <div className="flex gap-1.5">
+                    <input
+                      value={provocationDraft}
+                      onChange={(e) => setProvocationDraft(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addProvocation())}
+                      placeholder="ej. «robo en 5s = gol vale doble»"
+                      className="flex-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1.5 text-xs text-peel focus:outline-none focus:border-brand-600"
+                    />
+                    <button type="button" onClick={addProvocation} aria-label="Añadir regla" className="h-8 w-8 rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center text-[#2a4630]">
+                      <Plus className="w-3.5 h-3.5" aria-hidden />
+                    </button>
+                  </div>
+                  {provocationRules.length > 0 && (
+                    <ul className="mt-1.5 space-y-1">
+                      {provocationRules.map((item, idx) => (
+                        <li key={`${item}-${idx}`} className="flex items-center justify-between gap-2 rounded bg-[#f7f4e8] px-2 py-1 text-[11px] font-semibold text-peel">
+                          <span>{item}</span>
+                          <button type="button" onClick={() => setProvocationRules((prev) => prev.filter((_, i) => i !== idx))}>
+                            <X className="w-3 h-3" aria-hidden />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </SlideFieldBlock>
+
+                <SlideFieldBlock label="Puntuación / Evaluación del entrenador">
+                  <div className="flex gap-1.5">
+                    <input
+                      value={coachingDraft}
+                      onChange={(e) => setCoachingDraft(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addCoaching())}
+                      placeholder="ej. «ángulos de pase > 45°»"
+                      className="flex-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1.5 text-xs text-peel focus:outline-none focus:border-brand-600"
+                    />
+                    <button type="button" onClick={addCoaching} aria-label="Añadir evaluación" className="h-8 w-8 rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center text-[#2a4630]">
+                      <Plus className="w-3.5 h-3.5" aria-hidden />
+                    </button>
+                  </div>
+                  {coachingPoints.length > 0 && (
+                    <ul className="mt-1.5 space-y-1">
+                      {coachingPoints.map((item, idx) => (
+                        <li key={`${item}-${idx}`} className="flex items-center justify-between gap-2 rounded bg-[#f7f4e8] px-2 py-1 text-[11px] font-semibold text-peel">
+                          <span>{item}</span>
+                          <button type="button" onClick={() => setCoachingPoints((prev) => prev.filter((_, i) => i !== idx))}>
+                            <X className="w-3 h-3" aria-hidden />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </SlideFieldBlock>
+
+                {/* Fila tripartita de la diapositiva: Espacio | Tiempo | Jugadores */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 border-b border-[#1c2b36]">
+                  <div className="p-2.5 border-b sm:border-b-0 sm:border-r border-[#1c2b36] space-y-1.5">
+                    <span className="block text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Espacio</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      <input
+                        type="number"
+                        min={0}
+                        value={spaceLengthM}
+                        onChange={(e) => setSpaceLengthM(e.target.value)}
+                        placeholder="Largo m"
+                        className="rounded border border-[#e3dec8] bg-[#fcfaf3] px-1.5 py-1 text-[11px] font-bold"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        value={spaceWidthM}
+                        onChange={(e) => setSpaceWidthM(e.target.value)}
+                        placeholder="Ancho m"
+                        className="rounded border border-[#e3dec8] bg-[#fcfaf3] px-1.5 py-1 text-[11px] font-bold"
+                      />
+                    </div>
+                    <input
+                      value={spaceNote}
+                      onChange={(e) => setSpaceNote(e.target.value)}
+                      placeholder="Nota espacio"
+                      className="w-full rounded border border-[#e3dec8] bg-[#fcfaf3] px-1.5 py-1 text-[11px]"
+                    />
+                  </div>
+
+                  <div className="p-2.5 border-b sm:border-b-0 sm:border-r border-[#1c2b36] space-y-1.5">
+                    <span className="block text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Tiempo</span>
+                    <div className="flex items-center justify-between gap-1">
+                      <button type="button" onClick={() => setDurationMin((v) => Math.max(5, v - 5))} className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"><Minus className="w-3 h-3" aria-hidden /></button>
+                      <span className="text-xs font-black text-peel">{durationMin}′</span>
+                      <button type="button" onClick={() => setDurationMin((v) => Math.min(120, v + 5))} className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"><Plus className="w-3 h-3" aria-hidden /></button>
+                    </div>
+                    <input
+                      value={repetitions}
+                      onChange={(e) => setRepetitions(e.target.value)}
+                      placeholder="Series (ej. 3×6′)"
+                      className="w-full rounded border border-[#e3dec8] bg-[#fcfaf3] px-1.5 py-1 text-[11px]"
+                    />
+                  </div>
+
+                  <div className="p-2.5 space-y-1.5">
+                    <span className="block text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Jugadores</span>
+                    <div className="flex items-center justify-between gap-1">
+                      <button type="button" onClick={() => setTeamAPlayers((v) => Math.max(1, v - 1))} className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"><Minus className="w-3 h-3" aria-hidden /></button>
+                      <span className="text-[11px] font-black">{teamAPlayers}v{teamBPlayers}</span>
+                      <button type="button" onClick={() => setTeamBPlayers((v) => Math.min(22, v + 1))} className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"><Plus className="w-3 h-3" aria-hidden /></button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setJokers((prev) => (prev === "libre" ? 1 : prev >= 6 ? "libre" : prev + 1))}
+                      className="w-full rounded border border-[#d6d0b8] bg-[#f7f4e8] px-1.5 py-1 text-[10px] font-black text-[#2a4630]"
+                    >
+                      Comodines: {jokers === "libre" ? "libre" : jokers}
+                    </button>
+                  </div>
+                </div>
+
+                <SlideFieldBlock label="Trabajo · Fases, intensidad y etapas">
+                  <div className="flex flex-wrap gap-1 mb-2">
+                    {GAME_PHASES.map((gp) => {
+                      const active = phases.includes(gp.id);
+                      return (
+                        <button
+                          key={gp.id}
+                          type="button"
+                          onClick={() => setPhases((prev) => toggleInList(prev, gp.id))}
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                            active ? "border-brand-600 bg-brand-600 text-white" : "border-[#dcd6be] bg-[#fcfaf3] text-[#3d5844]"
+                          }`}
+                        >
+                          {gp.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1 mb-2">
+                    {INTENSITY_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setIntensity(opt.id)}
+                        className={`rounded-lg border py-1 px-2 text-[10px] font-black inline-flex items-center justify-center gap-1 ${
+                          intensity === opt.id ? opt.active : "border-[#e3dec8] bg-[#fcfaf3] text-[#4b6050]"
+                        }`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${opt.dot}`} aria-hidden />
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {FORMATION_STAGES.map((stage) => {
+                      const active = etapasFormacion.includes(stage);
+                      return (
+                        <button
+                          key={stage}
+                          type="button"
+                          onClick={() => setEtapasFormacion((prev) => toggleInList(prev, stage))}
+                          className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                            active ? "border-[#2a4630] bg-[#2a4630] text-white" : "border-[#e3dec8] bg-[#fcfaf3] text-[#4b6050]"
+                          }`}
+                        >
+                          {stage.split(" (")[0]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </SlideFieldBlock>
+
+                <SlideFieldBlock label="Comentarios · Momento de juego">
+                  <textarea
+                    rows={2}
+                    value={workComments}
+                    onChange={(e) => setWorkComments(e.target.value)}
+                    placeholder="Notas, matices o variaciones de la tarea..."
+                    className="w-full rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1.5 text-xs text-peel focus:outline-none focus:border-brand-600"
+                  />
+                </SlideFieldBlock>
+
+                <SlideFieldBlock label="Zona, materiales, vídeo y diagrama">
+                  <div className="flex flex-wrap gap-1 mb-2">
+                    {fieldZoneOptions.map((zone) => (
+                      <button
+                        key={zone.value}
+                        type="button"
+                        onClick={() => setFieldZone(zone.value)}
+                        className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${
+                          fieldZone === zone.value ? "border-brand-600 bg-brand-600 text-white" : "border-[#e3dec8] bg-[#fcfaf3] text-[#2a4630]"
+                        }`}
+                      >
+                        {zone.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex gap-1.5 mb-1.5">
+                    <input
+                      value={materialDraft}
+                      onChange={(e) => setMaterialDraft(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addMaterial())}
+                      placeholder="Material extra (ej. petos)"
+                      className="flex-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1 text-xs"
+                    />
+                    <button type="button" onClick={addMaterial} className="h-7 w-7 rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"><Plus className="w-3.5 h-3.5" aria-hidden /></button>
+                  </div>
+                  {materials.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mb-2">
+                      {materials.map((m, idx) => (
+                        <span key={`${m}-${idx}`} className="inline-flex items-center gap-1 rounded-full bg-[#f7f4e8] border border-[#e3dec8] px-2 py-0.5 text-[10px] font-bold">
+                          {m}
+                          <button type="button" onClick={() => setMaterials((prev) => prev.filter((_, i) => i !== idx))}><X className="w-2.5 h-2.5" aria-hidden /></button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    <input
+                      value={videoUrl}
+                      onChange={(e) => setVideoUrl(e.target.value)}
+                      placeholder="URL vídeo real"
+                      className="rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1 text-xs"
+                    />
+                    <input
+                      value={diagramUrl}
+                      onChange={(e) => setDiagramUrl(e.target.value)}
+                      placeholder="URL diagrama opcional"
+                      className="rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1 text-xs"
+                    />
+                  </div>
+                </SlideFieldBlock>
+
+                <SlideFieldBlock label="Subprincipios que corrige" hint={`${selectedRecipes.length} conectados`}>
+                  <div className="relative mb-1.5">
+                    <Search className="w-3.5 h-3.5 text-[#6c8070] absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden />
+                    <input
+                      value={spQuery}
+                      onChange={(e) => setSpQuery(e.target.value)}
+                      placeholder="Buscar subprincipio..."
+                      className="w-full rounded-lg border border-[#e3dec8] bg-[#fcfaf3] pl-8 pr-2.5 py-1 text-xs"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1 max-h-28 overflow-y-auto">
+                    {filteredSubprinciples.map((sp) => {
+                      const active = selectedRecipes.some((r) => r.subPrincipleId === sp.id);
+                      const pMeta = PHASE_META[sp.phase];
+                      return (
+                        <button
+                          key={sp.id}
+                          type="button"
+                          onClick={() => toggleRecipe(sp.id)}
+                          className={`rounded-md border px-2 py-0.5 text-[10px] font-bold inline-flex items-center gap-1 ${
+                            active ? "border-brand-600 bg-brand-600 text-white" : "border-[#dcd6be] bg-[#fcfaf3] text-[#3d5844]"
+                          }`}
+                        >
+                          {active && <Check className="w-3 h-3" aria-hidden />}
+                          <span>{sp.name}</span>
+                          {pMeta && <span className="opacity-75">· {pMeta.label}</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </SlideFieldBlock>
               </div>
 
-              {/* Material integrado en cinta compacta */}
-              <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2 py-1.5">
-                <span className="text-[10px] font-black uppercase tracking-wider text-[#4b6050] mr-1">Material:</span>
-                {TRAINING_TOOLS.map((tool) => {
-                  const qty = equipmentCounts[tool] ?? 0;
-                  if (qty === 0) {
+              {/* DERECHA: Tapiz de realización + todas las herramientas integradas */}
+              <div className="xl:col-span-7 border-2 border-[#1c2b36] bg-white p-2.5 sm:p-3 space-y-2.5">
+                {/* Cabecera del tapiz, animación emergente y fases */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={incorporateSelectedToolsToBoard}
+                      className="rounded-lg bg-brand-600 px-2.5 py-1.5 text-[11px] font-black text-white hover:bg-brand inline-flex items-center gap-1"
+                    >
+                      <Move className="w-3.5 h-3.5" aria-hidden />
+                      Incorporar al tapiz
+                    </button>
+                    <button
+                      type="button"
+                      onClick={syncPlayersToBoard}
+                      className="rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] px-2.5 py-1.5 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" aria-hidden />
+                      Sincronizar fichas
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAnimationModalOpen(true)}
+                      className="rounded-lg border border-[#2a4630] bg-[#2a4630] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#1f3423] inline-flex items-center gap-1"
+                    >
+                      <MonitorPlay className="w-3.5 h-3.5" aria-hidden />
+                      Ver animación
+                    </button>
+                    <div className="flex items-center gap-0.5 rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] p-0.5">
+                      {(
+                        [
+                          { id: "rect", label: "Rect." },
+                          { id: "square", label: "Cuad." },
+                          { id: "circle", label: "Circ." },
+                          { id: "pitch", label: "Campo" },
+                        ] as Array<{ id: FieldShapeKind; label: string }>
+                      ).map((shapeOpt) => (
+                        <button
+                          key={shapeOpt.id}
+                          type="button"
+                          onClick={() => setFieldShape(shapeOpt.id)}
+                          className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                            fieldShape === shapeOpt.id ? "bg-[#2a4630] text-white" : "text-[#3d5844]"
+                          }`}
+                        >
+                          {shapeOpt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-0.5 rounded-lg bg-[#f7f4e8] border border-[#d6d0b8] p-0.5">
+                      <button type="button" onClick={() => setActiveStep(0)} className={`rounded px-2.5 py-1 text-[11px] font-bold ${activeStep === 0 ? "bg-brand-600 text-white" : "text-[#3d5844]"}`}>
+                        Fase 1
+                      </button>
+                      <button type="button" onClick={() => setActiveStep(1)} className={`rounded px-2.5 py-1 text-[11px] font-bold ${activeStep === 1 ? "bg-brand-600 text-white" : "text-[#3d5844]"}`}>
+                        Fase 2
+                      </button>
+                    </div>
+                    <button type="button" onClick={() => setDrawingOpen((v) => !v)} className="rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] px-2.5 py-1 text-[11px] font-bold text-[#2a4630]">
+                      {drawingOpen ? "Ocultar" : "Ver"}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Barra integrada de fichas, figuras y flechas */}
+                <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] p-1.5">
+                  {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as JerseyColor[]).map((col) => (
+                    <button
+                      key={col}
+                      type="button"
+                      onClick={() => addColoredPlayer(col)}
+                      className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1"
+                    >
+                      <span className={`w-2.5 h-2.5 rounded-full border border-slate-500 ${KIT_PALETTE[col].swatch}`} />
+                      {KIT_PALETTE[col].label}
+                    </button>
+                  ))}
+
+                  <button type="button" onClick={() => addShape("circle")} className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1">
+                    <Circle className="w-3 h-3" aria-hidden />
+                    Círculo
+                  </button>
+                  <button type="button" onClick={() => addShape("square")} className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1">
+                    <Square className="w-3 h-3" aria-hidden />
+                    Cuadrado
+                  </button>
+                  <button type="button" onClick={() => addShape("rect")} className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1">
+                    <RectangleHorizontal className="w-3 h-3" aria-hidden />
+                    Rect.
+                  </button>
+
+                  {ARROW_STYLE_OPTIONS.map((opt) => {
+                    const active = (selectedArrow?.style ?? arrowStyleDraft) === opt.id;
                     return (
                       <button
-                        key={tool}
+                        key={opt.id}
                         type="button"
-                        onClick={() => toggleTool(tool)}
-                        className="rounded-md border border-[#dcd6be] bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#3d5844] inline-flex items-center gap-1"
+                        onClick={() => setSelectedArrowStyle(opt.id)}
+                        className={`rounded-md px-2 py-1 text-[10px] font-bold ${
+                          active ? "bg-[#2a4630] text-white" : "bg-white border border-[#d6d0b8] text-[#3d5844]"
+                        }`}
                       >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+
+                  <div className="flex items-center gap-0.5">
+                    <button type="button" onClick={() => setSelectedArrowStroke(activeArrowStroke - 0.14)} aria-label="Reducir grosor" className="h-6 w-6 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"><Minus className="w-3 h-3" aria-hidden /></button>
+                    {ARROW_STROKE_PRESETS.map((w) => (
+                      <button
+                        key={w}
+                        type="button"
+                        onClick={() => setSelectedArrowStroke(w)}
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                          Math.abs(activeArrowStroke - w) < 0.08 ? "bg-brand-600 text-white" : "bg-white border border-[#e3dec8] text-[#3d5844]"
+                        }`}
+                      >
+                        {STROKE_LABELS[w] ?? w.toFixed(2)}
+                      </button>
+                    ))}
+                    <button type="button" onClick={() => setSelectedArrowStroke(activeArrowStroke + 0.18)} aria-label="Aumentar grosor" className="h-6 w-6 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"><Plus className="w-3 h-3" aria-hidden /></button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => addArrow(arrowStyleDraft)}
+                    className="rounded-md bg-brand-600 px-2.5 py-1 text-[11px] font-black text-white inline-flex items-center gap-1"
+                  >
+                    <MoveRight className="w-3.5 h-3.5" aria-hidden />
+                    Flecha
+                  </button>
+
+                  {selectedId && (
+                    <button type="button" onClick={deleteSelectedElement} className="rounded-md border border-rose-300 bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700 inline-flex items-center gap-1">
+                      <Trash2 className="w-3 h-3" aria-hidden />
+                      Quitar
+                    </button>
+                  )}
+                </div>
+
+                {/* Material integrado en cinta compacta */}
+                <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2 py-1.5">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[#4b6050] mr-1">Material:</span>
+                  {TRAINING_TOOLS.map((tool) => {
+                    const qty = equipmentCounts[tool] ?? 0;
+                    if (qty === 0) {
+                      return (
+                        <button
+                          key={tool}
+                          type="button"
+                          onClick={() => toggleTool(tool)}
+                          className="rounded-md border border-[#dcd6be] bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#3d5844] inline-flex items-center gap-1"
+                        >
+                          <ToolPreviewIcon tool={tool} size={16} />
+                          <span>{tool}</span>
+                        </button>
+                      );
+                    }
+                    return (
+                      <div key={tool} className="rounded-md bg-brand-600 text-white px-1.5 py-0.5 text-[10px] font-bold inline-flex items-center gap-1">
                         <ToolPreviewIcon tool={tool} size={16} />
                         <span>{tool}</span>
-                      </button>
+                        <button type="button" onClick={() => changeToolQty(tool, -1)} className="h-4 w-4 rounded bg-white/20 flex items-center justify-center"><Minus className="w-2.5 h-2.5" aria-hidden /></button>
+                        <span className="font-black">{qty}</span>
+                        <button type="button" onClick={() => changeToolQty(tool, 1)} className="h-4 w-4 rounded bg-white/20 flex items-center justify-center"><Plus className="w-2.5 h-2.5" aria-hidden /></button>
+                      </div>
                     );
-                  }
-                  return (
-                    <div key={tool} className="rounded-md bg-brand-600 text-white px-1.5 py-0.5 text-[10px] font-bold inline-flex items-center gap-1">
-                      <ToolPreviewIcon tool={tool} size={16} />
-                      <span>{tool}</span>
-                      <button type="button" onClick={() => changeToolQty(tool, -1)} className="h-4 w-4 rounded bg-white/20 flex items-center justify-center"><Minus className="w-2.5 h-2.5" aria-hidden /></button>
-                      <span className="font-black">{qty}</span>
-                      <button type="button" onClick={() => changeToolQty(tool, 1)} className="h-4 w-4 rounded bg-white/20 flex items-center justify-center"><Plus className="w-2.5 h-2.5" aria-hidden /></button>
-                    </div>
-                  );
-                })}
-              </div>
+                  })}
+                </div>
 
-              {/* Controles contextuales de ficha o figura */}
-              {selectedPlayerActor && (
-                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-2.5 py-1.5 text-[11px] font-bold text-[#2a4630]">
-                  <span>Ficha ({selectedPlayerActor.kind}):</span>
-                  <div className="inline-flex rounded border border-[#d6d0b8] overflow-hidden">
-                    {(["solid", "stripes"] as KitPattern[]).map((pat) => (
-                      <button
-                        key={pat}
-                        type="button"
-                        onClick={() => updateSelectedActorKit({ pattern: pat })}
-                        className={`px-2 py-0.5 text-[10px] font-bold ${
-                          (selectedPlayerActor.pattern ?? "solid") === pat ? "bg-[#2a4630] text-white" : "bg-white text-[#3d5844]"
-                        }`}
-                      >
-                        {pat === "solid" ? "Completa" : "A rayas"}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="inline-flex items-center gap-1">
-                    {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as JerseyColor[]).map((col) => (
-                      <button
-                        key={col}
-                        type="button"
-                        onClick={() => updateSelectedActorKit({ color: col })}
-                        className={`h-4 w-4 rounded-full border ${KIT_PALETTE[col].swatch} ${
-                          (selectedPlayerActor.color ?? "azul") === col ? "ring-2 ring-sky-400 border-slate-900" : "border-slate-500"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  {(selectedPlayerActor.pattern ?? "solid") === "stripes" && (
+                {/* Controles contextuales de ficha o figura */}
+                {selectedPlayerActor && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-2.5 py-1.5 text-[11px] font-bold text-[#2a4630]">
+                    <span>Ficha ({selectedPlayerActor.kind}):</span>
+                    <div className="inline-flex rounded border border-[#d6d0b8] overflow-hidden">
+                      {(["solid", "stripes"] as KitPattern[]).map((pat) => (
+                        <button
+                          key={pat}
+                          type="button"
+                          onClick={() => updateSelectedActorKit({ pattern: pat })}
+                          className={`px-2 py-0.5 text-[10px] font-bold ${
+                            (selectedPlayerActor.pattern ?? "solid") === pat ? "bg-[#2a4630] text-white" : "bg-white text-[#3d5844]"
+                          }`}
+                        >
+                          {pat === "solid" ? "Completa" : "A rayas"}
+                        </button>
+                      ))}
+                    </div>
                     <div className="inline-flex items-center gap-1">
-                      <span className="text-[10px] text-[#6c8070]">Raya:</span>
                       {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as JerseyColor[]).map((col) => (
                         <button
                           key={col}
                           type="button"
-                          onClick={() => updateSelectedActorKit({ secondaryColor: col })}
+                          onClick={() => updateSelectedActorKit({ color: col })}
                           className={`h-4 w-4 rounded-full border ${KIT_PALETTE[col].swatch} ${
-                            (selectedPlayerActor.secondaryColor ?? "blanco") === col ? "ring-2 ring-amber-400 border-slate-900" : "border-slate-500"
+                            (selectedPlayerActor.color ?? "azul") === col ? "ring-2 ring-sky-400 border-slate-900" : "border-slate-500"
                           }`}
                         />
                       ))}
                     </div>
-                  )}
-                  <input
-                    value={selectedPlayerActor.jerseyNumber ?? ""}
-                    maxLength={3}
-                    onChange={(e) => updateSelectedActorKit({ jerseyNumber: e.target.value })}
-                    placeholder="10"
-                    className="w-12 rounded border border-[#d6d0b8] bg-white px-1.5 py-0.5 text-[11px] font-black text-center"
-                  />
-                  <div className="inline-flex items-center gap-1">
-                    <button type="button" onClick={() => setSelectedActorScale((selectedPlayerActor.scale ?? 1) * 0.8)} className="h-5 w-5 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"><Minus className="w-2.5 h-2.5" aria-hidden /></button>
-                    {ACTOR_SCALE_PRESETS.map((p) => (
-                      <button
-                        key={p.label}
-                        type="button"
-                        onClick={() => setSelectedActorScale(p.value)}
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                          Math.abs((selectedPlayerActor.scale ?? 1) - p.value) < 0.05 ? "bg-brand-600 text-white" : "bg-white border border-[#e3dec8]"
-                        }`}
-                      >
-                        {p.label}
-                      </button>
-                    ))}
-                    <button type="button" onClick={() => setSelectedActorScale((selectedPlayerActor.scale ?? 1) * 1.2)} className="h-5 w-5 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"><Plus className="w-2.5 h-2.5" aria-hidden /></button>
-                  </div>
-                </div>
-              )}
-
-              {selectedShape && (
-                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-2.5 py-1.5 text-[11px] font-bold text-[#2a4630]">
-                  <button
-                    type="button"
-                    onClick={() => updateSelectedShape({ noStroke: !(selectedShape.noStroke ?? false) })}
-                    className={`rounded border px-2 py-0.5 text-[10px] font-bold ${
-                      selectedShape.noStroke ? "border-[#2a4630] bg-[#2a4630] text-white" : "border-[#d6d0b8] bg-white"
-                    }`}
-                  >
-                    Sin contorno
-                  </button>
-                  <div className="inline-flex items-center gap-1">
-                    {SHAPE_FILL_PALETTE.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => updateSelectedShape({ fillColor: c.hex, stroke: c.hex })}
-                        className={`h-4 w-4 rounded-full border ${c.swatch} ${
-                          (selectedShape.fillColor ?? "#facc15") === c.hex ? "ring-2 ring-sky-400 border-slate-900" : "border-slate-500"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <div className="inline-flex items-center gap-1">
-                    {SHAPE_OPACITY_PRESETS.map((op) => (
-                      <button
-                        key={op.label}
-                        type="button"
-                        onClick={() => updateSelectedShape({ fillOpacity: op.value })}
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                          Math.abs((selectedShape.fillOpacity ?? 0.24) - op.value) < 0.05 ? "bg-brand-600 text-white" : "bg-white border border-[#e3dec8]"
-                        }`}
-                      >
-                        {op.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="inline-flex items-center gap-1">
-                    <button type="button" onClick={() => scaleSelectedShapeBy(0.85)} className="h-5 w-5 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"><Minus className="w-2.5 h-2.5" aria-hidden /></button>
-                    {SHAPE_SIZE_PRESETS.map((preset) => (
-                      <button key={preset.id} type="button" onClick={() => setSelectedShapePresetSize(preset.factor)} className="rounded px-1.5 py-0.5 text-[10px] font-bold bg-white border border-[#e3dec8]">
-                        {preset.label}
-                      </button>
-                    ))}
-                    <button type="button" onClick={() => scaleSelectedShapeBy(1.18)} className="h-5 w-5 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"><Plus className="w-2.5 h-2.5" aria-hidden /></button>
-                  </div>
-                </div>
-              )}
-
-              {/* Tapiz SVG principal */}
-              {drawingOpen && (
-                <svg
-                  ref={boardSvgRef}
-                  viewBox="0 0 100 62"
-                  onPointerDown={() => {
-                    setSelectedId(null);
-                    setDragTarget(null);
-                  }}
-                  onPointerMove={handlePointerMoveBoard}
-                  onPointerUp={() => setDragTarget(null)}
-                  onPointerLeave={() => setDragTarget(null)}
-                  onWheel={handleWheelBoard}
-                  className="w-full aspect-[16/10] rounded-xl border-2 border-[#1c2b36] bg-[#00a600] touch-none select-none cursor-grab active:cursor-grabbing"
-                  aria-label="Tapiz interactivo de realización de la tarea"
-                >
-                  <defs>
-                    <marker
-                      id="arrow-end-head"
-                      markerWidth={4.2 * markerScale}
-                      markerHeight={4.2 * markerScale}
-                      refX={3.4 * markerScale}
-                      refY={2.1 * markerScale}
-                      orient="auto"
-                    >
-                      <polygon
-                        points={`0 0, ${4.2 * markerScale} ${2.1 * markerScale}, 0 ${4.2 * markerScale}`}
-                        fill="#e8f500"
-                      />
-                    </marker>
-                    <marker
-                      id="arrow-start-head"
-                      markerWidth={4.2 * markerScale}
-                      markerHeight={4.2 * markerScale}
-                      refX={0.8 * markerScale}
-                      refY={2.1 * markerScale}
-                      orient="auto"
-                    >
-                      <polygon
-                        points={`${4.2 * markerScale} 0, 0 ${2.1 * markerScale}, ${4.2 * markerScale} ${4.2 * markerScale}`}
-                        fill="#e8f500"
-                      />
-                    </marker>
-                  </defs>
-
-                  <rect x="0" y="0" width="100" height="62" fill="transparent" />
-                  <FieldBaseLines fieldShape={fieldShape} />
-
-                  {currentFrame.shapes.map((shape) => {
-                    const cy = (shape.y / 100) * 62;
-                    const hScaled = (shape.h / 100) * 62;
-                    const isSel = selectedId === shape.id;
-                    const rot = shape.rotation ?? 0;
-                    const fillHex = shape.fillColor ?? "#facc15";
-                    const fillOpacity = shape.fillOpacity ?? 0.24;
-                    const hideOutline = Boolean(shape.noStroke) && !isSel;
-                    const strokeColor = isSel ? "#38bdf8" : hideOutline ? "none" : (shape.stroke || fillHex);
-
-                    return (
-                      <g key={shape.id} transform={`translate(${shape.x},${cy}) rotate(${rot})`}>
-                        {shape.kind === "circle" ? (
-                          <circle
-                            r={shape.w / 2}
-                            fill={fillHex}
-                            fillOpacity={fillOpacity}
-                            stroke={strokeColor}
-                            strokeWidth={isSel ? "0.65" : "0.75"}
-                            strokeDasharray={isSel && shape.noStroke ? "1.4 1.1" : undefined}
-                            onPointerDown={(e) => {
-                              e.stopPropagation();
-                              setSelectedId(shape.id);
-                              setDragTarget({ type: "shape", id: shape.id });
-                            }}
+                    {(selectedPlayerActor.pattern ?? "solid") === "stripes" && (
+                      <div className="inline-flex items-center gap-1">
+                        <span className="text-[10px] text-[#6c8070]">Raya:</span>
+                        {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as JerseyColor[]).map((col) => (
+                          <button
+                            key={col}
+                            type="button"
+                            onClick={() => updateSelectedActorKit({ secondaryColor: col })}
+                            className={`h-4 w-4 rounded-full border ${KIT_PALETTE[col].swatch} ${
+                              (selectedPlayerActor.secondaryColor ?? "blanco") === col ? "ring-2 ring-amber-400 border-slate-900" : "border-slate-500"
+                            }`}
                           />
-                        ) : (
-                          <rect
-                            x={-shape.w / 2}
-                            y={-hScaled / 2}
-                            width={shape.w}
-                            height={hScaled}
-                            fill={fillHex}
-                            fillOpacity={fillOpacity}
-                            stroke={strokeColor}
-                            strokeWidth={isSel ? "0.65" : "0.75"}
-                            strokeDasharray={isSel && shape.noStroke ? "1.4 1.1" : undefined}
-                            onPointerDown={(e) => {
-                              e.stopPropagation();
-                              setSelectedId(shape.id);
-                              setDragTarget({ type: "shape", id: shape.id });
-                            }}
-                          />
-                        )}
-                        {isSel && (
-                          <>
-                            <circle
-                              cx={shape.w / 2}
-                              cy={hScaled / 2}
-                              r="1.35"
-                              fill="#38bdf8"
-                              stroke="#0f172a"
-                              strokeWidth="0.25"
-                              onPointerDown={(e) => {
-                                e.stopPropagation();
-                                setDragTarget({ type: "shape-scale", id: shape.id, startX: shape.x, startY: cy, baseW: shape.w, baseH: shape.h });
-                              }}
-                            />
-                            <circle
-                              cx={0}
-                              cy={-hScaled / 2 - 2.4}
-                              r="1.35"
-                              fill="#f59e0b"
-                              stroke="#0f172a"
-                              strokeWidth="0.25"
-                              onPointerDown={(e) => {
-                                e.stopPropagation();
-                                setDragTarget({ type: "shape-rotate", id: shape.id });
-                              }}
-                            />
-                          </>
-                        )}
-                      </g>
-                    );
-                  })}
-
-                  {currentFrame.arrows.map((ar) => {
-                    const y1 = (ar.y1 / 100) * 62;
-                    const y2 = (ar.y2 / 100) * 62;
-                    const isDashed = ar.style === "dashed";
-                    const hasStart = ar.style === "double" || ar.style === "single-start";
-                    const hasEnd = ar.style === "double" || ar.style === "single-end" || ar.style === "solid" || ar.style === "dashed";
-                    const isSel = selectedId === ar.id;
-                    const strokeW = normalizeEditorStrokeWidth(ar.strokeWidth);
-                    const cx = (ar.x1 + ar.x2) / 2;
-                    const cy = (y1 + y2) / 2;
-                    const halfLen = Math.max(4, Math.hypot(ar.x2 - ar.x1, y2 - y1) / 2);
-
-                    return (
-                      <g key={ar.id}>
-                        <line
-                          x1={ar.x1}
-                          y1={y1}
-                          x2={ar.x2}
-                          y2={y2}
-                          stroke="transparent"
-                          strokeWidth={Math.max(3.2, strokeW * 3.5)}
-                          onPointerDown={(e) => {
-                            e.stopPropagation();
-                            setSelectedId(ar.id);
-                            const pt = toSvgCoords(e.clientX, e.clientY);
-                            setDragTarget({ type: "arrow-move", id: ar.id, lastX: pt.x, lastY: (pt.y / 62) * 100 });
-                          }}
-                        />
-                        <line
-                          x1={ar.x1}
-                          y1={y1}
-                          x2={ar.x2}
-                          y2={y2}
-                          stroke={isSel ? "#38bdf8" : "#e8f500"}
-                          strokeWidth={strokeW}
-                          strokeDasharray={isDashed ? `${strokeW * 2.6} ${strokeW * 1.8}` : undefined}
-                          markerStart={hasStart ? "url(#arrow-start-head)" : undefined}
-                          markerEnd={hasEnd ? "url(#arrow-end-head)" : undefined}
-                          pointerEvents="none"
-                        />
-                        {isSel && (
-                          <>
-                            <circle cx={ar.x1} cy={y1} r="1.35" fill="#e8f500" stroke="#0f172a" strokeWidth="0.22" onPointerDown={(e) => { e.stopPropagation(); setSelectedId(ar.id); setDragTarget({ type: "arrow-start", id: ar.id }); }} />
-                            <circle cx={ar.x2} cy={y2} r="1.35" fill="#38bdf8" stroke="#0f172a" strokeWidth="0.22" onPointerDown={(e) => { e.stopPropagation(); setSelectedId(ar.id); setDragTarget({ type: "arrow-end", id: ar.id }); }} />
-                            <circle cx={cx} cy={cy} r="1.25" fill="#f59e0b" stroke="#0f172a" strokeWidth="0.25" onPointerDown={(e) => { e.stopPropagation(); setDragTarget({ type: "arrow-rotate", id: ar.id, cx, cy, halfLen }); }} />
-                          </>
-                        )}
-                      </g>
-                    );
-                  })}
-
-                  {currentFrame.actors.map((actor) => {
-                    const cy = (actor.y / 100) * 62;
-                    const isSel = selectedId === actor.id;
-                    const scale = actor.scale ?? 1;
-                    return (
-                      <g key={actor.id}>
-                        <g
-                          onPointerDown={(e) => {
-                            e.stopPropagation();
-                            setSelectedId(actor.id);
-                            setDragTarget({ type: "actor", id: actor.id });
-                          }}
+                        ))}
+                      </div>
+                    )}
+                    <input
+                      value={selectedPlayerActor.jerseyNumber ?? ""}
+                      maxLength={3}
+                      onChange={(e) => updateSelectedActorKit({ jerseyNumber: e.target.value })}
+                      placeholder="10"
+                      className="w-12 rounded border border-[#d6d0b8] bg-white px-1.5 py-0.5 text-[11px] font-black text-center"
+                    />
+                    <div className="inline-flex items-center gap-1">
+                      <button type="button" onClick={() => setSelectedActorScale((selectedPlayerActor.scale ?? 1) * 0.8)} className="h-5 w-5 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"><Minus className="w-2.5 h-2.5" aria-hidden /></button>
+                      {ACTOR_SCALE_PRESETS.map((p) => (
+                        <button
+                          key={p.label}
+                          type="button"
+                          onClick={() => setSelectedActorScale(p.value)}
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            Math.abs((selectedPlayerActor.scale ?? 1) - p.value) < 0.05 ? "bg-brand-600 text-white" : "bg-white border border-[#e3dec8]"
+                          }`}
                         >
-                          <ActorGlyph actor={actor} cy={cy} isSelected={isSel} />
-                        </g>
-                        {isSel && (
-                          <>
-                            <circle
-                              cx={actor.x + Math.max(1.2, 2.2 * scale)}
-                              cy={cy + Math.max(1.2, 2.2 * scale)}
-                              r="1.15"
-                              fill="#38bdf8"
-                              stroke="#0f172a"
-                              strokeWidth="0.22"
-                              onPointerDown={(e) => {
-                                e.stopPropagation();
-                                setDragTarget({ type: "actor-scale", id: actor.id, startX: actor.x, startY: cy, baseScale: scale });
-                              }}
-                            />
-                            <circle
-                              cx={actor.x}
-                              cy={cy - Math.max(1.8, 3.6 * scale)}
-                              r="1.15"
-                              fill="#f59e0b"
-                              stroke="#0f172a"
-                              strokeWidth="0.22"
-                              onPointerDown={(e) => {
-                                e.stopPropagation();
-                                setDragTarget({ type: "actor-rotate", id: actor.id });
-                              }}
-                            />
-                          </>
-                        )}
-                      </g>
-                    );
-                  })}
-                </svg>
-              )}
+                          {p.label}
+                        </button>
+                      ))}
+                      <button type="button" onClick={() => setSelectedActorScale((selectedPlayerActor.scale ?? 1) * 1.2)} className="h-5 w-5 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"><Plus className="w-2.5 h-2.5" aria-hidden /></button>
+                    </div>
+                  </div>
+                )}
 
-              {/* Previsualización animada compacta debajo del tapiz */}
-              <div className="rounded-xl border border-[#dcd6be] bg-[#fcfaf3] p-2 space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#3d5844]">
-                    <MonitorPlay className="w-3.5 h-3.5 text-brand-600" aria-hidden />
-                    Animación · {activeStep === 0 ? "Fase 1" : "Fase 2"} · {fieldZoneLabel(fieldZone)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveStep((s) => (s === 0 ? 1 : 0))}
-                    className="rounded-md border border-[#d6d0b8] bg-white px-2 py-0.5 text-[10px] font-bold text-[#2a4630] inline-flex items-center gap-1"
+                {selectedShape && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-2.5 py-1.5 text-[11px] font-bold text-[#2a4630]">
+                    <button
+                      type="button"
+                      onClick={() => updateSelectedShape({ noStroke: !(selectedShape.noStroke ?? false) })}
+                      className={`rounded border px-2 py-0.5 text-[10px] font-bold ${
+                        selectedShape.noStroke ? "border-[#2a4630] bg-[#2a4630] text-white" : "border-[#d6d0b8] bg-white"
+                      }`}
+                    >
+                      Sin contorno
+                    </button>
+                    <div className="inline-flex items-center gap-1">
+                      {SHAPE_FILL_PALETTE.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => updateSelectedShape({ fillColor: c.hex, stroke: c.hex })}
+                          className={`h-4 w-4 rounded-full border ${c.swatch} ${
+                            (selectedShape.fillColor ?? "#facc15") === c.hex ? "ring-2 ring-sky-400 border-slate-900" : "border-slate-500"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <div className="inline-flex items-center gap-1">
+                      {SHAPE_OPACITY_PRESETS.map((op) => (
+                        <button
+                          key={op.label}
+                          type="button"
+                          onClick={() => updateSelectedShape({ fillOpacity: op.value })}
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            Math.abs((selectedShape.fillOpacity ?? 0.24) - op.value) < 0.05 ? "bg-brand-600 text-white" : "bg-white border border-[#e3dec8]"
+                          }`}
+                        >
+                          {op.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="inline-flex items-center gap-1">
+                      <button type="button" onClick={() => scaleSelectedShapeBy(0.85)} className="h-5 w-5 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"><Minus className="w-2.5 h-2.5" aria-hidden /></button>
+                      {SHAPE_SIZE_PRESETS.map((preset) => (
+                        <button key={preset.id} type="button" onClick={() => setSelectedShapePresetSize(preset.factor)} className="rounded px-1.5 py-0.5 text-[10px] font-bold bg-white border border-[#e3dec8]">
+                          {preset.label}
+                        </button>
+                      ))}
+                      <button type="button" onClick={() => scaleSelectedShapeBy(1.18)} className="h-5 w-5 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"><Plus className="w-2.5 h-2.5" aria-hidden /></button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Tapiz SVG principal */}
+                {drawingOpen && (
+                  <svg
+                    ref={boardSvgRef}
+                    viewBox="0 0 100 62"
+                    onPointerDown={() => {
+                      setSelectedId(null);
+                      setDragTarget(null);
+                    }}
+                    onPointerMove={handlePointerMoveBoard}
+                    onPointerUp={() => setDragTarget(null)}
+                    onPointerLeave={() => setDragTarget(null)}
+                    onWheel={handleWheelBoard}
+                    className="w-full aspect-[16/10] rounded-xl border-2 border-[#1c2b36] bg-[#00a600] touch-none select-none cursor-grab active:cursor-grabbing"
+                    aria-label="Tapiz interactivo de realización de la tarea"
                   >
-                    <Play className="w-3 h-3" aria-hidden />
-                    Alternar fase
-                  </button>
-                </div>
-                <PizarraAnimada
-                  animacion={(animationData ?? compiledDrawingAnimation) as never}
-                  variante="detalle"
-                  equipment={equipment}
-                  taskId={task?.id ?? "draft"}
-                  zoneLabel={fieldZone}
-                />
+                    <defs>
+                      <marker
+                        id="arrow-end-head"
+                        markerWidth={4.2 * markerScale}
+                        markerHeight={4.2 * markerScale}
+                        refX={3.4 * markerScale}
+                        refY={2.1 * markerScale}
+                        orient="auto"
+                      >
+                        <polygon
+                          points={`0 0, ${4.2 * markerScale} ${2.1 * markerScale}, 0 ${4.2 * markerScale}`}
+                          fill="#e8f500"
+                        />
+                      </marker>
+                      <marker
+                        id="arrow-start-head"
+                        markerWidth={4.2 * markerScale}
+                        markerHeight={4.2 * markerScale}
+                        refX={0.8 * markerScale}
+                        refY={2.1 * markerScale}
+                        orient="auto"
+                      >
+                        <polygon
+                          points={`${4.2 * markerScale} 0, 0 ${2.1 * markerScale}, ${4.2 * markerScale} ${4.2 * markerScale}`}
+                          fill="#e8f500"
+                        />
+                      </marker>
+                    </defs>
+
+                    <rect x="0" y="0" width="100" height="62" fill="transparent" />
+                    <FieldBaseLines fieldShape={fieldShape} />
+
+                    {currentFrame.shapes.map((shape) => {
+                      const cy = (shape.y / 100) * 62;
+                      const hScaled = (shape.h / 100) * 62;
+                      const isSel = selectedId === shape.id;
+                      const rot = shape.rotation ?? 0;
+                      const fillHex = shape.fillColor ?? "#facc15";
+                      const fillOpacity = shape.fillOpacity ?? 0.24;
+                      const hideOutline = Boolean(shape.noStroke) && !isSel;
+                      const strokeColor = isSel ? "#38bdf8" : hideOutline ? "none" : (shape.stroke || fillHex);
+
+                      return (
+                        <g key={shape.id} transform={`translate(${shape.x},${cy}) rotate(${rot})`}>
+                          {shape.kind === "circle" ? (
+                            <circle
+                              r={shape.w / 2}
+                              fill={fillHex}
+                              fillOpacity={fillOpacity}
+                              stroke={strokeColor}
+                              strokeWidth={isSel ? "0.65" : "0.75"}
+                              strokeDasharray={isSel && shape.noStroke ? "1.4 1.1" : undefined}
+                              onPointerDown={(e) => {
+                                e.stopPropagation();
+                                setSelectedId(shape.id);
+                                setDragTarget({ type: "shape", id: shape.id });
+                              }}
+                            />
+                          ) : (
+                            <rect
+                              x={-shape.w / 2}
+                              y={-hScaled / 2}
+                              width={shape.w}
+                              height={hScaled}
+                              fill={fillHex}
+                              fillOpacity={fillOpacity}
+                              stroke={strokeColor}
+                              strokeWidth={isSel ? "0.65" : "0.75"}
+                              strokeDasharray={isSel && shape.noStroke ? "1.4 1.1" : undefined}
+                              onPointerDown={(e) => {
+                                e.stopPropagation();
+                                setSelectedId(shape.id);
+                                setDragTarget({ type: "shape", id: shape.id });
+                              }}
+                            />
+                          )}
+                          {isSel && (
+                            <>
+                              <circle
+                                cx={shape.w / 2}
+                                cy={hScaled / 2}
+                                r="1.35"
+                                fill="#38bdf8"
+                                stroke="#0f172a"
+                                strokeWidth="0.25"
+                                onPointerDown={(e) => {
+                                  e.stopPropagation();
+                                  setDragTarget({ type: "shape-scale", id: shape.id, startX: shape.x, startY: cy, baseW: shape.w, baseH: shape.h });
+                                }}
+                              />
+                              <circle
+                                cx={0}
+                                cy={-hScaled / 2 - 2.4}
+                                r="1.35"
+                                fill="#f59e0b"
+                                stroke="#0f172a"
+                                strokeWidth="0.25"
+                                onPointerDown={(e) => {
+                                  e.stopPropagation();
+                                  setDragTarget({ type: "shape-rotate", id: shape.id });
+                                }}
+                              />
+                            </>
+                          )}
+                        </g>
+                      );
+                    })}
+
+                    {currentFrame.arrows.map((ar) => {
+                      const y1 = (ar.y1 / 100) * 62;
+                      const y2 = (ar.y2 / 100) * 62;
+                      const isDashed = ar.style === "dashed";
+                      const hasStart = ar.style === "double" || ar.style === "single-start";
+                      const hasEnd = ar.style === "double" || ar.style === "single-end" || ar.style === "solid" || ar.style === "dashed";
+                      const isSel = selectedId === ar.id;
+                      const strokeW = normalizeEditorStrokeWidth(ar.strokeWidth);
+                      const cx = (ar.x1 + ar.x2) / 2;
+                      const cy = (y1 + y2) / 2;
+                      const halfLen = Math.max(4, Math.hypot(ar.x2 - ar.x1, y2 - y1) / 2);
+
+                      return (
+                        <g key={ar.id}>
+                          <line
+                            x1={ar.x1}
+                            y1={y1}
+                            x2={ar.x2}
+                            y2={y2}
+                            stroke="transparent"
+                            strokeWidth={Math.max(3.2, strokeW * 3.5)}
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              setSelectedId(ar.id);
+                              const pt = toSvgCoords(e.clientX, e.clientY);
+                              setDragTarget({ type: "arrow-move", id: ar.id, lastX: pt.x, lastY: (pt.y / 62) * 100 });
+                            }}
+                          />
+                          <line
+                            x1={ar.x1}
+                            y1={y1}
+                            x2={ar.x2}
+                            y2={y2}
+                            stroke={isSel ? "#38bdf8" : "#e8f500"}
+                            strokeWidth={strokeW}
+                            strokeDasharray={isDashed ? `${strokeW * 2.6} ${strokeW * 1.8}` : undefined}
+                            markerStart={hasStart ? "url(#arrow-start-head)" : undefined}
+                            markerEnd={hasEnd ? "url(#arrow-end-head)" : undefined}
+                            pointerEvents="none"
+                          />
+                          {isSel && (
+                            <>
+                              <circle cx={ar.x1} cy={y1} r="1.35" fill="#e8f500" stroke="#0f172a" strokeWidth="0.22" onPointerDown={(e) => { e.stopPropagation(); setSelectedId(ar.id); setDragTarget({ type: "arrow-start", id: ar.id }); }} />
+                              <circle cx={ar.x2} cy={y2} r="1.35" fill="#38bdf8" stroke="#0f172a" strokeWidth="0.22" onPointerDown={(e) => { e.stopPropagation(); setSelectedId(ar.id); setDragTarget({ type: "arrow-end", id: ar.id }); }} />
+                              <circle cx={cx} cy={cy} r="1.25" fill="#f59e0b" stroke="#0f172a" strokeWidth="0.25" onPointerDown={(e) => { e.stopPropagation(); setSelectedId(ar.id); setDragTarget({ type: "arrow-rotate", id: ar.id, cx, cy, halfLen }); }} />
+                            </>
+                          )}
+                        </g>
+                      );
+                    })}
+
+                    {currentFrame.actors.map((actor) => {
+                      const cy = (actor.y / 100) * 62;
+                      const isSel = selectedId === actor.id;
+                      const scale = actor.scale ?? 1;
+                      return (
+                        <g key={actor.id}>
+                          <g
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              setSelectedId(actor.id);
+                              setDragTarget({ type: "actor", id: actor.id });
+                            }}
+                          >
+                            <ActorGlyph actor={actor} cy={cy} isSelected={isSel} />
+                          </g>
+                          {isSel && (
+                            <>
+                              <circle
+                                cx={actor.x + Math.max(1.2, 2.2 * scale)}
+                                cy={cy + Math.max(1.2, 2.2 * scale)}
+                                r="1.15"
+                                fill="#38bdf8"
+                                stroke="#0f172a"
+                                strokeWidth="0.22"
+                                onPointerDown={(e) => {
+                                  e.stopPropagation();
+                                  setDragTarget({ type: "actor-scale", id: actor.id, startX: actor.x, startY: cy, baseScale: scale });
+                                }}
+                              />
+                              <circle
+                                cx={actor.x}
+                                cy={cy - Math.max(1.8, 3.6 * scale)}
+                                r="1.15"
+                                fill="#f59e0b"
+                                stroke="#0f172a"
+                                strokeWidth="0.22"
+                                onPointerDown={(e) => {
+                                  e.stopPropagation();
+                                  setDragTarget({ type: "actor-rotate", id: actor.id });
+                                }}
+                              />
+                            </>
+                          )}
+                        </g>
+                      );
+                    })}
+                  </svg>
+                )}
               </div>
             </div>
-          </div>
 
-          {errorMsg && (
-            <p className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700">
-              {errorMsg}
-            </p>
-          )}
-        </form>
-      </SheetContent>
-    </Sheet>
+            {errorMsg && (
+              <p className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700">
+                {errorMsg}
+              </p>
+            )}
+          </form>
+        </SheetContent>
+      </Sheet>
+
+      {/* Ventana emergente exclusiva de esta interfaz para ver la animación */}
+      <Dialog open={animationModalOpen} onOpenChange={setAnimationModalOpen}>
+        <DialogContent className="max-w-3xl bg-[#f4f1e6] border-2 border-[#1c2b36]">
+          <DialogHeader className="flex flex-row items-center justify-between gap-2 pr-6">
+            <div>
+              <DialogTitle className="text-base font-black uppercase tracking-tight text-peel">
+                Animación de la tarea
+              </DialogTitle>
+              <DialogDescription className="text-xs text-[#4b6050]">
+                {activeStep === 0 ? "Fase 1" : "Fase 2"} · {fieldZoneLabel(fieldZone)}
+              </DialogDescription>
+            </div>
+            <div className="flex items-center gap-0.5 rounded-lg bg-[#fcfaf3] border border-[#d6d0b8] p-0.5">
+              <button
+                type="button"
+                onClick={() => setActiveStep(0)}
+                className={`rounded px-2.5 py-1 text-[11px] font-bold ${activeStep === 0 ? "bg-brand-600 text-white" : "text-[#3d5844]"}`}
+              >
+                Fase 1
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveStep(1)}
+                className={`rounded px-2.5 py-1 text-[11px] font-bold ${activeStep === 1 ? "bg-brand-600 text-white" : "text-[#3d5844]"}`}
+              >
+                Fase 2
+              </button>
+            </div>
+          </DialogHeader>
+
+          <div className="rounded-xl border border-[#dcd6be] bg-white p-2.5">
+            <PizarraAnimada
+              animacion={(animationData ?? compiledDrawingAnimation) as never}
+              variante="detalle"
+              equipment={equipment}
+              taskId={task?.id ?? "draft"}
+              zoneLabel={fieldZone}
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
