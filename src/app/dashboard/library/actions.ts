@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { db } from "@/lib/db"; // Ajusta esta ruta y el nombre del export a tu cliente Prisma real
+import { prisma } from "@/lib/db";
 
 export type SaveTaskInput = {
   id?: string;
@@ -82,11 +82,11 @@ export async function saveTask(input: SaveTaskInput) {
     };
 
     const saved = input.id
-      ? await db.task.update({
+      ? await prisma.task.update({
           where: { id: input.id },
           data,
         })
-      : await db.task.create({
+      : await prisma.task.create({
           data,
         });
 
@@ -104,7 +104,7 @@ export async function deleteTask(id: string) {
   }
 
   try {
-    await db.task.delete({ where: { id } });
+    await prisma.task.delete({ where: { id } });
     revalidateLibraryPaths();
     return { ok: true as const };
   } catch (error) {
@@ -129,11 +129,11 @@ export async function saveSubTarea(input: SaveSubTareaInput) {
     };
 
     const saved = input.id
-      ? await db.subTarea.update({
+      ? await prisma.subTarea.update({
           where: { id: input.id },
           data,
         })
-      : await db.subTarea.create({
+      : await prisma.subTarea.create({
           data,
         });
 
@@ -151,7 +151,7 @@ export async function deleteSubTarea(id: string) {
   }
 
   try {
-    await db.subTarea.delete({ where: { id } });
+    await prisma.subTarea.delete({ where: { id } });
     revalidateLibraryPaths();
     return { ok: true as const };
   } catch (error) {
