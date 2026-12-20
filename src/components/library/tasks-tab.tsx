@@ -1,29 +1,14 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Clock,
-  Copy,
-  Edit3,
-  Film,
-  Layers,
-  Network,
-  Ruler,
-  ShieldCheck,
-  Users,
-  X,
-} from "lucide-react";
-import {
-  INTENSITY_META,
-  ORIGIN_META,
-  PHASE_META,
-  RELEVANCE_META,
-} from "@/lib/taxonomy";
+import { Copy, Edit3, Film, X } from "lucide-react";
+import { ORIGIN_META } from "@/lib/taxonomy";
 import { taskTipoMeta } from "@/lib/task-taxonomy";
 import { fieldZoneLabel } from "@/lib/field-zone";
 import { seleccionarAnimacion } from "@/lib/animaciones-ejercicio";
 import { PizarraAnimada } from "@/components/library/pizarra-animada";
+import { TaskLeftPanel } from "@/components/library/task-left-panel";
 import { TasksTree, type TreeCreatePreset } from "@/components/library/tasks-tree";
 import { saveTask } from "@/app/dashboard/library/actions";
 import type { LibraryData, TaskCard } from "@/components/library/types";
@@ -63,7 +48,6 @@ export function TaskDetailSheet({
 
   const isCathedralTask = task.clubId === null;
   const origin = isCathedralTask ? ORIGIN_META.cathedral : ORIGIN_META.club;
-  const intensity = INTENSITY_META[task.intensity] ?? INTENSITY_META.MEDIUM;
   const tipoMeta = taskTipoMeta(task.family);
 
   const handleCopyToClub = () => {
@@ -158,153 +142,42 @@ export function TaskDetailSheet({
               <X className="w-4 h-4" aria-hidden />
             </button>
           </div>
-          <SheetDescription className="text-sm text-[#4b6050] pt-1">
-            {task.objective || "Sin objetivo redactado."}
+          <SheetDescription className="sr-only">
+            Ficha de tarea metodológica
           </SheetDescription>
         </SheetHeader>
 
-        <div className="mt-4 space-y-4 max-w-4xl mx-auto">
-          {anim && (
-            <div className="rounded-2xl border border-[#e3dec8] bg-white p-3 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-black uppercase tracking-widest text-[#4b6050] inline-flex items-center gap-1.5">
-                  <Film className="w-3.5 h-3.5 text-brand-600" aria-hidden />
-                  Pizarra y escenificación
-                </p>
-                {task.fieldZoneLabel && (
-                  <span className="rounded-md bg-cream px-2 py-0.5 text-[10px] font-bold text-[#3d5844]">
-                    {fieldZoneLabel(task.fieldZoneLabel)}
-                  </span>
-                )}
-              </div>
-              <PizarraAnimada
-                animacion={anim}
-                variante="detalle"
-                equipment={task.equipment}
-                taskId={task.id}
-                zoneLabel={task.fieldZoneLabel}
-              />
+        <div className="mt-4 space-y-4 max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div className="lg:col-span-5">
+              <TaskLeftPanel task={task} />
             </div>
-          )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            {task.phases.map((p) => {
-              const meta = PHASE_META[p] ?? PHASE_META.OFFENSIVE;
-              return (
-                <span
-                  key={p}
-                  className={`rounded-lg border px-2 py-1 text-xs font-bold ${meta.chip}`}
-                >
-                  {meta.label}
-                </span>
-              );
-            })}
-            <span
-              className={`rounded-lg border px-2 py-1 text-xs font-bold inline-flex items-center gap-1.5 ${intensity.chip}`}
-            >
-              <span className={`w-2 h-2 rounded-full ${intensity.dot}`} aria-hidden />
-              {intensity.label}
-            </span>
-            <span className="rounded-lg bg-cream-dark px-2.5 py-1 text-xs font-bold text-[#3d5844] inline-flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5" aria-hidden /> {task.durationMin}′
-            </span>
-            <span className="rounded-lg bg-cream-dark px-2.5 py-1 text-xs font-bold text-[#3d5844] inline-flex items-center gap-1">
-              <Users className="w-3.5 h-3.5" aria-hidden />
-              {task.playersMin}
-              {task.playersMax ? `–${task.playersMax}` : "+"}
-            </span>
-            {(task.spaceLengthM || task.spaceWidthM) && (
-              <span className="rounded-lg bg-cream-dark px-2.5 py-1 text-xs font-bold text-[#3d5844] inline-flex items-center gap-1">
-                <Ruler className="w-3.5 h-3.5" aria-hidden />
-                {task.spaceLengthM ?? "—"} × {task.spaceWidthM ?? "—"} m
-              </span>
-            )}
+            <div className="lg:col-span-7">
+              {anim && (
+                <div className="rounded-2xl border border-[#e3dec8] bg-white p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-black uppercase tracking-widest text-[#4b6050] inline-flex items-center gap-1.5">
+                      <Film className="w-3.5 h-3.5 text-brand-600" aria-hidden />
+                      Pizarra y escenificación
+                    </p>
+                    {task.fieldZoneLabel && (
+                      <span className="rounded-md bg-cream px-2 py-0.5 text-[10px] font-bold text-[#3d5844]">
+                        {fieldZoneLabel(task.fieldZoneLabel)}
+                      </span>
+                    )}
+                  </div>
+                  <PizarraAnimada
+                    animacion={anim}
+                    variante="detalle"
+                    equipment={task.equipment}
+                    taskId={task.id}
+                    zoneLabel={task.fieldZoneLabel}
+                  />
+                </div>
+              )}
+            </div>
           </div>
-
-          {task.workComments && (
-            <div className="rounded-2xl border border-[#e3dec8] bg-[#f7f4e8] p-3.5 space-y-1">
-              <p className="text-[10px] font-black uppercase tracking-widest text-[#6c8070]">
-                Momento de juego / notas
-              </p>
-              <p className="text-sm text-peel whitespace-pre-line">{task.workComments}</p>
-            </div>
-          )}
-
-          {task.definicionTrabajo && (
-            <div className="rounded-2xl border border-[#e3dec8] bg-[#f7f4e8] p-3.5 space-y-1">
-              <p className="text-[10px] font-black uppercase tracking-widest text-[#6c8070]">
-                Definición del trabajo
-              </p>
-              <p className="text-sm text-peel whitespace-pre-line">{task.definicionTrabajo}</p>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {task.rulesOfProvocation && task.rulesOfProvocation.length > 0 && (
-              <div className="rounded-2xl border border-[#e3dec8] bg-white p-3.5 space-y-1.5">
-                <p className="text-[10px] font-black uppercase tracking-widest text-[#6c8070] inline-flex items-center gap-1">
-                  <Layers className="w-3.5 h-3.5" aria-hidden /> Reglas de provocación
-                </p>
-                <ul className="space-y-1 text-xs font-semibold text-peel">
-                  {task.rulesOfProvocation.map((r, i) => (
-                    <li key={`${r}-${i}`}>• {r}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {task.coachingPoints && task.coachingPoints.length > 0 && (
-              <div className="rounded-2xl border border-[#e3dec8] bg-white p-3.5 space-y-1.5">
-                <p className="text-[10px] font-black uppercase tracking-widest text-[#6c8070] inline-flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5" aria-hidden /> Evaluación del entrenador
-                </p>
-                <ul className="space-y-1 text-xs font-semibold text-peel">
-                  {task.coachingPoints.map((c, i) => (
-                    <li key={`${c}-${i}`}>• {c}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-
-          {task.equipment && task.equipment.length > 0 && (
-            <div className="rounded-2xl border border-[#e3dec8] bg-white p-3.5 space-y-1.5">
-              <p className="text-[10px] font-black uppercase tracking-widest text-[#6c8070]">
-                Herramientas del entrenamiento
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {task.equipment.map((eq) => (
-                  <span
-                    key={eq}
-                    className="rounded-full border border-[#dcd6be] bg-cream px-2.5 py-0.5 text-xs font-bold text-[#2a4630]"
-                  >
-                    {eq}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {task.recipes && task.recipes.length > 0 && (
-            <div className="rounded-2xl border border-[#e3dec8] bg-white p-3.5 space-y-1.5">
-              <p className="text-[10px] font-black uppercase tracking-widest text-[#6c8070] inline-flex items-center gap-1">
-                <Network className="w-3.5 h-3.5 text-[#8a6206]" aria-hidden /> Subprincipios conectados
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {task.recipes.map((r) => {
-                  const rel = RELEVANCE_META[r.relevance] ?? RELEVANCE_META[2];
-                  return (
-                    <span
-                      key={r.subPrincipleId}
-                      className={`rounded-md border px-2 py-0.5 text-xs font-bold ${rel.chip}`}
-                    >
-                      {r.spName}
-                    </span>
-                  );
-                })}
-              </div>
-            </div>
-          )}
 
           {isCathedralTask && !platform && (
             <p className="text-xs font-semibold text-[#6c8070]">
