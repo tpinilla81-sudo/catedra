@@ -1,672 +1,219 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {
-  ChevronDown,
-  ChevronRight,
-  ChevronUp,
-  ListTree,
-  Plus,
-  X,
-} from "lucide-react";
-import { ORIGIN_META } from "@/lib/taxonomy";
-import {
-  PLANIFICACION_METODOLOGICA,
-  TASK_TIPOS,
-  resolveTipoId,
-  type MethodologyNode,
-} from "@/lib/task-taxonomy";
-import type { SubTareaNode, TaskCard } from "@/components/library/types";
+import { ChevronDown, ChevronRight, FolderPlus, Plus } from "lucide-react";
+import { TASK_TIPOS, taskTipoMeta } from "@/lib/task-taxonomy";
+import type { LibraryData, SubTareaNode, TaskCard } from "@/components/library/types";
+import { TaskEditor } from "@/components/library/task-editor";
 
-export function TaskCardItem({
-  task,
-  onOpen,
-}: {
-  task: TaskCard;
-  onOpen: (t: TaskCard) => void;
-}) {
-  const origin = task.clubId === null ? ORIGIN_META.cathedral : ORIGIN_META.club;
+type EditorState =
+  | { mode: "closed" }
+  | { mode: "edit"; task: TaskCard }
+  | {
+      mode: "create";
+      presetTipo: string;
+      presetSubTareaId: string;
+      lockClassification: boolean;
+    };
 
-  return (
-    <button
-      type="button"
-      onClick={() => onOpen(task)}
-      className="w-full rounded-xl border border-cream-border bg-white px-3 py-2 min-h-[42px] text-left flex items-center justify-between gap-2 transition hover:border-brand-500 hover:bg-cream/50 active:scale-[0.995] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
-      aria-label={`Abrir ficha de la tarea ${task.title}`}
-    >
-      <span className="text-sm font-bold text-peel truncate">
-        {task.title}
-      </span>
-      <span className="shrink-0 flex items-center gap-1.5">
-        <span
-          className={`rounded-md border px-1.5 py-0.5 text-[10px] font-black ${origin.chip}`}
-          title={origin.hint}
-        >
-          {origin.label}
-        </span>
-        <ChevronRight className="w-4 h-4 text-[#6c8070]" aria-hidden />
-      </span>
-    </button>
-  );
-}
-
-export type TreeCreatePreset = { tipoId?: string; subTareaId?: string };
-
-type TreeRow = {
-  label: string;
-  hint?: string;
-  count: number;
-  open: boolean;
-  onToggle: () => void;
-  children?: React.ReactNode;
-};
-
-function TreeBranch({
-  row,
-  depth,
-  emphasized,
-  trailing,
-}: {
-  row: TreeRow;
-  depth: number;
-  emphasized?: boolean;
-  trailing?: React.ReactNode;
-}) {
-  return (
-    <div className={depth > 0 ? "ml-3 border-l-2 border-cream-border/70 pl-2.5" : ""}>
-      <div className="flex items-stretch gap-0.5">
-        <button
-          type="button"
-          onClick={row.onToggle}
-          aria-expanded={row.open}
-          title={row.hint}
-          className={`group flex min-w-0 flex-1 items-center gap-2 rounded-2xl px-2.5 py-2 min-h-[44px] text-left transition ${
-            row.open ? "bg-cream-dark/50" : "hover:bg-cream-dark/30"
-          }`}
-        >
-          {row.open ? (
-            <ChevronDown className="w-4 h-4 shrink-0 text-[#6c8070]" aria-hidden />
-          ) : (
-            <ChevronRight className="w-4 h-4 shrink-0 text-[#6c8070]" aria-hidden />
-          )}
-          <span
-            className={`truncate ${
-              emphasized
-                ? "text-[13px] font-black text-[#2a4630]"
-                : "text-sm font-bold text-[#3d5844]"
-            }`}
-          >
-            {row.label}
-          </span>
-          <span
-            className="ml-auto shrink-0 rounded-md bg-white border border-cream-border px-1.5 py-0.5 text-[10px] font-black text-[#3d5844]"
-            aria-label={`${row.count} tareas`}
-          >
-            {row.count}
-          </span>
-        </button>
-        {trailing}
-      </div>
-      {row.open && row.children}
-    </div>
-  );
-}
-
-function SubTareaBranch({
-  st,
-  tareas,
-  depth,
-  open,
-  onToggle,
-  canCreate,
-  onDelete,
-  onCreateTask,
-  onOpenTask,
-}: {
-  st: SubTareaNode;
-  tareas: TaskCard[];
-  depth: number;
-  open: boolean;
-  onToggle: () => void;
-  canCreate: boolean;
-  onDelete?: (id: string) => void;
-  onCreateTask?: (preset?: TreeCreatePreset) => void;
-  onOpenTask: (t: TaskCard) => void;
-}) {
-  return (
-    <div
-      className={depth > 0 ? "ml-3 border-l-2 border-cream-border/70 pl-2.5" : ""}
-      data-testid="tree-subtarea"
-      data-subtarea={st.id}
-    >
-      <div className="flex items-stretch gap-0.5">
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={open}
-          title={st.name}
-          className={`group flex min-w-0 flex-1 items-center gap-2 rounded-2xl px-2.5 py-2 min-h-[44px] text-left transition ${
-            open ? "bg-cream-dark/50" : "hover:bg-cream-dark/30"
-          }`}
-        >
-          {open ? (
-            <ChevronDown className="w-4 h-4 shrink-0 text-[#6c8070]" aria-hidden />
-          ) : (
-            <ChevronRight className="w-4 h-4 shrink-0 text-[#6c8070]" aria-hidden />
-          )}
-          <span className="truncate text-sm font-bold text-[#3d5844]">{st.name}</span>
-          <span
-            className="ml-auto shrink-0 rounded-md bg-white border border-cream-border px-1.5 py-0.5 text-[10px] font-black text-[#3d5844]"
-            aria-label={`${tareas.length} tareas`}
-          >
-            {tareas.length}
-          </span>
-        </button>
-        {canCreate && tareas.length === 0 && onDelete && (
-          <button
-            type="button"
-            onClick={() => onDelete(st.id)}
-            aria-label={`Borrar la sub-tarea ${st.name}`}
-            title="Borrar sub-tarea (solo si está vacía)"
-            className="shrink-0 w-10 rounded-2xl flex items-center justify-center text-[#6c8070] hover:text-[#b4232a] hover:bg-[#c62f32]/10 transition"
-          >
-            <X className="w-4 h-4" aria-hidden />
-          </button>
-        )}
-      </div>
-      {open && (
-        <div className="space-y-1 pt-1 pb-1">
-          {tareas.length > 0 ? (
-            <div className="space-y-1">
-              {tareas.map((t) => (
-                <TaskCardItem key={`${st.id}:${t.id}`} task={t} onOpen={onOpenTask} />
-              ))}
-            </div>
-          ) : (
-            <p className="px-2 py-1 text-[11px] font-semibold text-[#8a9a8d]">
-              Sub-tarea vacía.
-            </p>
-          )}
-          {canCreate && onCreateTask && (
-            <button
-              type="button"
-              onClick={() => onCreateTask({ tipoId: st.family, subTareaId: st.id })}
-              data-testid={`tree-subtarea-nueva-${st.id}`}
-              className="w-full rounded-xl border border-dashed border-brand-500/50 bg-brand-600/5 px-3 py-1.5 min-h-[38px] text-[12px] font-bold text-brand-700 hover:bg-brand-600/10 transition inline-flex items-center justify-center gap-1.5"
-            >
-              <Plus className="w-4 h-4" aria-hidden /> Nueva tarea en {st.name}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function collectLeafIds(node: MethodologyNode): Set<string> {
-  const ids = new Set<string>();
-  const walk = (n: MethodologyNode) => {
-    if (!n.children || n.children.length === 0) {
-      ids.add(n.id);
-      return;
-    }
-    for (const c of n.children) walk(c);
-  };
-  walk(node);
-  return ids;
-}
-
-export function TasksTree({
+export function TaskTree({
   tasks,
-  subTareas = [],
-  onOpenTask,
-  canCreate = false,
-  onCreateTask,
-  onAddSubTarea,
-  onDeleteSubTarea,
+  subTareas,
+  subprinciples,
+  platform = false,
 }: {
   tasks: TaskCard[];
-  subTareas?: SubTareaNode[];
-  onOpenTask: (t: TaskCard) => void;
-  canCreate?: boolean;
-  onCreateTask?: (preset?: TreeCreatePreset) => void;
-  onAddSubTarea?: (tipoId: string, name: string) => Promise<{ ok: boolean; error?: string }>;
-  onDeleteSubTarea?: (id: string) => Promise<{ ok: boolean; error?: string }>;
+  subTareas: SubTareaNode[];
+  subprinciples: LibraryData["subprinciples"];
+  platform?: boolean;
 }) {
-  const methodologyRootMap = useMemo(() => {
-    const m = new Map<string, MethodologyNode>();
-    for (const n of PLANIFICACION_METODOLOGICA) m.set(n.id, n);
-    return m;
-  }, []);
-
-  const { byTipo, bySub } = useMemo(() => {
-    const byTipo = new Map<string, TaskCard[]>();
-    const bySub = new Map<string, TaskCard[]>();
-    for (const t of tasks) {
-      const fam = resolveTipoId(t.family, t.title, t.objective);
-      const list = byTipo.get(fam);
-      if (list) list.push(t);
-      else byTipo.set(fam, [t]);
-      if (t.subTareaId) {
-        const subList = bySub.get(t.subTareaId);
-        if (subList) subList.push(t);
-        else bySub.set(t.subTareaId, [t]);
-      }
-    }
-    return { byTipo, bySub };
-  }, [tasks]);
-
-  const subsByTipo = useMemo(() => {
-    const m = new Map<string, SubTareaNode[]>();
-    for (const st of subTareas) {
-      const list = m.get(st.family);
-      if (list) list.push(st);
-      else m.set(st.family, [st]);
-    }
-    return m;
-  }, [subTareas]);
-
-  const [expanded, setExpanded] = useState<Set<string>>(() => {
-    const init = new Set<string>();
-    for (const tipo of TASK_TIPOS) {
-      if ((byTipo.get(tipo.id)?.length ?? 0) > 0) init.add(`tipo:${tipo.id}`);
-    }
-    return init;
+  const [expandedFamilies, setExpandedFamilies] = useState<Record<string, boolean>>(() => {
+    const map: Record<string, boolean> = {};
+    for (const tipo of TASK_TIPOS) map[tipo.id] = true;
+    return map;
   });
 
-  const toggle = (id: string) =>
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const [localSubTareas, setLocalSubTareas] = useState<SubTareaNode[]>(subTareas);
+  const [creatingSubTareaFor, setCreatingSubTareaFor] = useState<string | null>(null);
+  const [newSubTareaName, setNewSubTareaName] = useState("");
+  const [editorState, setEditorState] = useState<EditorState>({ mode: "closed" });
 
-  const expandAll = () =>
-    setExpanded(() => {
-      const next = new Set<string>();
-      for (const tipo of TASK_TIPOS) {
-        next.add(`tipo:${tipo.id}`);
-        const root = methodologyRootMap.get(tipo.id);
-        for (const child of root?.children ?? []) {
-          next.add(`group:${tipo.id}:${child.id}`);
-        }
-      }
-      for (const st of subTareas) next.add(`sub:${st.id}`);
-      return next;
-    });
-
-  const collapseAll = () => setExpanded(new Set());
-
-  const [addingFor, setAddingFor] = useState<string | null>(null);
-  const [addValue, setAddValue] = useState("");
-  const [addErr, setAddErr] = useState<string | null>(null);
-  const [addBusy, setAddBusy] = useState(false);
-
-  const cancelAdd = () => {
-    setAddingFor(null);
-    setAddValue("");
-    setAddErr(null);
-  };
-
-  const confirmAdd = async (tipoId: string) => {
-    const name = addValue.trim().slice(0, 80);
-    if (name.length < 2) {
-      setAddErr("Escribe el nombre de la sub-tarea (mínimo 2 caracteres).");
-      return;
+  const tasksBySubTarea = useMemo(() => {
+    const map = new Map<string, TaskCard[]>();
+    for (const t of tasks) {
+      if (!t.subTareaId) continue;
+      const list = map.get(t.subTareaId) ?? [];
+      list.push(t);
+      map.set(t.subTareaId, list);
     }
-    if (!onAddSubTarea) return;
-    setAddBusy(true);
-    setAddErr(null);
-    const res = await onAddSubTarea(tipoId, name);
-    setAddBusy(false);
-    if (res.ok) {
-      cancelAdd();
-    } else {
-      setAddErr(res.error ?? "No se pudo guardar la sub-tarea.");
-    }
+    return map;
+  }, [tasks]);
+
+  const toggleFamily = (familyId: string) => {
+    setExpandedFamilies((prev) => ({ ...prev, [familyId]: !(prev[familyId] ?? true) }));
   };
 
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-
-  const open = (id: string) => expanded.has(id);
-
-  const renderMethodologyGroup = (
-    tipoId: string,
-    group: MethodologyNode,
-    tareasTipo: TaskCard[],
-  ) => {
-    const leafIds = collectLeafIds(group);
-    const groupTasks = tareasTipo.filter(
-      (t) =>
-        (t.subTareaId && leafIds.has(t.subTareaId)) ||
-        (Array.isArray(t.nivel3Ids) && t.nivel3Ids.some((id) => leafIds.has(id))),
-    );
-    const groupKey = `group:${tipoId}:${group.id}`;
-
-    return (
-      <TreeBranch
-        key={group.id}
-        depth={1}
-        emphasized={false}
-        row={{
-          label: group.label,
-          count: groupTasks.length,
-          open: open(groupKey),
-          onToggle: () => toggle(groupKey),
-          children: (
-            <div className="space-y-1 pt-1 pb-1">
-              {(group.children ?? []).map((leaf) => {
-                const leafTasks = tareasTipo.filter(
-                  (t) =>
-                    t.subTareaId === leaf.id ||
-                    (Array.isArray(t.nivel3Ids) && t.nivel3Ids.includes(leaf.id)),
-                );
-                const leafKey = `leaf:${tipoId}:${leaf.id}`;
-                const leafOpen = open(leafKey);
-
-                return (
-                  <div
-                    key={leaf.id}
-                    className="ml-3 border-l-2 border-cream-border/70 pl-2.5 space-y-1"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggle(leafKey)}
-                      aria-expanded={leafOpen}
-                      className="w-full flex items-center justify-between gap-2 rounded-xl bg-cream/70 px-2.5 py-1.5 text-left hover:bg-cream transition"
-                    >
-                      <span className="inline-flex items-center gap-1.5 min-w-0">
-                        {leafOpen ? (
-                          <ChevronUp className="w-3.5 h-3.5 shrink-0 text-[#6c8070]" aria-hidden />
-                        ) : (
-                          <ChevronDown className="w-3.5 h-3.5 shrink-0 text-[#6c8070]" aria-hidden />
-                        )}
-                        <span className="text-xs font-bold text-[#3d5844] truncate">
-                          {leaf.label}
-                        </span>
-                      </span>
-                      <span className="shrink-0 rounded-md bg-white border border-cream-border px-1.5 py-0.5 text-[10px] font-black text-[#3d5844]">
-                        {leafTasks.length}
-                      </span>
-                    </button>
-                    {leafOpen && leafTasks.length > 0 && (
-                      <div className="space-y-1 pl-2">
-                        {leafTasks.map((t) => (
-                          <TaskCardItem
-                            key={`${leaf.id}:${t.id}`}
-                            task={t}
-                            onOpen={onOpenTask}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-              {groupTasks.length === 0 && (
-                <p className="px-2.5 py-1 text-[11px] font-semibold text-[#8a9a8d]">
-                  Sin tareas asignadas en este bloque todavía.
-                </p>
-              )}
-            </div>
-          ),
-        }}
-      />
-    );
+  const handleAddSubTarea = (familyId: string) => {
+    const clean = newSubTareaName.trim();
+    if (!clean) return;
+    const node: SubTareaNode = {
+      id: `sub-${familyId}-${Date.now()}`,
+      family: familyId,
+      name: clean,
+    };
+    setLocalSubTareas((prev) => [...prev, node]);
+    setNewSubTareaName("");
+    setCreatingSubTareaFor(null);
+    setExpandedFamilies((prev) => ({ ...prev, [familyId]: true }));
   };
-
-  const renderTipo = (tipo: (typeof TASK_TIPOS)[number], emphasized = true) => {
-    const tareasTipo = byTipo.get(tipo.id) ?? [];
-    const subs = subsByTipo.get(tipo.id) ?? [];
-    const rootNode = methodologyRootMap.get(tipo.id);
-    const hasNestedMethodology = Boolean(
-      rootNode?.children && rootNode.children.length > 0,
-    );
-    const allMethodologyLeafIds = rootNode ? collectLeafIds(rootNode) : new Set<string>();
-    const subIdsVisibles = new Set(subs.map((s) => s.id));
-
-    const directas = tareasTipo.filter((t) => {
-      if (t.subTareaId && subIdsVisibles.has(t.subTareaId)) return false;
-      if (t.subTareaId && allMethodologyLeafIds.has(t.subTareaId)) return false;
-      if (Array.isArray(t.nivel3Ids) && t.nivel3Ids.some((id) => allMethodologyLeafIds.has(id))) {
-        return false;
-      }
-      return true;
-    });
-
-    return (
-      <div key={tipo.id} data-testid="tree-tipo" data-tipo={tipo.id}>
-        <TreeBranch
-          emphasized={emphasized}
-          depth={0}
-          trailing={
-            canCreate ? (
-              <button
-                type="button"
-                data-testid={`tree-tipo-nueva-${tipo.id}`}
-                onClick={() => onCreateTask?.({ tipoId: tipo.id })}
-                aria-label={`Nueva tarea en ${tipo.name}`}
-                title={`Nueva tarea en ${tipo.name}`}
-                className="shrink-0 rounded-2xl border border-brand-500/50 bg-brand-600/10 px-2.5 inline-flex items-center justify-center gap-1 text-[11px] font-black text-brand-700 hover:bg-brand-600/20 transition"
-              >
-                <Plus className="w-4 h-4" aria-hidden />
-                <span aria-hidden className="hidden md:inline">Tarea</span>
-              </button>
-            ) : undefined
-          }
-          row={{
-            label: `${tipo.emoji} ${tipo.name.toUpperCase()}`,
-            hint: tipo.hint,
-            count: tareasTipo.length,
-            open: open(`tipo:${tipo.id}`),
-            onToggle: () => toggle(`tipo:${tipo.id}`),
-            children: (
-              <div className="space-y-1.5 pt-1.5 pb-1">
-                {hasNestedMethodology &&
-                  (rootNode?.children ?? []).map((group) =>
-                    renderMethodologyGroup(tipo.id, group, tareasTipo),
-                  )}
-
-                {subs.map((st) => (
-                  <SubTareaBranch
-                    key={st.id}
-                    st={st}
-                    tareas={bySub.get(st.id) ?? []}
-                    depth={1}
-                    open={open(`sub:${st.id}`)}
-                    onToggle={() => toggle(`sub:${st.id}`)}
-                    canCreate={canCreate}
-                    onDelete={
-                      canCreate && onDeleteSubTarea
-                        ? (id) => setDeletingId(id)
-                        : undefined
-                    }
-                    onCreateTask={onCreateTask}
-                    onOpenTask={onOpenTask}
-                  />
-                ))}
-
-                {directas.length > 0 && (
-                  <div data-testid={`tree-tipo-directas-${tipo.id}`} className="space-y-1">
-                    <p className="px-2.5 pt-1 text-[10px] font-bold uppercase tracking-widest text-[#8a9a8d]">
-                      Sin sub-tarea
-                    </p>
-                    {directas.map((t) => (
-                      <TaskCardItem key={t.id} task={t} onOpen={onOpenTask} />
-                    ))}
-                  </div>
-                )}
-
-                {tareasTipo.length === 0 &&
-                  subs.length === 0 &&
-                  !hasNestedMethodology &&
-                  !canCreate && (
-                    <p className="px-2 py-1.5 text-[11px] font-semibold text-[#8a9a8d]">
-                      Sin tareas todavía — clasifica una desde el editor
-                    </p>
-                  )}
-
-                {canCreate && (
-                  <div className="px-1 pt-1 space-y-1.5">
-                    {addingFor === tipo.id ? (
-                      <div className="space-y-1">
-                        <div className="flex gap-1.5 items-center">
-                          <input
-                            data-testid={`tree-subtarea-input-${tipo.id}`}
-                            value={addValue}
-                            autoFocus
-                            onChange={(e) => setAddValue(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                void confirmAdd(tipo.id);
-                              } else if (e.key === "Escape") {
-                                e.stopPropagation();
-                                cancelAdd();
-                              }
-                            }}
-                            maxLength={80}
-                            placeholder={`Nombre de la sub-tarea en ${tipo.name}…`}
-                            aria-label="Nombre de la nueva sub-tarea"
-                            className="min-h-[40px] flex-1 rounded-xl border border-rose-400/60 bg-white px-3 text-sm font-semibold text-peel placeholder:text-[#8a9a8d] focus:outline-none focus:border-rose-500"
-                          />
-                          <button
-                            type="button"
-                            data-testid={`tree-subtarea-confirm-${tipo.id}`}
-                            onClick={() => void confirmAdd(tipo.id)}
-                            disabled={addBusy}
-                            className="min-h-[40px] shrink-0 rounded-xl bg-brand-600 px-3 text-xs font-black text-white hover:bg-brand transition disabled:opacity-60"
-                          >
-                            Añadir
-                          </button>
-                          <button
-                            type="button"
-                            onClick={cancelAdd}
-                            className="min-h-[40px] shrink-0 rounded-xl border border-cream-border-strong bg-cream px-3 text-xs font-bold text-[#5d7263] hover:text-[#2a4630] transition"
-                          >
-                            Cancelar
-                          </button>
-                        </div>
-                        {addErr && (
-                          <p className="px-1 text-[11px] font-semibold text-rose-700">{addErr}</p>
-                        )}
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        data-testid={`tree-subtarea-add-${tipo.id}`}
-                        onClick={() => {
-                          cancelAdd();
-                          setAddingFor(tipo.id);
-                        }}
-                        className="w-full rounded-2xl border border-dashed border-rose-400/60 bg-rose-500/5 px-3 py-2 min-h-[40px] text-[12px] font-bold text-rose-700 hover:bg-rose-500/10 transition inline-flex items-center justify-center gap-1.5"
-                      >
-                        <Plus className="w-4 h-4" aria-hidden /> Añadir sub-tarea
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            ),
-          }}
-        />
-      </div>
-    );
-  };
-
-  const allOpen = TASK_TIPOS.every((t) => expanded.has(`tipo:${t.id}`));
 
   return (
-    <div data-testid="tasks-tree" className="space-y-2">
-      <div className="flex items-center justify-end gap-2">
-        <button
-          type="button"
-          data-testid="tree-expand-all"
-          onClick={expandAll}
-          aria-pressed={allOpen}
-          className="rounded-full border border-cream-border bg-white px-3 py-1.5 text-xs font-bold text-[#5d7263] hover:text-[#2a4630] min-h-[36px] transition"
-        >
-          Expandir todo
-        </button>
-        <button
-          type="button"
-          data-testid="tree-collapse-all"
-          onClick={collapseAll}
-          aria-pressed={expanded.size === 0}
-          className="rounded-full border border-cream-border bg-white px-3 py-1.5 text-xs font-bold text-[#5d7263] hover:text-[#2a4630] min-h-[36px] transition"
-        >
-          Contraer todo
-        </button>
+    <div className="space-y-3">
+      {/* Sin botón global de "+ Nueva tarea" en la cabecera */}
+      <div className="flex items-center justify-between border-b border-[#1c2b36]/20 pb-2">
+        <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#1c2b36]">
+          Biblioteca de tareas por organización y subtarea
+        </h2>
+        <span className="text-xs font-semibold text-[#4b6050]">
+          {tasks.length} tareas · {localSubTareas.length} subtareas
+        </span>
       </div>
 
-      <div
-        data-testid="tree-root"
-        className="rounded-3xl border-2 border-cream-border bg-white p-3 sm:p-4"
-        aria-label="Tareas de entrenamiento en fútbol"
-      >
-        <div className="flex items-center gap-2.5 px-1 pb-2">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-brand-600/10 text-brand-600">
-            <ListTree className="h-5 w-5" aria-hidden />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[15px] sm:text-base font-black uppercase tracking-tight text-[#2a4630] leading-tight">
-              Tareas de entrenamiento en fútbol
-            </p>
-            <p className="text-[11px] font-semibold text-[#6c8070]" data-testid="tree-root-sub">
-              {tasks.length} tarea{tasks.length === 1 ? "" : "s"} en el catálogo · clasificación
-              oficial: {TASK_TIPOS.length} tipos de tarea → sub-tareas dentro de cada tipo
-            </p>
-          </div>
-        </div>
+      <div className="space-y-2.5">
+        {TASK_TIPOS.map((tipo) => {
+          const meta = taskTipoMeta(tipo.id) ?? tipo;
+          const isOpen = expandedFamilies[tipo.id] ?? true;
+          const familySubTareas = localSubTareas.filter((s) => s.family === tipo.id);
 
-        {TASK_TIPOS.map((tipo) => renderTipo(tipo))}
+          return (
+            <section
+              key={tipo.id}
+              className="rounded-xl border-2 border-[#1c2b36] bg-white overflow-hidden"
+            >
+              {/* Cabecera de organización principal: SOLO añadir subtarea (sin "+ Tarea") */}
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-[#f4f1e6] px-3.5 py-2.5 border-b border-[#1c2b36]/20">
+                <button
+                  type="button"
+                  onClick={() => toggleFamily(tipo.id)}
+                  className="flex items-center gap-2 text-left font-black text-sm text-[#1c2b36]"
+                >
+                  {isOpen ? (
+                    <ChevronDown className="w-4 h-4 shrink-0" aria-hidden />
+                  ) : (
+                    <ChevronRight className="w-4 h-4 shrink-0" aria-hidden />
+                  )}
+                  <span aria-hidden>{meta.emoji}</span>
+                  <span>{meta.name}</span>
+                  <span className="text-[11px] font-semibold text-[#4b6050]">
+                    ({familySubTareas.length} subtareas)
+                  </span>
+                </button>
 
-        {tasks.length === 0 && (
-          <p className="px-2 py-6 text-center text-sm font-semibold text-[#6c8070]">
-            Aún no hay tareas en el catálogo.
-          </p>
-        )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreatingSubTareaFor((prev) => (prev === tipo.id ? null : tipo.id));
+                    setNewSubTareaName("");
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#1c2b36]/40 bg-white px-2.5 py-1 text-xs font-bold text-[#2a4630] hover:bg-[#fcfaf3]"
+                >
+                  <FolderPlus className="w-3.5 h-3.5" aria-hidden />
+                  + Subtarea
+                </button>
+              </div>
+
+              {creatingSubTareaFor === tipo.id && (
+                <div className="flex flex-wrap items-center gap-2 bg-[#fcfaf3] px-3.5 py-2 border-b border-[#e3dec8]">
+                  <input
+                    value={newSubTareaName}
+                    onChange={(e) => setNewSubTareaName(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAddSubTarea(tipo.id))}
+                    placeholder="Nombre de la subtarea (ej. Tarea de ubicación y ocupación espacial)"
+                    className="flex-1 min-w-[220px] rounded-lg border border-[#d6d0b8] bg-white px-3 py-1.5 text-xs font-semibold text-[#1c2b36]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleAddSubTarea(tipo.id)}
+                    className="rounded-lg bg-[#2a4630] px-3 py-1.5 text-xs font-black text-white"
+                  >
+                    Guardar subtarea
+                  </button>
+                </div>
+              )}
+
+              {isOpen && (
+                <div className="divide-y divide-[#e3dec8]">
+                  {familySubTareas.length === 0 ? (
+                    <div className="px-4 py-3 text-xs text-[#6c8070] flex items-center justify-between gap-2">
+                      <span>No hay subtareas en {meta.name}. Añade una subtarea para poder crear tareas.</span>
+                    </div>
+                  ) : (
+                    familySubTareas.map((sub) => {
+                      const subTasks = tasksBySubTarea.get(sub.id) ?? [];
+
+                      return (
+                        <div key={sub.id} className="px-4 py-3 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <p className="text-xs font-black text-[#1c2b36]">{sub.name}</p>
+                              <p className="text-[11px] text-[#6c8070]">{subTasks.length} tareas</p>
+                            </div>
+
+                            {/* ÚNICO lugar con "+ Tarea": dentro de cada subtarea */}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditorState({
+                                  mode: "create",
+                                  presetTipo: tipo.id,
+                                  presetSubTareaId: sub.id,
+                                  lockClassification: true,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2.5 py-1 text-xs font-black text-white hover:bg-brand"
+                            >
+                              <Plus className="w-3.5 h-3.5" aria-hidden />
+                              + Tarea
+                            </button>
+                          </div>
+
+                          {subTasks.length > 0 && (
+                            <ul className="grid grid-cols-1 md:grid-cols-2 gap-1.5 pl-2">
+                              {subTasks.map((t) => (
+                                <li key={t.id}>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditorState({ mode: "edit", task: t })}
+                                    className="w-full text-left rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-3 py-2 text-xs font-bold text-[#1c2b36] hover:border-[#2a4630]"
+                                  >
+                                    {t.title}
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </section>
+          );
+        })}
       </div>
 
-      {deletingId && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4"
-          onClick={() => setDeletingId(null)}
-          role="presentation"
-        >
-          <div
-            className="w-full max-w-sm rounded-3xl border border-cream-border bg-white p-4 space-y-3"
-            onClick={(e) => e.stopPropagation()}
-            data-testid="tree-subtarea-delete-dialog"
-          >
-            <p className="text-sm font-black text-peel">¿Borrar esta sub-tarea?</p>
-            <p className="text-xs text-[#6c8070]">
-              Solo se puede borrar si está vacía (no tiene tareas dentro).
-            </p>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setDeletingId(null)}
-                className="min-h-[44px] flex-1 rounded-2xl border border-cream-border-strong bg-cream text-[#2a4630] font-bold text-sm"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                data-testid="tree-subtarea-delete-confirm"
-                onClick={async () => {
-                  const id = deletingId;
-                  setDeletingId(null);
-                  if (id && onDeleteSubTarea) await onDeleteSubTarea(id);
-                }}
-                className="min-h-[44px] flex-1 rounded-2xl bg-[#c62f32] text-white font-black text-sm hover:bg-[#a81f24] transition"
-              >
-                Borrar
-              </button>
-            </div>
-          </div>
-        </div>
+      {editorState.mode !== "closed" && (
+        <TaskEditor
+          task={editorState.mode === "edit" ? editorState.task : null}
+          presetTipo={editorState.mode === "create" ? editorState.presetTipo : undefined}
+          presetSubTareaId={editorState.mode === "create" ? editorState.presetSubTareaId : undefined}
+          lockClassification={editorState.mode === "create" ? editorState.lockClassification : false}
+          subTareas={localSubTareas}
+          subprinciples={subprinciples}
+          platform={platform}
+          onClose={() => setEditorState({ mode: "closed" })}
+        />
       )}
     </div>
   );
