@@ -142,9 +142,7 @@ export function TaskDetailSheet({
               <X className="w-4 h-4" aria-hidden />
             </button>
           </div>
-          <SheetDescription className="sr-only">
-            Ficha de tarea metodológica
-          </SheetDescription>
+          <SheetDescription className="sr-only">Ficha de tarea metodológica</SheetDescription>
         </SheetHeader>
 
         <div className="mt-4 space-y-4 max-w-6xl mx-auto">
