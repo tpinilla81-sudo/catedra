@@ -19,6 +19,12 @@ export interface PhaseOrganizationDef {
 
 export const PHASE_ORGANIZATIONS: ReadonlyArray<PhaseOrganizationDef> = [
   {
+    phaseKey: "ACTIVATION",
+    label: "Activación",
+    aliases: ["activacion", "calentamiento"],
+    groups: [],
+  },
+  {
     phaseKey: "OFFENSIVE",
     label: "Fase Ofensiva",
     aliases: ["fase_ofensiva", "ofensiva", "ataque"],
@@ -78,27 +84,10 @@ export const PHASE_ORGANIZATIONS: ReadonlyArray<PhaseOrganizationDef> = [
     ],
   },
   {
-    phaseKey: "OFFENSIVE_TRANSITION",
-    label: "Transición Ofensiva",
-    aliases: ["transicion_ofensiva", "contraataque"],
-    groups: [
-      {
-        groupKey: "TRANS_OF_SALIDA",
-        groupLabel: "Primer pase y salida",
-        items: [
-          { id: "tof-primer-pase-vertical", name: "Primer pase vertical tras robo" },
-          { id: "tof-desmarque-ruptura", name: "Desmarques de ruptura a la espalda" },
-        ],
-      },
-      {
-        groupKey: "TRANS_OF_FINALIZACION",
-        groupLabel: "Ataque rápido y finalización",
-        items: [
-          { id: "tof-superioridad-numerica", name: "Conducción y superioridad numérica" },
-          { id: "tof-finalizacion-transicion", name: "Finalización en transición" },
-        ],
-      },
-    ],
+    phaseKey: "DEFENSIVE_TRANSITION",
+    label: "Transición Defensiva",
+    aliases: ["transicion_defensiva", "reaccion_perdida"],
+    groups: [],
   },
   {
     phaseKey: "DEFENSIVE",
@@ -106,59 +95,73 @@ export const PHASE_ORGANIZATIONS: ReadonlyArray<PhaseOrganizationDef> = [
     aliases: ["fase_defensiva", "defensiva", "repliegue"],
     groups: [
       {
-        groupKey: "DEF_BLOQUES",
-        groupLabel: "Organización de bloque y vigilancias",
+        groupKey: "DEF_TAREAS",
+        groupLabel: "Tareas defensivas",
         items: [
-          { id: "def-bloque-alto-presion", name: "Presión alta y orientación del robo" },
-          { id: "def-bloque-medio-bajo", name: "Basculación y compactación de líneas" },
-          { id: "def-vigilancias-ofensivas", name: "Vigilancias defensivas y coberturas" },
-        ],
-      },
-      {
-        groupKey: "DEF_AREA",
-        groupLabel: "Defensa de área y duelos",
-        items: [
-          { id: "def-duelos-1v1", name: "Duelos 1v1 y temporizaciones" },
-          { id: "def-defensa-centro-remate", name: "Defensa del centro lateral y remate" },
+          { id: "def-ocupacion-distribucion-espacial", name: "Tareas de ocupación y distribución espacial defensiva" },
+          { id: "def-relaciones-defensivas", name: "Tareas de establecimiento de relaciones defensivas" },
+          { id: "def-movilidad-basculacion-colectiva", name: "Tareas de movilidad y basculación colectiva" },
+          { id: "def-presion-orientacion", name: "Tareas de presión y orientación defensiva" },
+          { id: "def-proteccion-espacios-porteria", name: "Tareas de protección de espacios y portería" },
+          { id: "def-control-vigilancia-adversario", name: "Tareas de control y vigilancia del adversario" },
+          { id: "def-equilibrio-seguridad", name: "Tareas de equilibrio y seguridad defensiva" },
+          { id: "def-reproduccion-modelo-defensivo", name: "Tareas de reproducción del modelo defensivo" },
         ],
       },
     ],
   },
   {
-    phaseKey: "DEFENSIVE_TRANSITION",
-    label: "Transición Defensiva",
-    aliases: ["transicion_defensiva", "reaccion_perdida"],
+    phaseKey: "OFFENSIVE_TRANSITION",
+    label: "Transición Ofensiva",
+    aliases: ["transicion_ofensiva", "contraataque"],
+    groups: [],
+  },
+  {
+    phaseKey: "RONDOS",
+    label: "Rondos",
+    aliases: ["rondo", "rondos"],
     groups: [
       {
-        groupKey: "TRANS_DEF_REACCION",
-        groupLabel: "Reacción tras pérdida",
+        groupKey: "RONDOS_TIPOS",
+        groupLabel: "Tipos de rondo",
         items: [
-          { id: "tdf-contrapresion-5s", name: "Contrapresión inmediata (regla de 5s)" },
-          { id: "tdf-cierre-carriles", name: "Cierre de carriles centrales y pase interior" },
-          { id: "tdf-repliegue-intensivo", name: "Repliegue intensivo y balance defensivo" },
+          { id: "rondo-basico-tradicional", name: "Rondo básico o tradicional" },
+          { id: "rondo-posicional", name: "Rondo posicional" },
+          { id: "rondo-transicion", name: "Rondo de transición" },
+          { id: "rondo-direccional", name: "Rondo direccional" },
+          { id: "rondo-finalizacion", name: "Rondo con finalización" },
+          { id: "rondo-competitivo", name: "Rondo competitivo" },
+          { id: "rondo-tactico", name: "Rondo táctico" },
         ],
       },
     ],
+  },
+  {
+    phaseKey: "SSG",
+    label: "Tareas en espacios reducidos (SSG)",
+    aliases: ["ssg", "espacios_reducidos"],
+    groups: [],
+  },
+  {
+    phaseKey: "CONDITIONED_GAMES",
+    label: "Partidos condicionados",
+    aliases: ["partidos_condicionados", "juegos_condicionados"],
+    groups: [],
   },
   {
     phaseKey: "SET_PIECE",
-    label: "Balón Parado (ABP)",
+    label: "Tareas para A.B.P.",
     aliases: ["abp", "balon_parado", "estrategia"],
     groups: [
       {
-        groupKey: "ABP_OFENSIVO",
-        groupLabel: "ABP Ofensivo",
+        groupKey: "ABP_ACCIONES",
+        groupLabel: "Acciones a balón parado",
         items: [
-          { id: "abp-corners-ofensivos", name: "Córners ofensivos y bloqueos" },
-          { id: "abp-faltas-laterales-frontales", name: "Faltas laterales y frontales" },
-        ],
-      },
-      {
-        groupKey: "ABP_DEFENSIVO",
-        groupLabel: "ABP Defensivo",
-        items: [
-          { id: "abp-corners-defensivos", name: "Córners defensivos (zona / mixta)" },
-          { id: "abp-faltas-defensivas", name: "Faltas defensivas y barrera" },
+          { id: "abp-saque-esquina", name: "Saque de esquina" },
+          { id: "abp-falta-frontal", name: "Falta frontal" },
+          { id: "abp-falta-escorada", name: "Falta escorada" },
+          { id: "abp-falta-lateral", name: "Falta lateral" },
+          { id: "abp-saque-banda", name: "Saque de banda" },
         ],
       },
     ],
