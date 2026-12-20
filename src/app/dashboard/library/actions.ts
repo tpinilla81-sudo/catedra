@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/db";
+import { db } from "@/lib/db";
 
 export type SaveTaskInput = {
   id?: string;
@@ -82,11 +82,11 @@ export async function saveTask(input: SaveTaskInput) {
     };
 
     const saved = input.id
-      ? await prisma.task.update({
+      ? await db.task.update({
           where: { id: input.id },
           data,
         })
-      : await prisma.task.create({
+      : await db.task.create({
           data,
         });
 
@@ -104,7 +104,7 @@ export async function deleteTask(id: string) {
   }
 
   try {
-    await prisma.task.delete({ where: { id } });
+    await db.task.delete({ where: { id } });
     revalidateLibraryPaths();
     return { ok: true as const };
   } catch (error) {
@@ -129,11 +129,11 @@ export async function saveSubTarea(input: SaveSubTareaInput) {
     };
 
     const saved = input.id
-      ? await prisma.subTarea.update({
+      ? await db.subTarea.update({
           where: { id: input.id },
           data,
         })
-      : await prisma.subTarea.create({
+      : await db.subTarea.create({
           data,
         });
 
@@ -151,7 +151,7 @@ export async function deleteSubTarea(id: string) {
   }
 
   try {
-    await prisma.subTarea.delete({ where: { id } });
+    await db.subTarea.delete({ where: { id } });
     revalidateLibraryPaths();
     return { ok: true as const };
   } catch (error) {
