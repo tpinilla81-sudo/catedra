@@ -536,14 +536,16 @@ function ActorGlyph({
 function SlideFieldBlock({
   label,
   hint,
+  className = "",
   children,
 }: {
   label: string;
   hint?: string;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <div className="border-b border-[#1c2b36] bg-white px-3.5 py-2.5 last:border-b-0">
+    <div className={`border-b border-[#1c2b36] bg-white px-3.5 py-2.5 last:border-b-0 ${className}`}>
       <div className="flex items-baseline justify-between gap-2 mb-1">
         <span className="text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">{label}</span>
         {hint && <span className="text-[10px] text-[#6c8070]">{hint}</span>}
@@ -592,7 +594,7 @@ export function TaskEditor({
   const [spaceLengthM, setSpaceLengthM] = useState(task?.spaceLengthM ? String(task.spaceLengthM) : "");
   const [spaceWidthM, setSpaceWidthM] = useState(task?.spaceWidthM ? String(task.spaceWidthM) : "");
   const [spaceNote, setSpaceNote] = useState(task?.spaceNote ?? "");
-  const [videoUrl, setVideoUrl] = useState(task?.videoUrl ?? "");
+  const [videoUrl] = useState(task?.videoUrl ?? "");
 
   const [teamAPlayers, setTeamAPlayers] = useState(task?.playersMin ?? 10);
   const [teamBPlayers, setTeamBPlayers] = useState(task?.playersMax ?? 10);
@@ -1370,8 +1372,8 @@ export function TaskEditor({
               )}
             </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
-              <div className="xl:col-span-5 border-2 border-[#1c2b36] bg-white overflow-hidden">
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
+              <div className="xl:col-span-5 border-2 border-[#1c2b36] bg-white overflow-hidden flex flex-col">
                 <SlideFieldBlock label="Objetivo">
                   <textarea
                     rows={2}
@@ -1559,18 +1561,18 @@ export function TaskEditor({
                   </div>
                 </SlideFieldBlock>
 
-                <SlideFieldBlock label="Comentarios · Momento de juego">
+                <SlideFieldBlock label="Comentarios · Momento de juego" className="flex-1 flex flex-col">
                   <textarea
                     rows={2}
                     value={workComments}
                     onChange={(e) => setWorkComments(e.target.value)}
                     placeholder="Notas, matices o variaciones de la tarea..."
-                    className="w-full rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1.5 text-xs text-peel focus:outline-none focus:border-brand-600"
+                    className="w-full flex-1 min-h-[84px] resize-none rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1.5 text-xs text-peel focus:outline-none focus:border-brand-600"
                   />
                 </SlideFieldBlock>
               </div>
 
-              <div className="xl:col-span-7 border-2 border-[#1c2b36] bg-white p-2.5 sm:p-3 space-y-2.5">
+              <div className="xl:col-span-7 border-2 border-[#1c2b36] bg-white p-2.5 sm:p-3 flex flex-col gap-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <button
@@ -1860,226 +1862,229 @@ export function TaskEditor({
                 )}
 
                 {drawingOpen && (
-                  <svg
-                    ref={boardSvgRef}
-                    viewBox="0 0 100 62"
-                    onPointerDown={() => {
-                      setSelectedId(null);
-                      setDragTarget(null);
-                    }}
-                    onPointerMove={handlePointerMoveBoard}
-                    onPointerUp={() => setDragTarget(null)}
-                    onPointerLeave={() => setDragTarget(null)}
-                    onWheel={handleWheelBoard}
-                    className="w-full aspect-[16/10] rounded-xl border-2 border-[#1c2b36] bg-[#00a600] touch-none select-none cursor-grab active:cursor-grabbing"
-                    aria-label="Tapiz interactivo de realización de la tarea"
-                  >
-                    <defs>
-                      <marker
-                        id="arrow-end-head"
-                        markerWidth={4.2 * markerScale}
-                        markerHeight={4.2 * markerScale}
-                        refX={3.4 * markerScale}
-                        refY={2.1 * markerScale}
-                        orient="auto"
-                      >
-                        <polygon
-                          points={`0 0, ${4.2 * markerScale} ${2.1 * markerScale}, 0 ${4.2 * markerScale}`}
-                          fill="#e8f500"
-                        />
-                      </marker>
-                      <marker
-                        id="arrow-start-head"
-                        markerWidth={4.2 * markerScale}
-                        markerHeight={4.2 * markerScale}
-                        refX={0.8 * markerScale}
-                        refY={2.1 * markerScale}
-                        orient="auto"
-                      >
-                        <polygon
-                          points={`${4.2 * markerScale} 0, 0 ${2.1 * markerScale}, ${4.2 * markerScale} ${4.2 * markerScale}`}
-                          fill="#e8f500"
-                        />
-                      </marker>
-                    </defs>
+                  <div className="flex-1 min-h-[360px] flex rounded-xl border-2 border-[#1c2b36] bg-[#00a600] overflow-hidden">
+                    <svg
+                      ref={boardSvgRef}
+                      viewBox="0 0 100 62"
+                      preserveAspectRatio="xMidYMid meet"
+                      onPointerDown={() => {
+                        setSelectedId(null);
+                        setDragTarget(null);
+                      }}
+                      onPointerMove={handlePointerMoveBoard}
+                      onPointerUp={() => setDragTarget(null)}
+                      onPointerLeave={() => setDragTarget(null)}
+                      onWheel={handleWheelBoard}
+                      className="w-full h-full touch-none select-none cursor-grab active:cursor-grabbing"
+                      aria-label="Tapiz interactivo de realización de la tarea"
+                    >
+                      <defs>
+                        <marker
+                          id="arrow-end-head"
+                          markerWidth={4.2 * markerScale}
+                          markerHeight={4.2 * markerScale}
+                          refX={3.4 * markerScale}
+                          refY={2.1 * markerScale}
+                          orient="auto"
+                        >
+                          <polygon
+                            points={`0 0, ${4.2 * markerScale} ${2.1 * markerScale}, 0 ${4.2 * markerScale}`}
+                            fill="#e8f500"
+                          />
+                        </marker>
+                        <marker
+                          id="arrow-start-head"
+                          markerWidth={4.2 * markerScale}
+                          markerHeight={4.2 * markerScale}
+                          refX={0.8 * markerScale}
+                          refY={2.1 * markerScale}
+                          orient="auto"
+                        >
+                          <polygon
+                            points={`${4.2 * markerScale} 0, 0 ${2.1 * markerScale}, ${4.2 * markerScale} ${4.2 * markerScale}`}
+                            fill="#e8f500"
+                          />
+                        </marker>
+                      </defs>
 
-                    <rect x="0" y="0" width="100" height="62" fill="transparent" />
-                    <FieldBaseLines fieldShape={fieldShape} />
+                      <rect x="0" y="0" width="100" height="62" fill="transparent" />
+                      <FieldBaseLines fieldShape={fieldShape} />
 
-                    {currentFrame.shapes.map((shape) => {
-                      const cy = (shape.y / 100) * 62;
-                      const hScaled = (shape.h / 100) * 62;
-                      const isSel = selectedId === shape.id;
-                      const rot = shape.rotation ?? 0;
-                      const fillHex = shape.fillColor ?? "#facc15";
-                      const fillOpacity = shape.fillOpacity ?? 0.24;
-                      const hideOutline = Boolean(shape.noStroke) && !isSel;
-                      const strokeColor = isSel ? "#38bdf8" : hideOutline ? "none" : (shape.stroke || fillHex);
+                      {currentFrame.shapes.map((shape) => {
+                        const cy = (shape.y / 100) * 62;
+                        const hScaled = (shape.h / 100) * 62;
+                        const isSel = selectedId === shape.id;
+                        const rot = shape.rotation ?? 0;
+                        const fillHex = shape.fillColor ?? "#facc15";
+                        const fillOpacity = shape.fillOpacity ?? 0.24;
+                        const hideOutline = Boolean(shape.noStroke) && !isSel;
+                        const strokeColor = isSel ? "#38bdf8" : hideOutline ? "none" : (shape.stroke || fillHex);
 
-                      return (
-                        <g key={shape.id} transform={`translate(${shape.x},${cy}) rotate(${rot})`}>
-                          {shape.kind === "circle" ? (
-                            <circle
-                              r={shape.w / 2}
-                              fill={fillHex}
-                              fillOpacity={fillOpacity}
-                              stroke={strokeColor}
-                              strokeWidth={isSel ? "0.65" : "0.75"}
-                              strokeDasharray={isSel && shape.noStroke ? "1.4 1.1" : undefined}
-                              onPointerDown={(e) => {
-                                e.stopPropagation();
-                                setSelectedId(shape.id);
-                                setDragTarget({ type: "shape", id: shape.id });
-                              }}
-                            />
-                          ) : (
-                            <rect
-                              x={-shape.w / 2}
-                              y={-hScaled / 2}
-                              width={shape.w}
-                              height={hScaled}
-                              fill={fillHex}
-                              fillOpacity={fillOpacity}
-                              stroke={strokeColor}
-                              strokeWidth={isSel ? "0.65" : "0.75"}
-                              strokeDasharray={isSel && shape.noStroke ? "1.4 1.1" : undefined}
-                              onPointerDown={(e) => {
-                                e.stopPropagation();
-                                setSelectedId(shape.id);
-                                setDragTarget({ type: "shape", id: shape.id });
-                              }}
-                            />
-                          )}
-                          {isSel && (
-                            <>
+                        return (
+                          <g key={shape.id} transform={`translate(${shape.x},${cy}) rotate(${rot})`}>
+                            {shape.kind === "circle" ? (
                               <circle
-                                cx={shape.w / 2}
-                                cy={hScaled / 2}
-                                r="1.35"
-                                fill="#38bdf8"
-                                stroke="#0f172a"
-                                strokeWidth="0.25"
+                                r={shape.w / 2}
+                                fill={fillHex}
+                                fillOpacity={fillOpacity}
+                                stroke={strokeColor}
+                                strokeWidth={isSel ? "0.65" : "0.75"}
+                                strokeDasharray={isSel && shape.noStroke ? "1.4 1.1" : undefined}
                                 onPointerDown={(e) => {
                                   e.stopPropagation();
-                                  setDragTarget({ type: "shape-scale", id: shape.id, startX: shape.x, startY: cy, baseW: shape.w, baseH: shape.h });
+                                  setSelectedId(shape.id);
+                                  setDragTarget({ type: "shape", id: shape.id });
                                 }}
                               />
-                              <circle
-                                cx={0}
-                                cy={-hScaled / 2 - 2.4}
-                                r="1.35"
-                                fill="#f59e0b"
-                                stroke="#0f172a"
-                                strokeWidth="0.25"
+                            ) : (
+                              <rect
+                                x={-shape.w / 2}
+                                y={-hScaled / 2}
+                                width={shape.w}
+                                height={hScaled}
+                                fill={fillHex}
+                                fillOpacity={fillOpacity}
+                                stroke={strokeColor}
+                                strokeWidth={isSel ? "0.65" : "0.75"}
+                                strokeDasharray={isSel && shape.noStroke ? "1.4 1.1" : undefined}
                                 onPointerDown={(e) => {
                                   e.stopPropagation();
-                                  setDragTarget({ type: "shape-rotate", id: shape.id });
+                                  setSelectedId(shape.id);
+                                  setDragTarget({ type: "shape", id: shape.id });
                                 }}
                               />
-                            </>
-                          )}
-                        </g>
-                      );
-                    })}
-
-                    {currentFrame.arrows.map((ar) => {
-                      const y1 = (ar.y1 / 100) * 62;
-                      const y2 = (ar.y2 / 100) * 62;
-                      const isDashed = ar.style === "dashed";
-                      const hasStart = ar.style === "double" || ar.style === "single-start";
-                      const hasEnd = ar.style === "double" || ar.style === "single-end" || ar.style === "solid" || ar.style === "dashed";
-                      const isSel = selectedId === ar.id;
-                      const strokeW = normalizeEditorStrokeWidth(ar.strokeWidth);
-                      const cx = (ar.x1 + ar.x2) / 2;
-                      const cy = (y1 + y2) / 2;
-                      const halfLen = Math.max(4, Math.hypot(ar.x2 - ar.x1, y2 - y1) / 2);
-
-                      return (
-                        <g key={ar.id}>
-                          <line
-                            x1={ar.x1}
-                            y1={y1}
-                            x2={ar.x2}
-                            y2={y2}
-                            stroke="transparent"
-                            strokeWidth={Math.max(3.2, strokeW * 3.5)}
-                            onPointerDown={(e) => {
-                              e.stopPropagation();
-                              setSelectedId(ar.id);
-                              const pt = toSvgCoords(e.clientX, e.clientY);
-                              setDragTarget({ type: "arrow-move", id: ar.id, lastX: pt.x, lastY: (pt.y / 62) * 100 });
-                            }}
-                          />
-                          <line
-                            x1={ar.x1}
-                            y1={y1}
-                            x2={ar.x2}
-                            y2={y2}
-                            stroke={isSel ? "#38bdf8" : "#e8f500"}
-                            strokeWidth={strokeW}
-                            strokeDasharray={isDashed ? `${strokeW * 2.6} ${strokeW * 1.8}` : undefined}
-                            markerStart={hasStart ? "url(#arrow-start-head)" : undefined}
-                            markerEnd={hasEnd ? "url(#arrow-end-head)" : undefined}
-                            pointerEvents="none"
-                          />
-                          {isSel && (
-                            <>
-                              <circle cx={ar.x1} cy={y1} r="1.35" fill="#e8f500" stroke="#0f172a" strokeWidth="0.22" onPointerDown={(e) => { e.stopPropagation(); setSelectedId(ar.id); setDragTarget({ type: "arrow-start", id: ar.id }); }} />
-                              <circle cx={ar.x2} cy={y2} r="1.35" fill="#38bdf8" stroke="#0f172a" strokeWidth="0.22" onPointerDown={(e) => { e.stopPropagation(); setSelectedId(ar.id); setDragTarget({ type: "arrow-end", id: ar.id }); }} />
-                              <circle cx={cx} cy={cy} r="1.25" fill="#f59e0b" stroke="#0f172a" strokeWidth="0.25" onPointerDown={(e) => { e.stopPropagation(); setSelectedId(ar.id); setDragTarget({ type: "arrow-rotate", id: ar.id, cx, cy, halfLen }); }} />
-                            </>
-                          )}
-                        </g>
-                      );
-                    })}
-
-                    {currentFrame.actors.map((actor) => {
-                      const cy = (actor.y / 100) * 62;
-                      const isSel = selectedId === actor.id;
-                      const scale = actor.scale ?? 1;
-                      return (
-                        <g key={actor.id}>
-                          <g
-                            onPointerDown={(e) => {
-                              e.stopPropagation();
-                              setSelectedId(actor.id);
-                              setDragTarget({ type: "actor", id: actor.id });
-                            }}
-                          >
-                            <ActorGlyph actor={actor} cy={cy} isSelected={isSel} />
+                            )}
+                            {isSel && (
+                              <>
+                                <circle
+                                  cx={shape.w / 2}
+                                  cy={hScaled / 2}
+                                  r="1.35"
+                                  fill="#38bdf8"
+                                  stroke="#0f172a"
+                                  strokeWidth="0.25"
+                                  onPointerDown={(e) => {
+                                    e.stopPropagation();
+                                    setDragTarget({ type: "shape-scale", id: shape.id, startX: shape.x, startY: cy, baseW: shape.w, baseH: shape.h });
+                                  }}
+                                />
+                                <circle
+                                  cx={0}
+                                  cy={-hScaled / 2 - 2.4}
+                                  r="1.35"
+                                  fill="#f59e0b"
+                                  stroke="#0f172a"
+                                  strokeWidth="0.25"
+                                  onPointerDown={(e) => {
+                                    e.stopPropagation();
+                                    setDragTarget({ type: "shape-rotate", id: shape.id });
+                                  }}
+                                />
+                              </>
+                            )}
                           </g>
-                          {isSel && (
-                            <>
-                              <circle
-                                cx={actor.x + Math.max(1.2, 2.2 * scale)}
-                                cy={cy + Math.max(1.2, 2.2 * scale)}
-                                r="1.15"
-                                fill="#38bdf8"
-                                stroke="#0f172a"
-                                strokeWidth="0.22"
-                                onPointerDown={(e) => {
-                                  e.stopPropagation();
-                                  setDragTarget({ type: "actor-scale", id: actor.id, startX: actor.x, startY: cy, baseScale: scale });
-                                }}
-                              />
-                              <circle
-                                cx={actor.x}
-                                cy={cy - Math.max(1.8, 3.6 * scale)}
-                                r="1.15"
-                                fill="#f59e0b"
-                                stroke="#0f172a"
-                                strokeWidth="0.22"
-                                onPointerDown={(e) => {
-                                  e.stopPropagation();
-                                  setDragTarget({ type: "actor-rotate", id: actor.id });
-                                }}
-                              />
-                            </>
-                          )}
-                        </g>
-                      );
-                    })}
-                  </svg>
+                        );
+                      })}
+
+                      {currentFrame.arrows.map((ar) => {
+                        const y1 = (ar.y1 / 100) * 62;
+                        const y2 = (ar.y2 / 100) * 62;
+                        const isDashed = ar.style === "dashed";
+                        const hasStart = ar.style === "double" || ar.style === "single-start";
+                        const hasEnd = ar.style === "double" || ar.style === "single-end" || ar.style === "solid" || ar.style === "dashed";
+                        const isSel = selectedId === ar.id;
+                        const strokeW = normalizeEditorStrokeWidth(ar.strokeWidth);
+                        const cx = (ar.x1 + ar.x2) / 2;
+                        const cy = (y1 + y2) / 2;
+                        const halfLen = Math.max(4, Math.hypot(ar.x2 - ar.x1, y2 - y1) / 2);
+
+                        return (
+                          <g key={ar.id}>
+                            <line
+                              x1={ar.x1}
+                              y1={y1}
+                              x2={ar.x2}
+                              y2={y2}
+                              stroke="transparent"
+                              strokeWidth={Math.max(3.2, strokeW * 3.5)}
+                              onPointerDown={(e) => {
+                                e.stopPropagation();
+                                setSelectedId(ar.id);
+                                const pt = toSvgCoords(e.clientX, e.clientY);
+                                setDragTarget({ type: "arrow-move", id: ar.id, lastX: pt.x, lastY: (pt.y / 62) * 100 });
+                              }}
+                            />
+                            <line
+                              x1={ar.x1}
+                              y1={y1}
+                              x2={ar.x2}
+                              y2={y2}
+                              stroke={isSel ? "#38bdf8" : "#e8f500"}
+                              strokeWidth={strokeW}
+                              strokeDasharray={isDashed ? `${strokeW * 2.6} ${strokeW * 1.8}` : undefined}
+                              markerStart={hasStart ? "url(#arrow-start-head)" : undefined}
+                              markerEnd={hasEnd ? "url(#arrow-end-head)" : undefined}
+                              pointerEvents="none"
+                            />
+                            {isSel && (
+                              <>
+                                <circle cx={ar.x1} cy={y1} r="1.35" fill="#e8f500" stroke="#0f172a" strokeWidth="0.22" onPointerDown={(e) => { e.stopPropagation(); setSelectedId(ar.id); setDragTarget({ type: "arrow-start", id: ar.id }); }} />
+                                <circle cx={ar.x2} cy={y2} r="1.35" fill="#38bdf8" stroke="#0f172a" strokeWidth="0.22" onPointerDown={(e) => { e.stopPropagation(); setSelectedId(ar.id); setDragTarget({ type: "arrow-end", id: ar.id }); }} />
+                                <circle cx={cx} cy={cy} r="1.25" fill="#f59e0b" stroke="#0f172a" strokeWidth="0.25" onPointerDown={(e) => { e.stopPropagation(); setSelectedId(ar.id); setDragTarget({ type: "arrow-rotate", id: ar.id, cx, cy, halfLen }); }} />
+                              </>
+                            )}
+                          </g>
+                        );
+                      })}
+
+                      {currentFrame.actors.map((actor) => {
+                        const cy = (actor.y / 100) * 62;
+                        const isSel = selectedId === actor.id;
+                        const scale = actor.scale ?? 1;
+                        return (
+                          <g key={actor.id}>
+                            <g
+                              onPointerDown={(e) => {
+                                e.stopPropagation();
+                                setSelectedId(actor.id);
+                                setDragTarget({ type: "actor", id: actor.id });
+                              }}
+                            >
+                              <ActorGlyph actor={actor} cy={cy} isSelected={isSel} />
+                            </g>
+                            {isSel && (
+                              <>
+                                <circle
+                                  cx={actor.x + Math.max(1.2, 2.2 * scale)}
+                                  cy={cy + Math.max(1.2, 2.2 * scale)}
+                                  r="1.15"
+                                  fill="#38bdf8"
+                                  stroke="#0f172a"
+                                  strokeWidth="0.22"
+                                  onPointerDown={(e) => {
+                                    e.stopPropagation();
+                                    setDragTarget({ type: "actor-scale", id: actor.id, startX: actor.x, startY: cy, baseScale: scale });
+                                  }}
+                                />
+                                <circle
+                                  cx={actor.x}
+                                  cy={cy - Math.max(1.8, 3.6 * scale)}
+                                  r="1.15"
+                                  fill="#f59e0b"
+                                  stroke="#0f172a"
+                                  strokeWidth="0.22"
+                                  onPointerDown={(e) => {
+                                    e.stopPropagation();
+                                    setDragTarget({ type: "actor-rotate", id: actor.id });
+                                  }}
+                                />
+                              </>
+                            )}
+                          </g>
+                        );
+                      })}
+                    </svg>
+                  </div>
                 )}
               </div>
             </div>
