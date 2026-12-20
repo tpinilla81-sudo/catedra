@@ -25,7 +25,6 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { PizarraAnimada } from "@/components/library/pizarra-animada";
-import { seleccionarAnimacion } from "@/lib/animaciones-ejercicio";
 import { useToast } from "@/hooks/use-toast";
 import {
   ARROW_STYLE_OPTIONS,
@@ -35,6 +34,17 @@ import {
   resolveBoardToolId,
   type ArrowStyleKind,
 } from "@/lib/board-tools";
+import {
+  compileBoardAnimation,
+  extractFramesFromAnimation,
+  normalizeBoardStrokeWidth,
+  type BoardActor,
+  type BoardArrow,
+  type BoardFieldShape,
+  type BoardFrame,
+  type BoardJerseyColor,
+  type BoardKitPattern,
+} from "@/lib/board-animation";
 
 const GAME_PHASES = [
   { id: "OFFENSIVE", label: "Fase Ofensiva" },
@@ -87,11 +97,7 @@ const ACTOR_SCALE_PRESETS = [
   { label: "1×", value: 1 },
 ] as const;
 
-type JerseyColor = "amarillo" | "rojo" | "azul" | "negro" | "blanco" | "verde";
-type KitPattern = "solid" | "stripes";
-type FieldShapeKind = "pitch" | "rect" | "square" | "circle";
-
-const KIT_PALETTE: Record<JerseyColor, { label: string; hex: string; swatch: string; text: string }> = {
+const KIT_PALETTE: Record<BoardJerseyColor, { label: string; hex: string; swatch: string; text: string }> = {
   azul: { label: "Azul", hex: "#1d4ed8", swatch: "bg-blue-600", text: "#ffffff" },
   rojo: { label: "Rojo", hex: "#ef2323", swatch: "bg-red-500", text: "#ffffff" },
   amarillo: { label: "Amarillo", hex: "#facc15", swatch: "bg-yellow-400", text: "#0f172a" },
@@ -117,25 +123,11 @@ const SHAPE_OPACITY_PRESETS = [
 
 function normalizeEditorStrokeWidth(width?: number): number {
   if (typeof width !== "number" || Number.isNaN(width)) {
-    return Math.min(DEFAULT_ARROW_STROKE_WIDTH, 0.55);
+    return Math.min(DEFAULT_ARROW_STROKE_WIDTH, normalizeBoardStrokeWidth(0.55));
   }
-  return Math.min(2.6, Math.max(0.18, Number(width.toFixed(2))));
+  return normalizeBoardStrokeWidth(width);
 }
 
-type BoardActor = {
-  id: string;
-  kind: "propio" | "rival" | "comodin" | "herramienta";
-  label: string;
-  tool?: string;
-  color?: JerseyColor;
-  secondaryColor?: JerseyColor;
-  pattern?: KitPattern;
-  jerseyNumber?: string;
-  x: number;
-  y: number;
-  scale?: number;
-  rotation?: number;
-};
 type BoardShape = {
   id: string;
   kind: "circle" | "square" | "rect";
@@ -149,16 +141,6 @@ type BoardShape = {
   noStroke?: boolean;
   rotation?: number;
 };
-type BoardArrow = {
-  id: string;
-  style: ArrowStyleKind;
-  strokeWidth?: number;
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-};
-type BoardFrame = { step: 0 | 1; actors: BoardActor[]; shapes: BoardShape[]; arrows: BoardArrow[] };
 
 type DragTarget =
   | { type: "actor"; id: string }
@@ -264,7 +246,7 @@ function buildInitialBoardActors(
   return [...list, ...buildToolActors(equipmentCounts, 0)];
 }
 
-function FieldBaseLines({ fieldShape }: { fieldShape: FieldShapeKind }) {
+function FieldBaseLines({ fieldShape }: { fieldShape: BoardFieldShape }) {
   if (fieldShape === "rect" || fieldShape === "square") {
     const insetX = fieldShape === "square" ? 21 : 10;
     const insetY = 9;
@@ -447,9 +429,9 @@ function ActorGlyph({
     );
   }
 
-  const primaryKey: JerseyColor = actor.color ?? "azul";
-  const secondaryKey: JerseyColor = actor.secondaryColor ?? "blanco";
-  const pattern: KitPattern = actor.pattern ?? "solid";
+  const primaryKey: BoardJerseyColor = actor.color ?? "azul";
+  const secondaryKey: BoardJerseyColor = actor.secondaryColor ?? "blanco";
+  const pattern: BoardKitPattern = actor.pattern ?? "solid";
   const dorsal = (actor.jerseyNumber ?? actor.label ?? "").trim().slice(0, 3);
 
   const primaryHex = KIT_PALETTE[primaryKey]?.hex ?? "#1d4ed8";
@@ -655,7 +637,10 @@ export function TaskEditor({
 
   const [fieldZone] = useState(task?.fieldZoneLabel ?? FIELD_ZONE_VALUES[0] ?? "Todo el campo");
   const [diagramUrl] = useState(task?.diagramUrl ?? "");
-  const [fieldShape, setFieldShape] = useState<FieldShapeKind>("rect");
+  const [fieldShape, setFieldShape] = useState<BoardFieldShape>(() => {
+    const anim = task?.animationData as { fieldShape?: BoardFieldShape } | null | undefined;
+    return anim?.fieldShape ?? "rect";
+  });
   const [arrowStyleDraft, setArrowStyleDraft] = useState<ArrowStyleKind>("solid");
   const [arrowStrokeDraft, setArrowStrokeDraft] = useState<number>(0.55);
 
@@ -664,6 +649,7 @@ export function TaskEditor({
   const [activeStep, setActiveStep] = useState<0 | 1>(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dragTarget, setDragTarget] = useState<DragTarget>(null);
+
   const [boardFrames, setBoardFrames] = useState<[BoardFrame, BoardFrame]>(() => {
     const initCounts: Record<string, number> = {};
     for (const tool of initialEquipment) {
@@ -671,7 +657,7 @@ export function TaskEditor({
       initCounts[tool] = id ? BOARD_TOOLS[id].defaultQty : 1;
     }
     const base = buildInitialBoardActors(initCounts, task?.playersMin ?? 10, task?.playersMax ?? 10, "libre");
-    return [
+    const fallback: [BoardFrame, BoardFrame] = [
       { step: 0, actors: base, shapes: [], arrows: [] },
       {
         step: 1,
@@ -688,10 +674,11 @@ export function TaskEditor({
         arrows: [],
       },
     ];
+    return extractFramesFromAnimation(task?.animationData, fallback);
   });
+
   const boardSvgRef = useRef<SVGSVGElement | null>(null);
 
-  const [animationData, setAnimationData] = useState(task?.animationData ?? null);
   const [selectedRecipes] = useState<
     Array<{ subPrincipleId: string; relevance: number; usageNote?: string }>
   >(
@@ -713,53 +700,33 @@ export function TaskEditor({
     [subTareas, subTareaId],
   );
 
-  const compiledDrawingAnimation = useMemo(() => {
-    const base = seleccionarAnimacion({
-      id: task?.id ?? "draft",
-      title: title || "Nueva tarea",
-      objective: objective || "",
-      family: tipoId,
-      phases,
-      equipment,
-      fieldZoneLabel: fieldZone,
-    } as TaskCard);
-
-    const frames = boardFrames.map((frame, idx) => ({
-      label: idx === 0 ? "Fase 1 · Disposición" : "Fase 2 · Evolución",
-      zone: fieldZone,
+  const compiledDrawingAnimation = useMemo(
+    () =>
+      compileBoardAnimation({
+        frames: boardFrames,
+        zoneLabel: fieldZone,
+        fieldShape,
+        equipment,
+        equipmentCounts,
+        spaceLengthM,
+        spaceWidthM,
+        teamAPlayers,
+        teamBPlayers,
+        jokers,
+      }),
+    [
+      boardFrames,
+      fieldZone,
       fieldShape,
-      usePlayerSilhouette: false,
-      dimensions: {
-        lengthM: spaceLengthM ? Number(spaceLengthM) : null,
-        widthM: spaceWidthM ? Number(spaceWidthM) : null,
-      },
-      players: { own: teamAPlayers, rival: teamBPlayers, jokers },
-      actors: frame.actors,
-      shapes: frame.shapes,
-      arrows: frame.arrows.map((ar) => ({
-        ...ar,
-        strokeWidth: normalizeEditorStrokeWidth(ar.strokeWidth),
-      })),
-    }));
-
-    return {
-      ...base,
-      source: "editor-slide-v15",
-      zoneLabel: fieldZone,
-      fieldShape,
-      usePlayerSilhouette: false,
       equipment,
       equipmentCounts,
-      frames,
-    };
-  }, [
-    task?.id, title, objective, tipoId, phases, equipment, equipmentCounts, fieldZone, fieldShape,
-    boardFrames, spaceLengthM, spaceWidthM, teamAPlayers, teamBPlayers, jokers,
-  ]);
-
-  useEffect(() => {
-    setAnimationData(compiledDrawingAnimation);
-  }, [compiledDrawingAnimation]);
+      spaceLengthM,
+      spaceWidthM,
+      teamAPlayers,
+      teamBPlayers,
+      jokers,
+    ],
+  );
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -843,7 +810,13 @@ export function TaskEditor({
       noStroke: false,
       rotation: 0,
     };
-    setBoardFrames((prev) => prev.map((f) => (f.step !== activeStep ? f : { ...f, shapes: [...f.shapes, newShape] })) as [BoardFrame, BoardFrame]);
+    setBoardFrames(
+      (prev) =>
+        prev.map((f) => (f.step !== activeStep ? f : { ...f, shapes: [...f.shapes, newShape] })) as [
+          BoardFrame,
+          BoardFrame,
+        ],
+    );
     setSelectedId(id);
   };
 
@@ -851,78 +824,82 @@ export function TaskEditor({
     patch: Partial<Pick<BoardShape, "fillColor" | "fillOpacity" | "noStroke" | "stroke">>,
   ) => {
     if (!selectedId) return;
-    setBoardFrames((prev) =>
-      prev.map((frame) => {
-        if (frame.step !== activeStep) return frame;
-        return {
-          ...frame,
-          shapes: frame.shapes.map((s) => (s.id === selectedId ? { ...s, ...patch } : s)),
-        };
-      }) as [BoardFrame, BoardFrame],
+    setBoardFrames(
+      (prev) =>
+        prev.map((frame) => {
+          if (frame.step !== activeStep) return frame;
+          return {
+            ...frame,
+            shapes: frame.shapes.map((s) => (s.id === selectedId ? { ...s, ...patch } : s)),
+          };
+        }) as [BoardFrame, BoardFrame],
     );
   };
 
   const scaleSelectedShapeBy = (factor: number) => {
     if (!selectedId) return;
-    setBoardFrames((prev) =>
-      prev.map((frame) => {
-        if (frame.step !== activeStep) return frame;
-        return {
-          ...frame,
-          shapes: frame.shapes.map((s) => {
-            if (s.id !== selectedId) return s;
-            if (s.kind === "circle" || s.kind === "square") {
-              const size = Math.min(54, Math.max(6, s.w * factor));
-              return { ...s, w: size, h: size };
-            }
-            return {
-              ...s,
-              w: Math.min(72, Math.max(8, s.w * factor)),
-              h: Math.min(56, Math.max(6, s.h * factor)),
-            };
-          }),
-        };
-      }) as [BoardFrame, BoardFrame],
+    setBoardFrames(
+      (prev) =>
+        prev.map((frame) => {
+          if (frame.step !== activeStep) return frame;
+          return {
+            ...frame,
+            shapes: frame.shapes.map((s) => {
+              if (s.id !== selectedId) return s;
+              if (s.kind === "circle" || s.kind === "square") {
+                const size = Math.min(54, Math.max(6, s.w * factor));
+                return { ...s, w: size, h: size };
+              }
+              return {
+                ...s,
+                w: Math.min(72, Math.max(8, s.w * factor)),
+                h: Math.min(56, Math.max(6, s.h * factor)),
+              };
+            }),
+          };
+        }) as [BoardFrame, BoardFrame],
     );
   };
 
   const setSelectedShapePresetSize = (factor: number) => {
     if (!selectedId) return;
-    setBoardFrames((prev) =>
-      prev.map((frame) => {
-        if (frame.step !== activeStep) return frame;
-        return {
-          ...frame,
-          shapes: frame.shapes.map((s) => {
-            if (s.id !== selectedId) return s;
-            const baseW = s.kind === "rect" ? 24 : 15;
-            const baseH = s.kind === "rect" ? 14 : 15;
-            if (s.kind === "circle" || s.kind === "square") {
-              const size = Math.min(54, Math.max(6, baseW * factor));
-              return { ...s, w: size, h: size };
-            }
-            return {
-              ...s,
-              w: Math.min(72, Math.max(8, baseW * factor)),
-              h: Math.min(56, Math.max(6, baseH * factor)),
-            };
-          }),
-        };
-      }) as [BoardFrame, BoardFrame],
+    setBoardFrames(
+      (prev) =>
+        prev.map((frame) => {
+          if (frame.step !== activeStep) return frame;
+          return {
+            ...frame,
+            shapes: frame.shapes.map((s) => {
+              if (s.id !== selectedId) return s;
+              const baseW = s.kind === "rect" ? 24 : 15;
+              const baseH = s.kind === "rect" ? 14 : 15;
+              if (s.kind === "circle" || s.kind === "square") {
+                const size = Math.min(54, Math.max(6, baseW * factor));
+                return { ...s, w: size, h: size };
+              }
+              return {
+                ...s,
+                w: Math.min(72, Math.max(8, baseW * factor)),
+                h: Math.min(56, Math.max(6, baseH * factor)),
+              };
+            }),
+          };
+        }) as [BoardFrame, BoardFrame],
     );
   };
 
   const setSelectedActorScale = (nextScale: number) => {
     if (!selectedId) return;
     const clamped = Math.min(2.6, Math.max(0.18, Number(nextScale.toFixed(2))));
-    setBoardFrames((prev) =>
-      prev.map((frame) => {
-        if (frame.step !== activeStep) return frame;
-        return {
-          ...frame,
-          actors: frame.actors.map((a) => (a.id === selectedId ? { ...a, scale: clamped } : a)),
-        };
-      }) as [BoardFrame, BoardFrame],
+    setBoardFrames(
+      (prev) =>
+        prev.map((frame) => {
+          if (frame.step !== activeStep) return frame;
+          return {
+            ...frame,
+            actors: frame.actors.map((a) => (a.id === selectedId ? { ...a, scale: clamped } : a)),
+          };
+        }) as [BoardFrame, BoardFrame],
     );
   };
 
@@ -937,19 +914,26 @@ export function TaskEditor({
       x2: 68,
       y2: 34,
     };
-    setBoardFrames((prev) => prev.map((f) => (f.step !== activeStep ? f : { ...f, arrows: [...f.arrows, newArrow] })) as [BoardFrame, BoardFrame]);
+    setBoardFrames(
+      (prev) =>
+        prev.map((f) => (f.step !== activeStep ? f : { ...f, arrows: [...f.arrows, newArrow] })) as [
+          BoardFrame,
+          BoardFrame,
+        ],
+    );
     setSelectedId(id);
   };
 
   const setSelectedArrowStyle = (style: ArrowStyleKind) => {
     setArrowStyleDraft(style);
     if (!selectedId) return;
-    setBoardFrames((prev) =>
-      prev.map((f) =>
-        f.step !== activeStep
-          ? f
-          : { ...f, arrows: f.arrows.map((ar) => (ar.id === selectedId ? { ...ar, style } : ar)) },
-      ) as [BoardFrame, BoardFrame],
+    setBoardFrames(
+      (prev) =>
+        prev.map((f) =>
+          f.step !== activeStep
+            ? f
+            : { ...f, arrows: f.arrows.map((ar) => (ar.id === selectedId ? { ...ar, style } : ar)) },
+        ) as [BoardFrame, BoardFrame],
     );
   };
 
@@ -957,23 +941,26 @@ export function TaskEditor({
     const normalized = normalizeEditorStrokeWidth(width);
     setArrowStrokeDraft(normalized);
     if (!selectedId) return;
-    setBoardFrames((prev) =>
-      prev.map((f) =>
-        f.step !== activeStep
-          ? f
-          : {
-              ...f,
-              arrows: f.arrows.map((ar) =>
-                ar.id === selectedId ? { ...ar, strokeWidth: normalized } : ar,
-              ),
-            },
-      ) as [BoardFrame, BoardFrame],
+    setBoardFrames(
+      (prev) =>
+        prev.map((f) =>
+          f.step !== activeStep
+            ? f
+            : {
+                ...f,
+                arrows: f.arrows.map((ar) =>
+                  ar.id === selectedId ? { ...ar, strokeWidth: normalized } : ar,
+                ),
+              },
+        ) as [BoardFrame, BoardFrame],
     );
   };
 
-  const addColoredPlayer = (color: JerseyColor) => {
+  const addColoredPlayer = (color: BoardJerseyColor) => {
     const id = `player-${color}-${Date.now()}`;
-    const nextNum = String(boardFrames[activeStep].actors.filter((a) => a.kind !== "herramienta").length + 1);
+    const nextNum = String(
+      boardFrames[activeStep].actors.filter((a) => a.kind !== "herramienta").length + 1,
+    );
     const actor: BoardActor = {
       id,
       kind: color === "rojo" ? "rival" : color === "amarillo" ? "comodin" : "propio",
@@ -987,7 +974,13 @@ export function TaskEditor({
       scale: 1,
       rotation: 0,
     };
-    setBoardFrames((prev) => prev.map((f) => (f.step !== activeStep ? f : { ...f, actors: [...f.actors, actor] })) as [BoardFrame, BoardFrame]);
+    setBoardFrames(
+      (prev) =>
+        prev.map((f) => (f.step !== activeStep ? f : { ...f, actors: [...f.actors, actor] })) as [
+          BoardFrame,
+          BoardFrame,
+        ],
+    );
     setSelectedId(id);
   };
 
@@ -997,43 +990,45 @@ export function TaskEditor({
   ) => {
     if (!selectedId) return;
     const targetKind = boardFrames[activeStep].actors.find((a) => a.id === selectedId)?.kind;
-    setBoardFrames((prev) =>
-      prev.map((frame) => {
-        if (frame.step !== activeStep) return frame;
-        return {
-          ...frame,
-          actors: frame.actors.map((a) => {
-            const match = applyToKind ? a.kind === targetKind : a.id === selectedId;
-            if (!match || a.kind === "herramienta") return a;
-            const nextNumber =
-              patch.jerseyNumber !== undefined && a.id === selectedId
-                ? patch.jerseyNumber
-                : a.jerseyNumber;
-            return {
-              ...a,
-              ...patch,
-              jerseyNumber: nextNumber,
-              label: nextNumber || a.label,
-            };
-          }),
-        };
-      }) as [BoardFrame, BoardFrame],
+    setBoardFrames(
+      (prev) =>
+        prev.map((frame) => {
+          if (frame.step !== activeStep) return frame;
+          return {
+            ...frame,
+            actors: frame.actors.map((a) => {
+              const match = applyToKind ? a.kind === targetKind : a.id === selectedId;
+              if (!match || a.kind === "herramienta") return a;
+              const nextNumber =
+                patch.jerseyNumber !== undefined && a.id === selectedId
+                  ? patch.jerseyNumber
+                  : a.jerseyNumber;
+              return {
+                ...a,
+                ...patch,
+                jerseyNumber: nextNumber,
+                label: nextNumber || a.label,
+              };
+            }),
+          };
+        }) as [BoardFrame, BoardFrame],
     );
   };
 
   const deleteSelectedElement = () => {
     if (!selectedId) return;
-    setBoardFrames((prev) =>
-      prev.map((f) =>
-        f.step !== activeStep
-          ? f
-          : {
-              ...f,
-              actors: f.actors.filter((a) => a.id !== selectedId),
-              shapes: f.shapes.filter((s) => s.id !== selectedId),
-              arrows: f.arrows.filter((ar) => ar.id !== selectedId),
-            },
-      ) as [BoardFrame, BoardFrame],
+    setBoardFrames(
+      (prev) =>
+        prev.map((f) =>
+          f.step !== activeStep
+            ? f
+            : {
+                ...f,
+                actors: f.actors.filter((a) => a.id !== selectedId),
+                shapes: f.shapes.filter((s) => s.id !== selectedId),
+                arrows: f.arrows.filter((ar) => ar.id !== selectedId),
+              },
+        ) as [BoardFrame, BoardFrame],
     );
     setSelectedId(null);
   };
@@ -1041,16 +1036,19 @@ export function TaskEditor({
   const syncPlayersToBoard = () => {
     const fresh = buildInitialBoardActors(equipmentCounts, teamAPlayers, teamBPlayers, jokers);
     setBoardFrames((prev) => [
-      { step: 0, actors: fresh, shapes: prev[0].shapes, arrows: prev[0].arrows },
+      { ...prev[0], step: 0, actors: fresh },
       {
+        ...prev[1],
         step: 1,
         actors: fresh.map((a) =>
           a.kind === "herramienta"
             ? a
-            : { ...a, x: Math.min(92, Math.max(8, a.x + (a.kind === "propio" ? 10 : 6))), y: Math.min(88, Math.max(14, a.y + (a.kind === "propio" ? -8 : 4))) },
+            : {
+                ...a,
+                x: Math.min(92, Math.max(8, a.x + (a.kind === "propio" ? 10 : 6))),
+                y: Math.min(88, Math.max(14, a.y + (a.kind === "propio" ? -8 : 4))),
+              },
         ),
-        shapes: prev[1].shapes,
-        arrows: prev[1].arrows,
       },
     ]);
   };
@@ -1061,114 +1059,133 @@ export function TaskEditor({
     const pctX = Math.min(95, Math.max(5, svgX));
     const pctY = Math.min(94, Math.max(6, (svgY / 62) * 100));
 
-    setBoardFrames((prev) =>
-      prev.map((frame) => {
-        if (frame.step !== activeStep) return frame;
+    setBoardFrames(
+      (prev) =>
+        prev.map((frame) => {
+          if (frame.step !== activeStep) return frame;
 
-        if (dragTarget.type === "actor") {
-          return { ...frame, actors: frame.actors.map((a) => (a.id === dragTarget.id ? { ...a, x: pctX, y: pctY } : a)) };
-        }
-        if (dragTarget.type === "actor-scale") {
-          const delta = (svgX - dragTarget.startX + (dragTarget.startY - svgY)) * 0.06;
-          const nextScale = Math.min(2.6, Math.max(0.18, dragTarget.baseScale + delta));
-          return { ...frame, actors: frame.actors.map((a) => (a.id === dragTarget.id ? { ...a, scale: nextScale } : a)) };
-        }
-        if (dragTarget.type === "actor-rotate") {
-          return {
-            ...frame,
-            actors: frame.actors.map((a) => {
-              if (a.id !== dragTarget.id) return a;
-              const cy = (a.y / 100) * 62;
-              const deg = (Math.atan2(svgY - cy, svgX - a.x) * 180) / Math.PI + 90;
-              return { ...a, rotation: Math.round(deg) };
-            }),
-          };
-        }
+          if (dragTarget.type === "actor") {
+            return {
+              ...frame,
+              actors: frame.actors.map((a) => (a.id === dragTarget.id ? { ...a, x: pctX, y: pctY } : a)),
+            };
+          }
+          if (dragTarget.type === "actor-scale") {
+            const delta = (svgX - dragTarget.startX + (dragTarget.startY - svgY)) * 0.06;
+            const nextScale = Math.min(2.6, Math.max(0.18, dragTarget.baseScale + delta));
+            return {
+              ...frame,
+              actors: frame.actors.map((a) => (a.id === dragTarget.id ? { ...a, scale: nextScale } : a)),
+            };
+          }
+          if (dragTarget.type === "actor-rotate") {
+            return {
+              ...frame,
+              actors: frame.actors.map((a) => {
+                if (a.id !== dragTarget.id) return a;
+                const cy = (a.y / 100) * 62;
+                const deg = (Math.atan2(svgY - cy, svgX - a.x) * 180) / Math.PI + 90;
+                return { ...a, rotation: Math.round(deg) };
+              }),
+            };
+          }
 
-        if (dragTarget.type === "shape") {
-          return { ...frame, shapes: frame.shapes.map((s) => (s.id === dragTarget.id ? { ...s, x: pctX, y: pctY } : s)) };
-        }
-        if (dragTarget.type === "shape-scale") {
-          const dx = Math.max(6, Math.abs(svgX - dragTarget.startX) * 2);
-          const dyNorm = Math.max(5, ((Math.abs(svgY - dragTarget.startY) * 2) / 62) * 100);
-          return {
-            ...frame,
-            shapes: frame.shapes.map((s) => {
-              if (s.id !== dragTarget.id) return s;
-              if (s.kind === "circle") {
-                const radius = Math.min(27, Math.max(3, Math.hypot(svgX - dragTarget.startX, svgY - dragTarget.startY)));
-                const size = radius * 2;
-                return { ...s, w: size, h: size };
-              }
-              if (s.kind === "square") {
-                const size = Math.min(54, Math.max(6, Math.max(dx, dyNorm)));
-                return { ...s, w: size, h: size };
-              }
-              return { ...s, w: Math.min(72, Math.max(8, dx)), h: Math.min(56, Math.max(6, dyNorm)) };
-            }),
-          };
-        }
-        if (dragTarget.type === "shape-rotate") {
-          return {
-            ...frame,
-            shapes: frame.shapes.map((s) => {
-              if (s.id !== dragTarget.id) return s;
-              const cy = (s.y / 100) * 62;
-              const deg = (Math.atan2(svgY - cy, svgX - s.x) * 180) / Math.PI + 90;
-              return { ...s, rotation: Math.round(deg) };
-            }),
-          };
-        }
+          if (dragTarget.type === "shape") {
+            return {
+              ...frame,
+              shapes: frame.shapes.map((s) => (s.id === dragTarget.id ? { ...s, x: pctX, y: pctY } : s)),
+            };
+          }
+          if (dragTarget.type === "shape-scale") {
+            const dx = Math.max(6, Math.abs(svgX - dragTarget.startX) * 2);
+            const dyNorm = Math.max(5, ((Math.abs(svgY - dragTarget.startY) * 2) / 62) * 100);
+            return {
+              ...frame,
+              shapes: frame.shapes.map((s) => {
+                if (s.id !== dragTarget.id) return s;
+                if (s.kind === "circle") {
+                  const radius = Math.min(
+                    27,
+                    Math.max(3, Math.hypot(svgX - dragTarget.startX, svgY - dragTarget.startY)),
+                  );
+                  const size = radius * 2;
+                  return { ...s, w: size, h: size };
+                }
+                if (s.kind === "square") {
+                  const size = Math.min(54, Math.max(6, Math.max(dx, dyNorm)));
+                  return { ...s, w: size, h: size };
+                }
+                return { ...s, w: Math.min(72, Math.max(8, dx)), h: Math.min(56, Math.max(6, dyNorm)) };
+              }),
+            };
+          }
+          if (dragTarget.type === "shape-rotate") {
+            return {
+              ...frame,
+              shapes: frame.shapes.map((s) => {
+                if (s.id !== dragTarget.id) return s;
+                const cy = (s.y / 100) * 62;
+                const deg = (Math.atan2(svgY - cy, svgX - s.x) * 180) / Math.PI + 90;
+                return { ...s, rotation: Math.round(deg) };
+              }),
+            };
+          }
 
-        if (dragTarget.type === "arrow-move") {
-          const dxPct = pctX - dragTarget.lastX;
-          const dyPct = pctY - dragTarget.lastY;
-          dragTarget.lastX = pctX;
-          dragTarget.lastY = pctY;
-          return {
-            ...frame,
-            arrows: frame.arrows.map((ar) =>
-              ar.id === dragTarget.id
-                ? {
-                    ...ar,
-                    x1: Math.min(96, Math.max(4, ar.x1 + dxPct)),
-                    y1: Math.min(96, Math.max(4, ar.y1 + dyPct)),
-                    x2: Math.min(96, Math.max(4, ar.x2 + dxPct)),
-                    y2: Math.min(96, Math.max(4, ar.y2 + dyPct)),
-                  }
-                : ar,
-            ),
-          };
-        }
-        if (dragTarget.type === "arrow-start") {
-          return { ...frame, arrows: frame.arrows.map((ar) => (ar.id === dragTarget.id ? { ...ar, x1: pctX, y1: pctY } : ar)) };
-        }
-        if (dragTarget.type === "arrow-end") {
-          return { ...frame, arrows: frame.arrows.map((ar) => (ar.id === dragTarget.id ? { ...ar, x2: pctX, y2: pctY } : ar)) };
-        }
-        if (dragTarget.type === "arrow-rotate") {
-          const angle = Math.atan2(svgY - dragTarget.cy, svgX - dragTarget.cx);
-          const dx = Math.cos(angle) * dragTarget.halfLen;
-          const dyPct = ((Math.sin(angle) * dragTarget.halfLen) / 62) * 100;
-          const cxPct = (dragTarget.cx / 100) * 100;
-          const cyPct = (dragTarget.cy / 62) * 100;
-          return {
-            ...frame,
-            arrows: frame.arrows.map((ar) =>
-              ar.id === dragTarget.id
-                ? {
-                    ...ar,
-                    x1: Math.min(96, Math.max(4, cxPct - dx)),
-                    y1: Math.min(96, Math.max(4, cyPct - dyPct)),
-                    x2: Math.min(96, Math.max(4, cxPct + dx)),
-                    y2: Math.min(96, Math.max(4, cyPct + dyPct)),
-                  }
-                : ar,
-            ),
-          };
-        }
-        return frame;
-      }) as [BoardFrame, BoardFrame],
+          if (dragTarget.type === "arrow-move") {
+            const dxPct = pctX - dragTarget.lastX;
+            const dyPct = pctY - dragTarget.lastY;
+            dragTarget.lastX = pctX;
+            dragTarget.lastY = pctY;
+            return {
+              ...frame,
+              arrows: frame.arrows.map((ar) =>
+                ar.id === dragTarget.id
+                  ? {
+                      ...ar,
+                      x1: Math.min(96, Math.max(4, ar.x1 + dxPct)),
+                      y1: Math.min(96, Math.max(4, ar.y1 + dyPct)),
+                      x2: Math.min(96, Math.max(4, ar.x2 + dxPct)),
+                      y2: Math.min(96, Math.max(4, ar.y2 + dyPct)),
+                    }
+                  : ar,
+              ),
+            };
+          }
+          if (dragTarget.type === "arrow-start") {
+            return {
+              ...frame,
+              arrows: frame.arrows.map((ar) => (ar.id === dragTarget.id ? { ...ar, x1: pctX, y1: pctY } : ar)),
+            };
+          }
+          if (dragTarget.type === "arrow-end") {
+            return {
+              ...frame,
+              arrows: frame.arrows.map((ar) => (ar.id === dragTarget.id ? { ...ar, x2: pctX, y2: pctY } : ar)),
+            };
+          }
+          if (dragTarget.type === "arrow-rotate") {
+            const angle = Math.atan2(svgY - dragTarget.cy, svgX - dragTarget.cx);
+            const dx = Math.cos(angle) * dragTarget.halfLen;
+            const dyPct = ((Math.sin(angle) * dragTarget.halfLen) / 62) * 100;
+            const cxPct = (dragTarget.cx / 100) * 100;
+            const cyPct = (dragTarget.cy / 62) * 100;
+            return {
+              ...frame,
+              arrows: frame.arrows.map((ar) =>
+                ar.id === dragTarget.id
+                  ? {
+                      ...ar,
+                      x1: Math.min(96, Math.max(4, cxPct - dx)),
+                      y1: Math.min(96, Math.max(4, cyPct - dyPct)),
+                      x2: Math.min(96, Math.max(4, cxPct + dx)),
+                      y2: Math.min(96, Math.max(4, cyPct + dyPct)),
+                    }
+                  : ar,
+              ),
+            };
+          }
+          return frame;
+        }) as [BoardFrame, BoardFrame],
     );
   };
 
@@ -1176,51 +1193,62 @@ export function TaskEditor({
     if (!selectedId) return;
     e.preventDefault();
     const factor = e.deltaY < 0 ? 1.12 : 0.88;
-    setBoardFrames((prev) =>
-      prev.map((frame) => {
-        if (frame.step !== activeStep) return frame;
-        return {
-          ...frame,
-          actors: frame.actors.map((a) =>
-            a.id === selectedId ? { ...a, scale: Math.min(2.6, Math.max(0.18, (a.scale ?? 1) * factor)) } : a,
-          ),
-          shapes: frame.shapes.map((s) => {
-            if (s.id !== selectedId) return s;
-            if (s.kind === "circle" || s.kind === "square") {
-              const size = Math.min(54, Math.max(6, s.w * factor));
-              return { ...s, w: size, h: size };
-            }
-            return {
-              ...s,
-              w: Math.min(72, Math.max(8, s.w * factor)),
-              h: Math.min(56, Math.max(6, s.h * factor)),
-            };
-          }),
-          arrows: frame.arrows.map((ar) => {
-            if (ar.id !== selectedId) return ar;
-            const y1 = (ar.y1 / 100) * 62;
-            const y2 = (ar.y2 / 100) * 62;
-            const cx = (ar.x1 + ar.x2) / 2;
-            const cy = (y1 + y2) / 2;
-            const dx = ((ar.x2 - ar.x1) / 2) * factor;
-            const dy = ((y2 - y1) / 2) * factor;
-            return {
-              ...ar,
-              x1: Math.min(96, Math.max(4, cx - dx)),
-              y1: Math.min(96, Math.max(4, ((cy - dy) / 62) * 100)),
-              x2: Math.min(96, Math.max(4, cx + dx)),
-              y2: Math.min(96, Math.max(4, ((cy + dy) / 62) * 100)),
-            };
-          }),
-        };
-      }) as [BoardFrame, BoardFrame],
+    setBoardFrames(
+      (prev) =>
+        prev.map((frame) => {
+          if (frame.step !== activeStep) return frame;
+          return {
+            ...frame,
+            actors: frame.actors.map((a) =>
+              a.id === selectedId
+                ? { ...a, scale: Math.min(2.6, Math.max(0.18, (a.scale ?? 1) * factor)) }
+                : a,
+            ),
+            shapes: frame.shapes.map((s) => {
+              if (s.id !== selectedId) return s;
+              if (s.kind === "circle" || s.kind === "square") {
+                const size = Math.min(54, Math.max(6, s.w * factor));
+                return { ...s, w: size, h: size };
+              }
+              return {
+                ...s,
+                w: Math.min(72, Math.max(8, s.w * factor)),
+                h: Math.min(56, Math.max(6, s.h * factor)),
+              };
+            }),
+            arrows: frame.arrows.map((ar) => {
+              if (ar.id !== selectedId) return ar;
+              const y1 = (ar.y1 / 100) * 62;
+              const y2 = (ar.y2 / 100) * 62;
+              const cx = (ar.x1 + ar.x2) / 2;
+              const cy = (y1 + y2) / 2;
+              const dx = ((ar.x2 - ar.x1) / 2) * factor;
+              const dy = ((y2 - y1) / 2) * factor;
+              return {
+                ...ar,
+                x1: Math.min(96, Math.max(4, cx - dx)),
+                y1: Math.min(96, Math.max(4, ((cy - dy) / 62) * 100)),
+                x2: Math.min(96, Math.max(4, cx + dx)),
+                y2: Math.min(96, Math.max(4, ((cy + dy) / 62) * 100)),
+              };
+            }),
+          };
+        }) as [BoardFrame, BoardFrame],
     );
   };
 
   const toggleInList = (list: string[], value: string) =>
     list.includes(value) ? list.filter((x) => x !== value) : [...list, value];
-  const addProvocation = () => { if (!provocationDraft.trim()) return; setProvocationRules((p) => [...p, provocationDraft.trim()]); setProvocationDraft(""); };
-  const addCoaching = () => { if (!coachingDraft.trim()) return; setCoachingPoints((p) => [...p, coachingDraft.trim()]); setCoachingDraft(""); };
+  const addProvocation = () => {
+    if (!provocationDraft.trim()) return;
+    setProvocationRules((p) => [...p, provocationDraft.trim()]);
+    setProvocationDraft("");
+  };
+  const addCoaching = () => {
+    if (!coachingDraft.trim()) return;
+    setCoachingPoints((p) => [...p, coachingDraft.trim()]);
+    setCoachingDraft("");
+  };
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -1261,7 +1289,11 @@ export function TaskEditor({
     startTransition(async () => {
       const res = await saveTask(payload as never);
       if (res.ok) {
-        toast({ title: task ? "Tarea actualizada" : "Tarea creada", description: title.trim(), duration: 2200 });
+        toast({
+          title: task ? "Tarea actualizada" : "Tarea creada",
+          description: title.trim(),
+          duration: 2200,
+        });
         router.refresh();
         onClose();
       } else {
@@ -1302,19 +1334,41 @@ export function TaskEditor({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <Button type="button" variant="outline" onClick={onClose} className="rounded-xl border-[#1c2b36]/40 bg-white text-[#2a4630] font-bold">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onClose}
+                className="rounded-xl border-[#1c2b36]/40 bg-white text-[#2a4630] font-bold"
+              >
                 Cancelar
               </Button>
-              <Button type="submit" form="slide-task-form" disabled={busy} className="rounded-xl bg-brand-600 hover:bg-brand text-white font-black px-5">
-                {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : task ? "Guardar cambios" : "Crear tarea"}
+              <Button
+                type="submit"
+                form="slide-task-form"
+                disabled={busy}
+                className="rounded-xl bg-brand-600 hover:bg-brand text-white font-black px-5"
+              >
+                {busy ? (
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden />
+                ) : task ? (
+                  "Guardar cambios"
+                ) : (
+                  "Crear tarea"
+                )}
               </Button>
             </div>
           </SheetHeader>
 
           <form id="slide-task-form" onSubmit={handleSubmit} className="mt-3 space-y-3">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 rounded-xl border-2 border-[#1c2b36] bg-white p-3">
-              <label className={lockClassification && !task ? "lg:col-span-7 block space-y-1" : "lg:col-span-6 block space-y-1"}>
-                <span className="text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Título de la tarea</span>
+              <label
+                className={
+                  lockClassification && !task ? "lg:col-span-7 block space-y-1" : "lg:col-span-6 block space-y-1"
+                }
+              >
+                <span className="text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">
+                  Título de la tarea
+                </span>
                 <input
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
@@ -1336,7 +1390,9 @@ export function TaskEditor({
               ) : (
                 <>
                   <label className="lg:col-span-3 block space-y-1">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Clase / tipo de tarea</span>
+                    <span className="text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">
+                      Clase / tipo de tarea
+                    </span>
                     <select
                       value={tipoId}
                       onChange={(e) => {
@@ -1354,7 +1410,9 @@ export function TaskEditor({
                   </label>
 
                   <label className="lg:col-span-3 block space-y-1">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Sub-tarea</span>
+                    <span className="text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">
+                      Sub-tarea
+                    </span>
                     <select
                       value={subTareaId}
                       onChange={(e) => setSubTareaId(e.target.value)}
@@ -1403,16 +1461,27 @@ export function TaskEditor({
                       placeholder="ej. «robo en 5s = gol vale doble»"
                       className="flex-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1.5 text-xs text-peel focus:outline-none focus:border-brand-600"
                     />
-                    <button type="button" onClick={addProvocation} aria-label="Añadir regla" className="h-8 w-8 rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center text-[#2a4630]">
+                    <button
+                      type="button"
+                      onClick={addProvocation}
+                      aria-label="Añadir regla"
+                      className="h-8 w-8 rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center text-[#2a4630]"
+                    >
                       <Plus className="w-3.5 h-3.5" aria-hidden />
                     </button>
                   </div>
                   {provocationRules.length > 0 && (
                     <ul className="mt-1.5 space-y-1">
                       {provocationRules.map((item, idx) => (
-                        <li key={`${item}-${idx}`} className="flex items-center justify-between gap-2 rounded bg-[#f7f4e8] px-2 py-1 text-[11px] font-semibold text-peel">
+                        <li
+                          key={`${item}-${idx}`}
+                          className="flex items-center justify-between gap-2 rounded bg-[#f7f4e8] px-2 py-1 text-[11px] font-semibold text-peel"
+                        >
                           <span>{item}</span>
-                          <button type="button" onClick={() => setProvocationRules((prev) => prev.filter((_, i) => i !== idx))}>
+                          <button
+                            type="button"
+                            onClick={() => setProvocationRules((prev) => prev.filter((_, i) => i !== idx))}
+                          >
                             <X className="w-3 h-3" aria-hidden />
                           </button>
                         </li>
@@ -1430,16 +1499,27 @@ export function TaskEditor({
                       placeholder="ej. «ángulos de pase > 45°»"
                       className="flex-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1.5 text-xs text-peel focus:outline-none focus:border-brand-600"
                     />
-                    <button type="button" onClick={addCoaching} aria-label="Añadir evaluación" className="h-8 w-8 rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center text-[#2a4630]">
+                    <button
+                      type="button"
+                      onClick={addCoaching}
+                      aria-label="Añadir evaluación"
+                      className="h-8 w-8 rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center text-[#2a4630]"
+                    >
                       <Plus className="w-3.5 h-3.5" aria-hidden />
                     </button>
                   </div>
                   {coachingPoints.length > 0 && (
                     <ul className="mt-1.5 space-y-1">
                       {coachingPoints.map((item, idx) => (
-                        <li key={`${item}-${idx}`} className="flex items-center justify-between gap-2 rounded bg-[#f7f4e8] px-2 py-1 text-[11px] font-semibold text-peel">
+                        <li
+                          key={`${item}-${idx}`}
+                          className="flex items-center justify-between gap-2 rounded bg-[#f7f4e8] px-2 py-1 text-[11px] font-semibold text-peel"
+                        >
                           <span>{item}</span>
-                          <button type="button" onClick={() => setCoachingPoints((prev) => prev.filter((_, i) => i !== idx))}>
+                          <button
+                            type="button"
+                            onClick={() => setCoachingPoints((prev) => prev.filter((_, i) => i !== idx))}
+                          >
                             <X className="w-3 h-3" aria-hidden />
                           </button>
                         </li>
@@ -1450,7 +1530,9 @@ export function TaskEditor({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 border-b border-[#1c2b36]">
                   <div className="p-2.5 border-b sm:border-b-0 sm:border-r border-[#1c2b36] space-y-1.5">
-                    <span className="block text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Espacio</span>
+                    <span className="block text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">
+                      Espacio
+                    </span>
                     <div className="grid grid-cols-2 gap-1">
                       <input
                         type="number"
@@ -1478,11 +1560,25 @@ export function TaskEditor({
                   </div>
 
                   <div className="p-2.5 border-b sm:border-b-0 sm:border-r border-[#1c2b36] space-y-1.5">
-                    <span className="block text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Tiempo</span>
+                    <span className="block text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">
+                      Tiempo
+                    </span>
                     <div className="flex items-center justify-between gap-1">
-                      <button type="button" onClick={() => setDurationMin((v) => Math.max(5, v - 5))} className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"><Minus className="w-3 h-3" aria-hidden /></button>
+                      <button
+                        type="button"
+                        onClick={() => setDurationMin((v) => Math.max(5, v - 5))}
+                        className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"
+                      >
+                        <Minus className="w-3 h-3" aria-hidden />
+                      </button>
                       <span className="text-xs font-black text-peel">{durationMin}′</span>
-                      <button type="button" onClick={() => setDurationMin((v) => Math.min(120, v + 5))} className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"><Plus className="w-3 h-3" aria-hidden /></button>
+                      <button
+                        type="button"
+                        onClick={() => setDurationMin((v) => Math.min(120, v + 5))}
+                        className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"
+                      >
+                        <Plus className="w-3 h-3" aria-hidden />
+                      </button>
                     </div>
                     <input
                       value={repetitions}
@@ -1493,15 +1589,33 @@ export function TaskEditor({
                   </div>
 
                   <div className="p-2.5 space-y-1.5">
-                    <span className="block text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Jugadores</span>
+                    <span className="block text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">
+                      Jugadores
+                    </span>
                     <div className="flex items-center justify-between gap-1">
-                      <button type="button" onClick={() => setTeamAPlayers((v) => Math.max(1, v - 1))} className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"><Minus className="w-3 h-3" aria-hidden /></button>
-                      <span className="text-[11px] font-black">{teamAPlayers}v{teamBPlayers}</span>
-                      <button type="button" onClick={() => setTeamBPlayers((v) => Math.min(22, v + 1))} className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"><Plus className="w-3 h-3" aria-hidden /></button>
+                      <button
+                        type="button"
+                        onClick={() => setTeamAPlayers((v) => Math.max(1, v - 1))}
+                        className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"
+                      >
+                        <Minus className="w-3 h-3" aria-hidden />
+                      </button>
+                      <span className="text-[11px] font-black">
+                        {teamAPlayers}v{teamBPlayers}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setTeamBPlayers((v) => Math.min(22, v + 1))}
+                        className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"
+                      >
+                        <Plus className="w-3 h-3" aria-hidden />
+                      </button>
                     </div>
                     <button
                       type="button"
-                      onClick={() => setJokers((prev) => (prev === "libre" ? 1 : prev >= 6 ? "libre" : prev + 1))}
+                      onClick={() =>
+                        setJokers((prev) => (prev === "libre" ? 1 : prev >= 6 ? "libre" : prev + 1))
+                      }
                       className="w-full rounded border border-[#d6d0b8] bg-[#f7f4e8] px-1.5 py-1 text-[10px] font-black text-[#2a4630]"
                     >
                       Comodines: {jokers === "libre" ? "libre" : jokers}
@@ -1519,7 +1633,9 @@ export function TaskEditor({
                           type="button"
                           onClick={() => setPhases((prev) => toggleInList(prev, gp.id))}
                           className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${
-                            active ? "border-brand-600 bg-brand-600 text-white" : "border-[#e3dec8] bg-[#fcfaf3] text-[#2a4630]"
+                            active
+                              ? "border-brand-600 bg-brand-600 text-white"
+                              : "border-[#e3dec8] bg-[#fcfaf3] text-[#2a4630]"
                           }`}
                         >
                           {gp.label}
@@ -1551,7 +1667,9 @@ export function TaskEditor({
                           type="button"
                           onClick={() => setEtapasFormacion((prev) => toggleInList(prev, stage))}
                           className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${
-                            active ? "border-[#2a4630] bg-[#2a4630] text-white" : "border-[#e3dec8] bg-[#fcfaf3] text-[#3d5844]"
+                            active
+                              ? "border-[#2a4630] bg-[#2a4630] text-white"
+                              : "border-[#e3dec8] bg-[#fcfaf3] text-[#3d5844]"
                           }`}
                         >
                           {stage.split(" (")[0]}
@@ -1606,7 +1724,7 @@ export function TaskEditor({
                           { id: "square", label: "Cuad." },
                           { id: "circle", label: "Circ." },
                           { id: "pitch", label: "Campo" },
-                        ] as Array<{ id: FieldShapeKind; label: string }>
+                        ] as Array<{ id: BoardFieldShape; label: string }>
                       ).map((shapeOpt) => (
                         <button
                           key={shapeOpt.id}
@@ -1624,41 +1742,73 @@ export function TaskEditor({
 
                   <div className="flex items-center gap-1">
                     <div className="flex items-center gap-0.5 rounded-lg bg-[#f7f4e8] border border-[#d6d0b8] p-0.5">
-                      <button type="button" onClick={() => setActiveStep(0)} className={`rounded px-2.5 py-1 text-[11px] font-bold ${activeStep === 0 ? "bg-brand-600 text-white" : "text-[#3d5844]"}`}>
+                      <button
+                        type="button"
+                        onClick={() => setActiveStep(0)}
+                        className={`rounded px-2.5 py-1 text-[11px] font-bold ${
+                          activeStep === 0 ? "bg-brand-600 text-white" : "text-[#3d5844]"
+                        }`}
+                      >
                         Fase 1
                       </button>
-                      <button type="button" onClick={() => setActiveStep(1)} className={`rounded px-2.5 py-1 text-[11px] font-bold ${activeStep === 1 ? "bg-brand-600 text-white" : "text-[#3d5844]"}`}>
+                      <button
+                        type="button"
+                        onClick={() => setActiveStep(1)}
+                        className={`rounded px-2.5 py-1 text-[11px] font-bold ${
+                          activeStep === 1 ? "bg-brand-600 text-white" : "text-[#3d5844]"
+                        }`}
+                      >
                         Fase 2
                       </button>
                     </div>
-                    <button type="button" onClick={() => setDrawingOpen((v) => !v)} className="rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] px-2.5 py-1 text-[11px] font-bold text-[#2a4630]">
+                    <button
+                      type="button"
+                      onClick={() => setDrawingOpen((v) => !v)}
+                      className="rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] px-2.5 py-1 text-[11px] font-bold text-[#2a4630]"
+                    >
                       {drawingOpen ? "Ocultar" : "Ver"}
                     </button>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] p-1.5">
-                  {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as JerseyColor[]).map((col) => (
-                    <button
-                      key={col}
-                      type="button"
-                      onClick={() => addColoredPlayer(col)}
-                      className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1"
-                    >
-                      <span className={`w-2.5 h-2.5 rounded-full border border-slate-500 ${KIT_PALETTE[col].swatch}`} />
-                      {KIT_PALETTE[col].label}
-                    </button>
-                  ))}
+                  {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as BoardJerseyColor[]).map(
+                    (col) => (
+                      <button
+                        key={col}
+                        type="button"
+                        onClick={() => addColoredPlayer(col)}
+                        className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1"
+                      >
+                        <span
+                          className={`w-2.5 h-2.5 rounded-full border border-slate-500 ${KIT_PALETTE[col].swatch}`}
+                        />
+                        {KIT_PALETTE[col].label}
+                      </button>
+                    ),
+                  )}
 
-                  <button type="button" onClick={() => addShape("circle")} className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => addShape("circle")}
+                    className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1"
+                  >
                     <Circle className="w-3 h-3" aria-hidden />
                     Círculo
                   </button>
-                  <button type="button" onClick={() => addShape("square")} className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => addShape("square")}
+                    className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1"
+                  >
                     <Square className="w-3 h-3" aria-hidden />
                     Cuadrado
                   </button>
-                  <button type="button" onClick={() => addShape("rect")} className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => addShape("rect")}
+                    className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1"
+                  >
                     <RectangleHorizontal className="w-3 h-3" aria-hidden />
                     Rect.
                   </button>
@@ -1671,7 +1821,9 @@ export function TaskEditor({
                         type="button"
                         onClick={() => setSelectedArrowStyle(opt.id)}
                         className={`rounded-md px-2 py-1 text-[10px] font-bold ${
-                          active ? "bg-[#2a4630] text-white" : "bg-white border border-[#d6d0b8] text-[#3d5844]"
+                          active
+                            ? "bg-[#2a4630] text-white"
+                            : "bg-white border border-[#d6d0b8] text-[#3d5844]"
                         }`}
                       >
                         {opt.label}
@@ -1680,20 +1832,36 @@ export function TaskEditor({
                   })}
 
                   <div className="flex items-center gap-0.5">
-                    <button type="button" onClick={() => setSelectedArrowStroke(activeArrowStroke - 0.14)} aria-label="Reducir grosor" className="h-6 w-6 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"><Minus className="w-3 h-3" aria-hidden /></button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedArrowStroke(activeArrowStroke - 0.14)}
+                      aria-label="Reducir grosor"
+                      className="h-6 w-6 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"
+                    >
+                      <Minus className="w-3 h-3" aria-hidden />
+                    </button>
                     {ARROW_STROKE_PRESETS.map((w) => (
                       <button
                         key={w}
                         type="button"
                         onClick={() => setSelectedArrowStroke(w)}
                         className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                          Math.abs(activeArrowStroke - w) < 0.08 ? "bg-brand-600 text-white" : "bg-white border border-[#e3dec8] text-[#3d5844]"
+                          Math.abs(activeArrowStroke - w) < 0.08
+                            ? "bg-brand-600 text-white"
+                            : "bg-white border border-[#e3dec8] text-[#3d5844]"
                         }`}
                       >
                         {STROKE_LABELS[w] ?? w.toFixed(2)}
                       </button>
                     ))}
-                    <button type="button" onClick={() => setSelectedArrowStroke(activeArrowStroke + 0.18)} aria-label="Aumentar grosor" className="h-6 w-6 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"><Plus className="w-3 h-3" aria-hidden /></button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedArrowStroke(activeArrowStroke + 0.18)}
+                      aria-label="Aumentar grosor"
+                      className="h-6 w-6 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"
+                    >
+                      <Plus className="w-3 h-3" aria-hidden />
+                    </button>
                   </div>
 
                   <button
@@ -1706,7 +1874,11 @@ export function TaskEditor({
                   </button>
 
                   {selectedId && (
-                    <button type="button" onClick={deleteSelectedElement} className="rounded-md border border-rose-300 bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700 inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={deleteSelectedElement}
+                      className="rounded-md border border-rose-300 bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700 inline-flex items-center gap-1"
+                    >
                       <Trash2 className="w-3 h-3" aria-hidden />
                       Quitar
                     </button>
@@ -1714,7 +1886,9 @@ export function TaskEditor({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2 py-1.5">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-[#4b6050] mr-1">Material:</span>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[#4b6050] mr-1">
+                    Material:
+                  </span>
                   {TRAINING_TOOLS.map((tool) => {
                     const qty = equipmentCounts[tool] ?? 0;
                     if (qty === 0) {
@@ -1731,12 +1905,27 @@ export function TaskEditor({
                       );
                     }
                     return (
-                      <div key={tool} className="rounded-md bg-brand-600 text-white px-1.5 py-0.5 text-[10px] font-bold inline-flex items-center gap-1">
+                      <div
+                        key={tool}
+                        className="rounded-md bg-brand-600 text-white px-1.5 py-0.5 text-[10px] font-bold inline-flex items-center gap-1"
+                      >
                         <ToolPreviewIcon tool={tool} size={16} />
                         <span>{tool}</span>
-                        <button type="button" onClick={() => changeToolQty(tool, -1)} className="h-4 w-4 rounded bg-white/20 flex items-center justify-center"><Minus className="w-2.5 h-2.5" aria-hidden /></button>
+                        <button
+                          type="button"
+                          onClick={() => changeToolQty(tool, -1)}
+                          className="h-4 w-4 rounded bg-white/20 flex items-center justify-center"
+                        >
+                          <Minus className="w-2.5 h-2.5" aria-hidden />
+                        </button>
                         <span className="font-black">{qty}</span>
-                        <button type="button" onClick={() => changeToolQty(tool, 1)} className="h-4 w-4 rounded bg-white/20 flex items-center justify-center"><Plus className="w-2.5 h-2.5" aria-hidden /></button>
+                        <button
+                          type="button"
+                          onClick={() => changeToolQty(tool, 1)}
+                          className="h-4 w-4 rounded bg-white/20 flex items-center justify-center"
+                        >
+                          <Plus className="w-2.5 h-2.5" aria-hidden />
+                        </button>
                       </div>
                     );
                   })}
@@ -1746,13 +1935,15 @@ export function TaskEditor({
                   <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-2.5 py-1.5 text-[11px] font-bold text-[#2a4630]">
                     <span>Ficha ({selectedPlayerActor.kind}):</span>
                     <div className="inline-flex rounded border border-[#d6d0b8] overflow-hidden">
-                      {(["solid", "stripes"] as KitPattern[]).map((pat) => (
+                      {(["solid", "stripes"] as BoardKitPattern[]).map((pat) => (
                         <button
                           key={pat}
                           type="button"
                           onClick={() => updateSelectedActorKit({ pattern: pat })}
                           className={`px-2 py-0.5 text-[10px] font-bold ${
-                            (selectedPlayerActor.pattern ?? "solid") === pat ? "bg-[#2a4630] text-white" : "bg-white text-[#3d5844]"
+                            (selectedPlayerActor.pattern ?? "solid") === pat
+                              ? "bg-[#2a4630] text-white"
+                              : "bg-white text-[#3d5844]"
                           }`}
                         >
                           {pat === "solid" ? "Completa" : "A rayas"}
@@ -1760,30 +1951,38 @@ export function TaskEditor({
                       ))}
                     </div>
                     <div className="inline-flex items-center gap-1">
-                      {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as JerseyColor[]).map((col) => (
-                        <button
-                          key={col}
-                          type="button"
-                          onClick={() => updateSelectedActorKit({ color: col })}
-                          className={`h-4 w-4 rounded-full border ${KIT_PALETTE[col].swatch} ${
-                            (selectedPlayerActor.color ?? "azul") === col ? "ring-2 ring-sky-400 border-slate-900" : "border-slate-500"
-                          }`}
-                        />
-                      ))}
+                      {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as BoardJerseyColor[]).map(
+                        (col) => (
+                          <button
+                            key={col}
+                            type="button"
+                            onClick={() => updateSelectedActorKit({ color: col })}
+                            className={`h-4 w-4 rounded-full border ${KIT_PALETTE[col].swatch} ${
+                              (selectedPlayerActor.color ?? "azul") === col
+                                ? "ring-2 ring-sky-400 border-slate-900"
+                                : "border-slate-500"
+                            }`}
+                          />
+                        ),
+                      )}
                     </div>
                     {(selectedPlayerActor.pattern ?? "solid") === "stripes" && (
                       <div className="inline-flex items-center gap-1">
                         <span className="text-[10px] text-[#6c8070]">Raya:</span>
-                        {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as JerseyColor[]).map((col) => (
-                          <button
-                            key={col}
-                            type="button"
-                            onClick={() => updateSelectedActorKit({ secondaryColor: col })}
-                            className={`h-4 w-4 rounded-full border ${KIT_PALETTE[col].swatch} ${
-                              (selectedPlayerActor.secondaryColor ?? "blanco") === col ? "ring-2 ring-amber-400 border-slate-900" : "border-slate-500"
-                            }`}
-                          />
-                        ))}
+                        {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as BoardJerseyColor[]).map(
+                          (col) => (
+                            <button
+                              key={col}
+                              type="button"
+                              onClick={() => updateSelectedActorKit({ secondaryColor: col })}
+                              className={`h-4 w-4 rounded-full border ${KIT_PALETTE[col].swatch} ${
+                                (selectedPlayerActor.secondaryColor ?? "blanco") === col
+                                  ? "ring-2 ring-amber-400 border-slate-900"
+                                  : "border-slate-500"
+                              }`}
+                            />
+                          ),
+                        )}
                       </div>
                     )}
                     <input
@@ -1794,20 +1993,34 @@ export function TaskEditor({
                       className="w-12 rounded border border-[#d6d0b8] bg-white px-1.5 py-0.5 text-[11px] font-black text-center"
                     />
                     <div className="inline-flex items-center gap-1">
-                      <button type="button" onClick={() => setSelectedActorScale((selectedPlayerActor.scale ?? 1) * 0.8)} className="h-5 w-5 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"><Minus className="w-2.5 h-2.5" aria-hidden /></button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedActorScale((selectedPlayerActor.scale ?? 1) * 0.8)}
+                        className="h-5 w-5 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"
+                      >
+                        <Minus className="w-2.5 h-2.5" aria-hidden />
+                      </button>
                       {ACTOR_SCALE_PRESETS.map((p) => (
                         <button
                           key={p.label}
                           type="button"
                           onClick={() => setSelectedActorScale(p.value)}
                           className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                            Math.abs((selectedPlayerActor.scale ?? 1) - p.value) < 0.05 ? "bg-brand-600 text-white" : "bg-white border border-[#e3dec8]"
+                            Math.abs((selectedPlayerActor.scale ?? 1) - p.value) < 0.05
+                              ? "bg-brand-600 text-white"
+                              : "bg-white border border-[#e3dec8]"
                           }`}
                         >
                           {p.label}
                         </button>
                       ))}
-                      <button type="button" onClick={() => setSelectedActorScale((selectedPlayerActor.scale ?? 1) * 1.2)} className="h-5 w-5 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"><Plus className="w-2.5 h-2.5" aria-hidden /></button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedActorScale((selectedPlayerActor.scale ?? 1) * 1.2)}
+                        className="h-5 w-5 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"
+                      >
+                        <Plus className="w-2.5 h-2.5" aria-hidden />
+                      </button>
                     </div>
                   </div>
                 )}
@@ -1818,7 +2031,9 @@ export function TaskEditor({
                       type="button"
                       onClick={() => updateSelectedShape({ noStroke: !(selectedShape.noStroke ?? false) })}
                       className={`rounded border px-2 py-0.5 text-[10px] font-bold ${
-                        selectedShape.noStroke ? "border-[#2a4630] bg-[#2a4630] text-white" : "border-[#d6d0b8] bg-white"
+                        selectedShape.noStroke
+                          ? "border-[#2a4630] bg-[#2a4630] text-white"
+                          : "border-[#d6d0b8] bg-white"
                       }`}
                     >
                       Sin contorno
@@ -1830,7 +2045,9 @@ export function TaskEditor({
                           type="button"
                           onClick={() => updateSelectedShape({ fillColor: c.hex, stroke: c.hex })}
                           className={`h-4 w-4 rounded-full border ${c.swatch} ${
-                            (selectedShape.fillColor ?? "#facc15") === c.hex ? "ring-2 ring-sky-400 border-slate-900" : "border-slate-500"
+                            (selectedShape.fillColor ?? "#facc15") === c.hex
+                              ? "ring-2 ring-sky-400 border-slate-900"
+                              : "border-slate-500"
                           }`}
                         />
                       ))}
@@ -1842,7 +2059,9 @@ export function TaskEditor({
                           type="button"
                           onClick={() => updateSelectedShape({ fillOpacity: op.value })}
                           className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                            Math.abs((selectedShape.fillOpacity ?? 0.24) - op.value) < 0.05 ? "bg-brand-600 text-white" : "bg-white border border-[#e3dec8]"
+                            Math.abs((selectedShape.fillOpacity ?? 0.24) - op.value) < 0.05
+                              ? "bg-brand-600 text-white"
+                              : "bg-white border border-[#e3dec8]"
                           }`}
                         >
                           {op.label}
@@ -1850,13 +2069,30 @@ export function TaskEditor({
                       ))}
                     </div>
                     <div className="inline-flex items-center gap-1">
-                      <button type="button" onClick={() => scaleSelectedShapeBy(0.85)} className="h-5 w-5 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"><Minus className="w-2.5 h-2.5" aria-hidden /></button>
+                      <button
+                        type="button"
+                        onClick={() => scaleSelectedShapeBy(0.85)}
+                        className="h-5 w-5 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"
+                      >
+                        <Minus className="w-2.5 h-2.5" aria-hidden />
+                      </button>
                       {SHAPE_SIZE_PRESETS.map((preset) => (
-                        <button key={preset.id} type="button" onClick={() => setSelectedShapePresetSize(preset.factor)} className="rounded px-1.5 py-0.5 text-[10px] font-bold bg-white border border-[#e3dec8]">
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => setSelectedShapePresetSize(preset.factor)}
+                          className="rounded px-1.5 py-0.5 text-[10px] font-bold bg-white border border-[#e3dec8]"
+                        >
                           {preset.label}
                         </button>
                       ))}
-                      <button type="button" onClick={() => scaleSelectedShapeBy(1.18)} className="h-5 w-5 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"><Plus className="w-2.5 h-2.5" aria-hidden /></button>
+                      <button
+                        type="button"
+                        onClick={() => scaleSelectedShapeBy(1.18)}
+                        className="h-5 w-5 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"
+                      >
+                        <Plus className="w-2.5 h-2.5" aria-hidden />
+                      </button>
                     </div>
                   </div>
                 )}
@@ -1918,7 +2154,11 @@ export function TaskEditor({
                         const fillHex = shape.fillColor ?? "#facc15";
                         const fillOpacity = shape.fillOpacity ?? 0.24;
                         const hideOutline = Boolean(shape.noStroke) && !isSel;
-                        const strokeColor = isSel ? "#38bdf8" : hideOutline ? "none" : (shape.stroke || fillHex);
+                        const strokeColor = isSel
+                          ? "#38bdf8"
+                          : hideOutline
+                            ? "none"
+                            : shape.stroke || fillHex;
 
                         return (
                           <g key={shape.id} transform={`translate(${shape.x},${cy}) rotate(${rot})`}>
@@ -1965,7 +2205,14 @@ export function TaskEditor({
                                   strokeWidth="0.25"
                                   onPointerDown={(e) => {
                                     e.stopPropagation();
-                                    setDragTarget({ type: "shape-scale", id: shape.id, startX: shape.x, startY: cy, baseW: shape.w, baseH: shape.h });
+                                    setDragTarget({
+                                      type: "shape-scale",
+                                      id: shape.id,
+                                      startX: shape.x,
+                                      startY: cy,
+                                      baseW: shape.w,
+                                      baseH: shape.h,
+                                    });
                                   }}
                                 />
                                 <circle
@@ -1991,7 +2238,11 @@ export function TaskEditor({
                         const y2 = (ar.y2 / 100) * 62;
                         const isDashed = ar.style === "dashed";
                         const hasStart = ar.style === "double" || ar.style === "single-start";
-                        const hasEnd = ar.style === "double" || ar.style === "single-end" || ar.style === "solid" || ar.style === "dashed";
+                        const hasEnd =
+                          ar.style === "double" ||
+                          ar.style === "single-end" ||
+                          ar.style === "solid" ||
+                          ar.style === "dashed";
                         const isSel = selectedId === ar.id;
                         const strokeW = normalizeEditorStrokeWidth(ar.strokeWidth);
                         const cx = (ar.x1 + ar.x2) / 2;
@@ -2011,7 +2262,12 @@ export function TaskEditor({
                                 e.stopPropagation();
                                 setSelectedId(ar.id);
                                 const pt = toSvgCoords(e.clientX, e.clientY);
-                                setDragTarget({ type: "arrow-move", id: ar.id, lastX: pt.x, lastY: (pt.y / 62) * 100 });
+                                setDragTarget({
+                                  type: "arrow-move",
+                                  id: ar.id,
+                                  lastX: pt.x,
+                                  lastY: (pt.y / 62) * 100,
+                                });
                               }}
                             />
                             <line
@@ -2028,9 +2284,45 @@ export function TaskEditor({
                             />
                             {isSel && (
                               <>
-                                <circle cx={ar.x1} cy={y1} r="1.35" fill="#e8f500" stroke="#0f172a" strokeWidth="0.22" onPointerDown={(e) => { e.stopPropagation(); setSelectedId(ar.id); setDragTarget({ type: "arrow-start", id: ar.id }); }} />
-                                <circle cx={ar.x2} cy={y2} r="1.35" fill="#38bdf8" stroke="#0f172a" strokeWidth="0.22" onPointerDown={(e) => { e.stopPropagation(); setSelectedId(ar.id); setDragTarget({ type: "arrow-end", id: ar.id }); }} />
-                                <circle cx={cx} cy={cy} r="1.25" fill="#f59e0b" stroke="#0f172a" strokeWidth="0.25" onPointerDown={(e) => { e.stopPropagation(); setSelectedId(ar.id); setDragTarget({ type: "arrow-rotate", id: ar.id, cx, cy, halfLen }); }} />
+                                <circle
+                                  cx={ar.x1}
+                                  cy={y1}
+                                  r="1.35"
+                                  fill="#e8f500"
+                                  stroke="#0f172a"
+                                  strokeWidth="0.22"
+                                  onPointerDown={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedId(ar.id);
+                                    setDragTarget({ type: "arrow-start", id: ar.id });
+                                  }}
+                                />
+                                <circle
+                                  cx={ar.x2}
+                                  cy={y2}
+                                  r="1.35"
+                                  fill="#38bdf8"
+                                  stroke="#0f172a"
+                                  strokeWidth="0.22"
+                                  onPointerDown={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedId(ar.id);
+                                    setDragTarget({ type: "arrow-end", id: ar.id });
+                                  }}
+                                />
+                                <circle
+                                  cx={cx}
+                                  cy={cy}
+                                  r="1.25"
+                                  fill="#f59e0b"
+                                  stroke="#0f172a"
+                                  strokeWidth="0.25"
+                                  onPointerDown={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedId(ar.id);
+                                    setDragTarget({ type: "arrow-rotate", id: ar.id, cx, cy, halfLen });
+                                  }}
+                                />
                               </>
                             )}
                           </g>
@@ -2063,7 +2355,13 @@ export function TaskEditor({
                                   strokeWidth="0.22"
                                   onPointerDown={(e) => {
                                     e.stopPropagation();
-                                    setDragTarget({ type: "actor-scale", id: actor.id, startX: actor.x, startY: cy, baseScale: scale });
+                                    setDragTarget({
+                                      type: "actor-scale",
+                                      id: actor.id,
+                                      startX: actor.x,
+                                      startY: cy,
+                                      baseScale: scale,
+                                    });
                                   }}
                                 />
                                 <circle
@@ -2113,14 +2411,18 @@ export function TaskEditor({
               <button
                 type="button"
                 onClick={() => setActiveStep(0)}
-                className={`rounded px-2.5 py-1 text-[11px] font-bold ${activeStep === 0 ? "bg-brand-600 text-white" : "text-[#3d5844]"}`}
+                className={`rounded px-2.5 py-1 text-[11px] font-bold ${
+                  activeStep === 0 ? "bg-brand-600 text-white" : "text-[#3d5844]"
+                }`}
               >
                 Fase 1
               </button>
               <button
                 type="button"
                 onClick={() => setActiveStep(1)}
-                className={`rounded px-2.5 py-1 text-[11px] font-bold ${activeStep === 1 ? "bg-brand-600 text-white" : "text-[#3d5844]"}`}
+                className={`rounded px-2.5 py-1 text-[11px] font-bold ${
+                  activeStep === 1 ? "bg-brand-600 text-white" : "text-[#3d5844]"
+                }`}
               >
                 Fase 2
               </button>
@@ -2129,7 +2431,7 @@ export function TaskEditor({
 
           <div className="rounded-xl border border-[#dcd6be] bg-white p-2.5">
             <PizarraAnimada
-              animacion={(animationData ?? compiledDrawingAnimation) as never}
+              animacion={compiledDrawingAnimation}
               variante="detalle"
               equipment={equipment}
               taskId={task?.id ?? "draft"}
