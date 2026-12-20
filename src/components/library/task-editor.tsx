@@ -560,6 +560,7 @@ export function TaskEditor({
   task,
   presetTipo,
   presetSubTareaId,
+  lockClassification = false,
   subTareas,
   subprinciples,
   platform,
@@ -568,6 +569,7 @@ export function TaskEditor({
   task: TaskCard | null;
   presetTipo?: string;
   presetSubTareaId?: string;
+  lockClassification?: boolean;
   subTareas: SubTareaNode[];
   subprinciples: LibraryData["subprinciples"];
   platform: boolean;
@@ -706,6 +708,10 @@ export function TaskEditor({
 
   const currentTipoMeta = taskTipoMeta(tipoId) ?? TASK_TIPOS[0];
   const availableSubTareas = useMemo(() => subTareas.filter((s) => s.family === tipoId), [subTareas, tipoId]);
+  const selectedSubTarea = useMemo(
+    () => subTareas.find((s) => s.id === subTareaId) ?? null,
+    [subTareas, subTareaId],
+  );
 
   const filteredSubprinciples = useMemo(() => {
     const q = spQuery.trim().toLowerCase();
@@ -1323,7 +1329,7 @@ export function TaskEditor({
           <form id="slide-task-form" onSubmit={handleSubmit} className="mt-3 space-y-3">
             {/* Barra superior de título y clasificación pre-encaminada */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 rounded-xl border-2 border-[#1c2b36] bg-white p-3">
-              <label className="lg:col-span-6 block space-y-1">
+              <label className={lockClassification && !task ? "lg:col-span-7 block space-y-1" : "lg:col-span-6 block space-y-1"}>
                 <span className="text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Título de la tarea</span>
                 <input
                   value={title}
@@ -1333,39 +1339,53 @@ export function TaskEditor({
                 />
               </label>
 
-              <label className="lg:col-span-3 block space-y-1">
-                <span className="text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Clase / tipo de tarea</span>
-                <select
-                  value={tipoId}
-                  onChange={(e) => {
-                    setTipoId(e.target.value);
-                    setSubTareaId("");
-                  }}
-                  className="w-full rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-2.5 py-2 text-xs font-bold text-peel focus:outline-none focus:border-brand-600"
-                >
-                  {TASK_TIPOS.map((tipo) => (
-                    <option key={tipo.id} value={tipo.id}>
-                      {tipo.emoji} {tipo.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {lockClassification && !task ? (
+                <div className="lg:col-span-5 flex flex-col justify-center rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-3 py-2">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-[#6c8070]">
+                    Ubicación asignada
+                  </span>
+                  <p className="text-xs font-black text-[#1c2b36]">
+                    {currentTipoMeta.emoji} {currentTipoMeta.name}
+                    {selectedSubTarea ? ` · ${selectedSubTarea.name}` : ""}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <label className="lg:col-span-3 block space-y-1">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Clase / tipo de tarea</span>
+                    <select
+                      value={tipoId}
+                      onChange={(e) => {
+                        setTipoId(e.target.value);
+                        setSubTareaId("");
+                      }}
+                      className="w-full rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-2.5 py-2 text-xs font-bold text-peel focus:outline-none focus:border-brand-600"
+                    >
+                      {TASK_TIPOS.map((tipo) => (
+                        <option key={tipo.id} value={tipo.id}>
+                          {tipo.emoji} {tipo.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
 
-              <label className="lg:col-span-3 block space-y-1">
-                <span className="text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Sub-tarea</span>
-                <select
-                  value={subTareaId}
-                  onChange={(e) => setSubTareaId(e.target.value)}
-                  className="w-full rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-2.5 py-2 text-xs font-semibold text-peel focus:outline-none focus:border-brand-600"
-                >
-                  <option value="">— Sin sub-tarea —</option>
-                  {availableSubTareas.map((st) => (
-                    <option key={st.id} value={st.id}>
-                      {st.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  <label className="lg:col-span-3 block space-y-1">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Sub-tarea</span>
+                    <select
+                      value={subTareaId}
+                      onChange={(e) => setSubTareaId(e.target.value)}
+                      className="w-full rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-2.5 py-2 text-xs font-semibold text-peel focus:outline-none focus:border-brand-600"
+                    >
+                      <option value="">— Sin sub-tarea —</option>
+                      {availableSubTareas.map((st) => (
+                        <option key={st.id} value={st.id}>
+                          {st.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              )}
             </div>
 
             {/* Layout principal en 2 columnas: izquierda datos, derecha tapiz + herramientas */}
@@ -2183,7 +2203,6 @@ export function TaskEditor({
         </SheetContent>
       </Sheet>
 
-      {/* Ventana emergente exclusiva de esta interfaz para ver la animación */}
       <Dialog open={animationModalOpen} onOpenChange={setAnimationModalOpen}>
         <DialogContent className="max-w-3xl bg-[#f4f1e6] border-2 border-[#1c2b36]">
           <DialogHeader className="flex flex-row items-center justify-between gap-2 pr-6">
