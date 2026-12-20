@@ -317,6 +317,7 @@ export function TasksTree({
 
   return (
     <div className="space-y-3">
+      {/* Cabecera sin botón global de "+ Nueva tarea" */}
       <div className="flex items-center justify-between border-b border-[#1c2b36]/20 pb-2">
         <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#1c2b36]">
           Planificación metodológica · Biblioteca de tareas
@@ -339,6 +340,7 @@ export function TasksTree({
               key={section.id}
               className="rounded-xl border-2 border-[#1c2b36] bg-white overflow-hidden"
             >
+              {/* Organización principal: SOLO + Subtarea (sin + Tarea) */}
               <div className="flex flex-wrap items-center justify-between gap-2 bg-[#f4f1e6] px-3.5 py-2.5 border-b border-[#1c2b36]/20">
                 <button
                   type="button"
@@ -409,6 +411,7 @@ export function TasksTree({
                               <p className="text-[11px] text-[#6c8070]">{subTasks.length} tareas</p>
                             </div>
 
+                            {/* Único lugar con + Tarea: dentro de cada subtarea */}
                             <button
                               type="button"
                               onClick={() => {
