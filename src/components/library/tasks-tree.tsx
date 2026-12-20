@@ -3,25 +3,94 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, FolderPlus, Plus } from "lucide-react";
 import { TASK_TIPOS, taskTipoMeta } from "@/lib/task-taxonomy";
-import type { SubTareaNode, TaskCard } from "@/components/library/types";
+import type { LibraryData, SubTareaNode, TaskCard } from "@/components/library/types";
+import { TaskEditor } from "@/components/library/task-editor";
 
-export type TreeCreatePreset = {
-  family: string;
-  subTareaId: string;
-  subTareaName?: string;
-  lockClassification?: boolean;
+type EditorState =
+  | { mode: "closed" }
+  | { mode: "edit"; task: TaskCard }
+  | {
+      mode: "create";
+      presetTipo: string;
+      presetSubTareaId: string;
+      lockClassification: boolean;
+    };
+
+const DEFAULT_SUBTAREAS_BY_FAMILY: Record<string, Array<{ id: string; name: string }>> = {
+  activacion: [
+    { id: "sub-act-movilidad", name: "Movilidad articular y activación neuromuscular" },
+    { id: "sub-act-rondo", name: "Rondos y conservación en espacios reducidos" },
+    { id: "sub-act-coordinacion", name: "Coordinación, apoyos y orientación corporal" },
+  ],
+  fase_ofensiva: [
+    { id: "sub-of-salida", name: "Salida de balón y superación de líneas" },
+    { id: "sub-of-progresion", name: "Progresión y ocupación de carriles" },
+    { id: "sub-of-finalizacion", name: "Finalización y ataque en último tercio" },
+  ],
+  transicion_ofensiva: [
+    { id: "sub-to-contra", name: "Contraataque rápido y verticalidad" },
+    { id: "sub-to-espacios", name: "Ataque a espacios libres tras robo" },
+  ],
+  fase_defensiva: [
+    { id: "sub-def-bloque", name: "Organización de bloque y basculaciones" },
+    { id: "sub-def-presion", name: "Presión tras pérdida y recuperación" },
+    { id: "sub-def-area", name: "Defensa de área y duelos individuales" },
+  ],
+  transicion_defensiva: [
+    { id: "sub-td-replegar", name: "Replegar y cerrar carriles centrales" },
+    { id: "sub-td-coberturas", name: "Coberturas, permutas y temporización" },
+  ],
+  abp: [
+    { id: "sub-abp-of", name: "Acciones a balón parado ofensivas" },
+    { id: "sub-abp-def", name: "Acciones a balón parado defensivas" },
+  ],
+  fisico: [
+    { id: "sub-fis-fuerza", name: "Fuerza aplicada y prevención" },
+    { id: "sub-fis-resistencia", name: "Resistencia específica y cambios de ritmo" },
+  ],
 };
 
-export function TasksTree({
+function mergeWithDefaultSubTareas(incoming: SubTareaNode[]): SubTareaNode[] {
+  const merged: SubTareaNode[] = [];
+  const seenIds = new Set<string>();
+  const seenKeys = new Set<string>();
+
+  for (const item of incoming) {
+    const key = `${item.family}::${item.name.trim().toLowerCase()}`;
+    if (seenIds.has(item.id) || seenKeys.has(key)) continue;
+    seenIds.add(item.id);
+    seenKeys.add(key);
+    merged.push(item);
+  }
+
+  for (const tipo of TASK_TIPOS) {
+    const defaults = DEFAULT_SUBTAREAS_BY_FAMILY[tipo.id] ?? [];
+    for (const def of defaults) {
+      const key = `${tipo.id}::${def.name.trim().toLowerCase()}`;
+      if (seenIds.has(def.id) || seenKeys.has(key)) continue;
+      seenIds.add(def.id);
+      seenKeys.add(key);
+      merged.push({
+        id: def.id,
+        family: tipo.id,
+        name: def.name,
+      });
+    }
+  }
+
+  return merged;
+}
+
+export function TaskTree({
   tasks,
   subTareas,
-  onSelectTask,
-  onCreateTask,
+  subprinciples,
+  platform = false,
 }: {
   tasks: TaskCard[];
   subTareas: SubTareaNode[];
-  onSelectTask: (task: TaskCard) => void;
-  onCreateTask: (preset: TreeCreatePreset) => void;
+  subprinciples: LibraryData["subprinciples"];
+  platform?: boolean;
 }) {
   const [expandedFamilies, setExpandedFamilies] = useState<Record<string, boolean>>(() => {
     const map: Record<string, boolean> = {};
@@ -29,12 +98,24 @@ export function TasksTree({
     return map;
   });
 
-  const [localSubTareas, setLocalSubTareas] = useState<SubTareaNode[]>(subTareas);
+  const [localSubTareas, setLocalSubTareas] = useState<SubTareaNode[]>(() =>
+    mergeWithDefaultSubTareas(subTareas),
+  );
   const [creatingSubTareaFor, setCreatingSubTareaFor] = useState<string | null>(null);
   const [newSubTareaName, setNewSubTareaName] = useState("");
+  const [editorState, setEditorState] = useState<EditorState>({ mode: "closed" });
 
   useEffect(() => {
-    setLocalSubTareas(subTareas);
+    setLocalSubTareas((prev) => {
+      const customOnly = prev.filter(
+        (item) =>
+          !subTareas.some((s) => s.id === item.id) &&
+          !Object.values(DEFAULT_SUBTAREAS_BY_FAMILY)
+            .flat()
+            .some((d) => d.id === item.id),
+      );
+      return mergeWithDefaultSubTareas([...subTareas, ...customOnly]);
+    });
   }, [subTareas]);
 
   const tasksBySubTarea = useMemo(() => {
@@ -68,6 +149,7 @@ export function TasksTree({
 
   return (
     <div className="space-y-3">
+      {/* Sin botón global de "+ Nueva tarea" en la cabecera */}
       <div className="flex items-center justify-between border-b border-[#1c2b36]/20 pb-2">
         <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#1c2b36]">
           Biblioteca de tareas por organización y subtarea
@@ -88,7 +170,7 @@ export function TasksTree({
               key={tipo.id}
               className="rounded-xl border-2 border-[#1c2b36] bg-white overflow-hidden"
             >
-              {/* Organización principal: SOLO + Subtarea (sin + Tarea) */}
+              {/* Cabecera de organización principal: SOLO añadir subtarea (sin "+ Tarea") */}
               <div className="flex flex-wrap items-center justify-between gap-2 bg-[#f4f1e6] px-3.5 py-2.5 border-b border-[#1c2b36]/20">
                 <button
                   type="button"
@@ -142,8 +224,8 @@ export function TasksTree({
               {isOpen && (
                 <div className="divide-y divide-[#e3dec8]">
                   {familySubTareas.length === 0 ? (
-                    <div className="px-4 py-3 text-xs text-[#6c8070]">
-                      No hay subtareas en {meta.name}. Añade una subtarea para poder crear tareas.
+                    <div className="px-4 py-3 text-xs text-[#6c8070] flex items-center justify-between gap-2">
+                      <span>No hay subtareas en {meta.name}. Añade una subtarea para poder crear tareas.</span>
                     </div>
                   ) : (
                     familySubTareas.map((sub) => {
@@ -157,14 +239,14 @@ export function TasksTree({
                               <p className="text-[11px] text-[#6c8070]">{subTasks.length} tareas</p>
                             </div>
 
-                            {/* Único lugar con + Tarea: dentro de cada subtarea */}
+                            {/* ÚNICO lugar con "+ Tarea": dentro de cada subtarea */}
                             <button
                               type="button"
                               onClick={() =>
-                                onCreateTask({
-                                  family: tipo.id,
-                                  subTareaId: sub.id,
-                                  subTareaName: sub.name,
+                                setEditorState({
+                                  mode: "create",
+                                  presetTipo: tipo.id,
+                                  presetSubTareaId: sub.id,
                                   lockClassification: true,
                                 })
                               }
@@ -181,7 +263,7 @@ export function TasksTree({
                                 <li key={t.id}>
                                   <button
                                     type="button"
-                                    onClick={() => onSelectTask(t)}
+                                    onClick={() => setEditorState({ mode: "edit", task: t })}
                                     className="w-full text-left rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-3 py-2 text-xs font-bold text-[#1c2b36] hover:border-[#2a4630]"
                                   >
                                     {t.title}
@@ -200,6 +282,24 @@ export function TasksTree({
           );
         })}
       </div>
+
+      {editorState.mode !== "closed" && (
+        <TaskEditor
+          key={
+            editorState.mode === "edit"
+              ? `edit-${editorState.task.id}`
+              : `create-${editorState.presetTipo}-${editorState.presetSubTareaId}`
+          }
+          task={editorState.mode === "edit" ? editorState.task : null}
+          presetTipo={editorState.mode === "create" ? editorState.presetTipo : undefined}
+          presetSubTareaId={editorState.mode === "create" ? editorState.presetSubTareaId : undefined}
+          lockClassification={editorState.mode === "create" ? editorState.lockClassification : false}
+          subTareas={localSubTareas}
+          subprinciples={subprinciples}
+          platform={platform}
+          onClose={() => setEditorState({ mode: "closed" })}
+        />
+      )}
     </div>
   );
 }
