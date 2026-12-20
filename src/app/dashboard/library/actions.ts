@@ -33,6 +33,19 @@ export type SaveTaskInput = {
   scope?: "cathedral" | "club";
 };
 
+export type SaveSubTareaInput = {
+  id?: string;
+  family: string;
+  name: string;
+  scope?: "cathedral" | "club";
+};
+
+function revalidateLibraryPaths() {
+  revalidatePath("/dashboard/library");
+  revalidatePath("/dashboard/tareas");
+  revalidatePath("/dashboard/catedra");
+}
+
 export async function saveTask(input: SaveTaskInput) {
   const title = input.title?.trim();
   if (!title) {
@@ -77,9 +90,7 @@ export async function saveTask(input: SaveTaskInput) {
           data,
         });
 
-    revalidatePath("/dashboard/library");
-    revalidatePath("/dashboard/catedra");
-
+    revalidateLibraryPaths();
     return { ok: true as const, task: saved };
   } catch (error) {
     console.error("saveTask error:", error);
@@ -94,11 +105,58 @@ export async function deleteTask(id: string) {
 
   try {
     await prisma.task.delete({ where: { id } });
-    revalidatePath("/dashboard/library");
-    revalidatePath("/dashboard/catedra");
+    revalidateLibraryPaths();
     return { ok: true as const };
   } catch (error) {
     console.error("deleteTask error:", error);
     return { ok: false as const, error: "No se pudo eliminar la tarea." };
+  }
+}
+
+export async function saveSubTarea(input: SaveSubTareaInput) {
+  const name = input.name?.trim();
+  const family = input.family?.trim();
+
+  if (!name || !family) {
+    return { ok: false as const, error: "Indica la organización y el nombre de la subtarea." };
+  }
+
+  try {
+    // Ajusta el nombre del modelo (`subTarea`) y campos si en tu schema.prisma difieren
+    const data = {
+      family,
+      name,
+      scope: input.scope ?? "club",
+    };
+
+    const saved = input.id
+      ? await prisma.subTarea.update({
+          where: { id: input.id },
+          data,
+        })
+      : await prisma.subTarea.create({
+          data,
+        });
+
+    revalidateLibraryPaths();
+    return { ok: true as const, subTarea: saved };
+  } catch (error) {
+    console.error("saveSubTarea error:", error);
+    return { ok: false as const, error: "No se pudo guardar la subtarea en base de datos." };
+  }
+}
+
+export async function deleteSubTarea(id: string) {
+  if (!id) {
+    return { ok: false as const, error: "Falta el identificador de la subtarea." };
+  }
+
+  try {
+    await prisma.subTarea.delete({ where: { id } });
+    revalidateLibraryPaths();
+    return { ok: true as const };
+  } catch (error) {
+    console.error("deleteSubTarea error:", error);
+    return { ok: false as const, error: "No se pudo eliminar la subtarea." };
   }
 }
