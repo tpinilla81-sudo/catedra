@@ -26,6 +26,7 @@ type EditorState =
 type DefaultSection = {
   id: string;
   name: string;
+  parentId?: string;
   aliases: string[];
   subTareas: string[];
 };
@@ -38,8 +39,15 @@ const METHODOLOGY_SECTIONS: DefaultSection[] = [
     subTareas: [],
   },
   {
+    id: "fase_ofensiva",
+    name: "FASE OFENSIVA",
+    aliases: ["fase_ofensiva", "fase-ofensiva", "ofensiva"],
+    subTareas: [],
+  },
+  {
     id: "juegos_posicion",
     name: "JUEGOS DE POSICIÓN",
+    parentId: "fase_ofensiva",
     aliases: ["juegos_posicion", "juegos-de-posicion", "posicion", "jdp"],
     subTareas: [
       "Tareas de ubicación y ocupación espacial",
@@ -55,6 +63,7 @@ const METHODOLOGY_SECTIONS: DefaultSection[] = [
   {
     id: "juegos_posesion",
     name: "JUEGOS DE POSESIÓN",
+    parentId: "fase_ofensiva",
     aliases: ["juegos_posesion", "juegos-de-posesion", "posesion", "jdp_posesion"],
     subTareas: [
       "Conservación básica",
@@ -71,6 +80,7 @@ const METHODOLOGY_SECTIONS: DefaultSection[] = [
   {
     id: "juegos_progresion",
     name: "JUEGOS DE PROGRESIÓN",
+    parentId: "fase_ofensiva",
     aliases: ["juegos_progresion", "juegos-de-progresion", "progresion"],
     subTareas: [
       "Tareas de conservación y circulación",
@@ -84,6 +94,7 @@ const METHODOLOGY_SECTIONS: DefaultSection[] = [
   {
     id: "juegos_finalizacion",
     name: "JUEGOS DE FINALIZACIÓN",
+    parentId: "fase_ofensiva",
     aliases: ["juegos_finalizacion", "juegos-de-finalizacion", "finalizacion"],
     subTareas: [
       "Tareas de finalización analítica",
@@ -315,9 +326,163 @@ export function TasksTree({
     setExpandedSections((prev) => ({ ...prev, [sectionId]: true }));
   };
 
+  const renderSectionCard = (section: DefaultSection, isNested = false) => {
+    const taxonomyMeta = taskTipoMeta(section.id);
+    const isOpen = expandedSections[section.id] ?? true;
+    const sectionSubTareas = localSubTareas.filter(
+      (s) => resolveSectionId(s.family) === section.id,
+    );
+    const childSections = sections.filter((s) => s.parentId === section.id);
+
+    return (
+      <section
+        key={section.id}
+        className={`rounded-xl border-2 border-[#1c2b36] bg-white overflow-hidden ${
+          isNested ? "border-[#1c2b36]/70" : ""
+        }`}
+      >
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 border-b border-[#1c2b36]/20 ${
+            isNested ? "bg-[#fcfaf3]" : "bg-[#f4f1e6]"
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => toggleSection(section.id)}
+            className="flex items-center gap-2 text-left font-black text-sm text-[#1c2b36]"
+          >
+            {isOpen ? (
+              <ChevronDown className="w-4 h-4 shrink-0" aria-hidden />
+            ) : (
+              <ChevronRight className="w-4 h-4 shrink-0" aria-hidden />
+            )}
+            {taxonomyMeta?.emoji ? <span aria-hidden>{taxonomyMeta.emoji}</span> : null}
+            <span>{section.name}</span>
+            <span className="text-[11px] font-semibold text-[#4b6050]">
+              ({sectionSubTareas.length} subtareas)
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setCreatingSubTareaFor((prev) => (prev === section.id ? null : section.id));
+              setNewSubTareaName("");
+            }}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#1c2b36]/40 bg-white px-2.5 py-1 text-xs font-bold text-[#2a4630] hover:bg-[#fcfaf3]"
+          >
+            <FolderPlus className="w-3.5 h-3.5" aria-hidden />
+            + Subtarea
+          </button>
+        </div>
+
+        {creatingSubTareaFor === section.id && (
+          <div className="flex flex-wrap items-center gap-2 bg-[#fcfaf3] px-3.5 py-2 border-b border-[#e3dec8]">
+            <input
+              value={newSubTareaName}
+              onChange={(e) => setNewSubTareaName(e.target.value)}
+              onKeyDown={(e) =>
+                e.key === "Enter" && (e.preventDefault(), handleAddSubTarea(section.id))
+              }
+              placeholder="Nombre de la subtarea"
+              className="flex-1 min-w-[220px] rounded-lg border border-[#d6d0b8] bg-white px-3 py-1.5 text-xs font-semibold text-[#1c2b36]"
+            />
+            <button
+              type="button"
+              onClick={() => handleAddSubTarea(section.id)}
+              className="rounded-lg bg-[#2a4630] px-3 py-1.5 text-xs font-black text-white"
+            >
+              Guardar subtarea
+            </button>
+          </div>
+        )}
+
+        {isOpen && (
+          <div className="divide-y divide-[#e3dec8]">
+            {childSections.length > 0 && (
+              <div className="p-3 space-y-2.5 bg-[#faf8f1]">
+                {childSections.map((child) => renderSectionCard(child, true))}
+              </div>
+            )}
+
+            {sectionSubTareas.length === 0 && childSections.length === 0 ? (
+              <div className="px-4 py-3 text-xs text-[#6c8070]">
+                Sin subtareas predefinidas en {section.name}. Puedes añadir una con + Subtarea.
+              </div>
+            ) : (
+              sectionSubTareas.map((sub) => {
+                const subTasks = tasksBySubTarea.get(sub.id) ?? [];
+
+                return (
+                  <div key={sub.id} className="px-4 py-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-black text-[#1c2b36]">{sub.name}</p>
+                        <p className="text-[11px] text-[#6c8070]">{subTasks.length} tareas</p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const preset: TreeCreatePreset = {
+                            family: section.id,
+                            subTareaId: sub.id,
+                            subTareaName: sub.name,
+                            lockClassification: true,
+                          };
+                          if (onCreateTask) {
+                            onCreateTask(preset);
+                          } else {
+                            setEditorState({
+                              mode: "create",
+                              presetTipo: preset.family,
+                              presetSubTareaId: preset.subTareaId,
+                              lockClassification: true,
+                            });
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2.5 py-1 text-xs font-black text-white hover:bg-brand"
+                      >
+                        <Plus className="w-3.5 h-3.5" aria-hidden />
+                        + Tarea
+                      </button>
+                    </div>
+
+                    {subTasks.length > 0 && (
+                      <ul className="grid grid-cols-1 md:grid-cols-2 gap-1.5 pl-2">
+                        {subTasks.map((t) => (
+                          <li key={t.id}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (onSelectTask) {
+                                  onSelectTask(t);
+                                } else {
+                                  setEditorState({ mode: "edit", task: t });
+                                }
+                              }}
+                              className="w-full text-left rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-3 py-2 text-xs font-bold text-[#1c2b36] hover:border-[#2a4630]"
+                            >
+                              {t.title}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+      </section>
+    );
+  };
+
+  const rootSections = sections.filter((s) => !s.parentId);
+
   return (
     <div className="space-y-3">
-      {/* Cabecera sin botón global de "+ Nueva tarea" */}
       <div className="flex items-center justify-between border-b border-[#1c2b36]/20 pb-2">
         <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#1c2b36]">
           Planificación metodológica · Biblioteca de tareas
@@ -328,147 +493,7 @@ export function TasksTree({
       </div>
 
       <div className="space-y-2.5">
-        {sections.map((section) => {
-          const taxonomyMeta = taskTipoMeta(section.id);
-          const isOpen = expandedSections[section.id] ?? true;
-          const sectionSubTareas = localSubTareas.filter(
-            (s) => resolveSectionId(s.family) === section.id,
-          );
-
-          return (
-            <section
-              key={section.id}
-              className="rounded-xl border-2 border-[#1c2b36] bg-white overflow-hidden"
-            >
-              {/* Organización principal: SOLO + Subtarea (sin + Tarea) */}
-              <div className="flex flex-wrap items-center justify-between gap-2 bg-[#f4f1e6] px-3.5 py-2.5 border-b border-[#1c2b36]/20">
-                <button
-                  type="button"
-                  onClick={() => toggleSection(section.id)}
-                  className="flex items-center gap-2 text-left font-black text-sm text-[#1c2b36]"
-                >
-                  {isOpen ? (
-                    <ChevronDown className="w-4 h-4 shrink-0" aria-hidden />
-                  ) : (
-                    <ChevronRight className="w-4 h-4 shrink-0" aria-hidden />
-                  )}
-                  {taxonomyMeta?.emoji ? <span aria-hidden>{taxonomyMeta.emoji}</span> : null}
-                  <span>{section.name}</span>
-                  <span className="text-[11px] font-semibold text-[#4b6050]">
-                    ({sectionSubTareas.length} subtareas)
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCreatingSubTareaFor((prev) => (prev === section.id ? null : section.id));
-                    setNewSubTareaName("");
-                  }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#1c2b36]/40 bg-white px-2.5 py-1 text-xs font-bold text-[#2a4630] hover:bg-[#fcfaf3]"
-                >
-                  <FolderPlus className="w-3.5 h-3.5" aria-hidden />
-                  + Subtarea
-                </button>
-              </div>
-
-              {creatingSubTareaFor === section.id && (
-                <div className="flex flex-wrap items-center gap-2 bg-[#fcfaf3] px-3.5 py-2 border-b border-[#e3dec8]">
-                  <input
-                    value={newSubTareaName}
-                    onChange={(e) => setNewSubTareaName(e.target.value)}
-                    onKeyDown={(e) =>
-                      e.key === "Enter" && (e.preventDefault(), handleAddSubTarea(section.id))
-                    }
-                    placeholder="Nombre de la subtarea"
-                    className="flex-1 min-w-[220px] rounded-lg border border-[#d6d0b8] bg-white px-3 py-1.5 text-xs font-semibold text-[#1c2b36]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleAddSubTarea(section.id)}
-                    className="rounded-lg bg-[#2a4630] px-3 py-1.5 text-xs font-black text-white"
-                  >
-                    Guardar subtarea
-                  </button>
-                </div>
-              )}
-
-              {isOpen && (
-                <div className="divide-y divide-[#e3dec8]">
-                  {sectionSubTareas.length === 0 ? (
-                    <div className="px-4 py-3 text-xs text-[#6c8070]">
-                      Sin subtareas predefinidas en {section.name}. Puedes añadir una con + Subtarea.
-                    </div>
-                  ) : (
-                    sectionSubTareas.map((sub) => {
-                      const subTasks = tasksBySubTarea.get(sub.id) ?? [];
-
-                      return (
-                        <div key={sub.id} className="px-4 py-3 space-y-2">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                              <p className="text-xs font-black text-[#1c2b36]">{sub.name}</p>
-                              <p className="text-[11px] text-[#6c8070]">{subTasks.length} tareas</p>
-                            </div>
-
-                            {/* Único lugar con + Tarea: dentro de cada subtarea */}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const preset: TreeCreatePreset = {
-                                  family: section.id,
-                                  subTareaId: sub.id,
-                                  subTareaName: sub.name,
-                                  lockClassification: true,
-                                };
-                                if (onCreateTask) {
-                                  onCreateTask(preset);
-                                } else {
-                                  setEditorState({
-                                    mode: "create",
-                                    presetTipo: preset.family,
-                                    presetSubTareaId: preset.subTareaId,
-                                    lockClassification: true,
-                                  });
-                                }
-                              }}
-                              className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2.5 py-1 text-xs font-black text-white hover:bg-brand"
-                            >
-                              <Plus className="w-3.5 h-3.5" aria-hidden />
-                              + Tarea
-                            </button>
-                          </div>
-
-                          {subTasks.length > 0 && (
-                            <ul className="grid grid-cols-1 md:grid-cols-2 gap-1.5 pl-2">
-                              {subTasks.map((t) => (
-                                <li key={t.id}>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      if (onSelectTask) {
-                                        onSelectTask(t);
-                                      } else {
-                                        setEditorState({ mode: "edit", task: t });
-                                      }
-                                    }}
-                                    className="w-full text-left rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-3 py-2 text-xs font-bold text-[#1c2b36] hover:border-[#2a4630]"
-                                  >
-                                    {t.title}
-                                  </button>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              )}
-            </section>
-          );
-        })}
+        {rootSections.map((section) => renderSectionCard(section, false))}
       </div>
 
       {!onSelectTask && !onCreateTask && editorState.mode !== "closed" && (
