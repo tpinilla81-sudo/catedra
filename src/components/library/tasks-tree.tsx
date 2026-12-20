@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, FolderPlus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, FolderPlus, Plus, Trash2 } from "lucide-react";
 import { TASK_TIPOS, taskTipoMeta } from "@/lib/task-taxonomy";
 import type { LibraryData, SubTareaNode, TaskCard } from "@/components/library/types";
 import { TaskEditor } from "@/components/library/task-editor";
@@ -363,6 +363,25 @@ export function TasksTree({
     }
   };
 
+  const handleCreateFromSubTarea = (sectionId: string, sub: SubTareaNode) => {
+    const preset: TreeCreatePreset = {
+      family: sectionId,
+      subTareaId: sub.id,
+      subTareaName: sub.name,
+      lockClassification: true,
+    };
+    if (onCreateTask) {
+      onCreateTask(preset);
+    } else {
+      setEditorState({
+        mode: "create",
+        presetTipo: preset.family,
+        presetSubTareaId: preset.subTareaId,
+        lockClassification: true,
+      });
+    }
+  };
+
   const renderSectionCard = (section: DefaultSection, isNested = false) => {
     const taxonomyMeta = taskTipoMeta(section.id);
     const isOpen = expandedSections[section.id] ?? true;
@@ -452,7 +471,8 @@ export function TasksTree({
             ) : (
               sectionSubTareas.map((sub) => {
                 const subTasks = tasksBySubTarea.get(sub.id) ?? [];
-                const isCustomSub = sub.id.startsWith("sub-") && !subTareas.some((s) => s.id === sub.id);
+                const isCustomSub =
+                  sub.id.startsWith("sub-") && !subTareas.some((s) => s.id === sub.id);
 
                 return (
                   <div key={sub.id} className="px-4 py-3 space-y-2">
@@ -462,16 +482,29 @@ export function TasksTree({
                         <p className="text-[11px] text-[#6c8070]">{subTasks.length} tareas</p>
                       </div>
 
-                      {canCreate && onDeleteSubTarea && isCustomSub && (
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteSubTarea(sub.id)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#e3dec8] bg-white px-2 py-1 text-[11px] font-semibold text-[#6c8070] hover:text-red-700"
-                        >
-                          <Trash2 className="w-3 h-3" aria-hidden />
-                          Eliminar
-                        </button>
-                      )}
+                      <div className="flex items-center gap-1.5">
+                        {canCreate && (
+                          <button
+                            type="button"
+                            onClick={() => handleCreateFromSubTarea(section.id, sub)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#2a4630] px-2.5 py-1 text-xs font-black text-white hover:bg-[#1f3524]"
+                          >
+                            <Plus className="w-3.5 h-3.5" aria-hidden />
+                            + Tarea
+                          </button>
+                        )}
+
+                        {canCreate && onDeleteSubTarea && isCustomSub && (
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteSubTarea(sub.id)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#e3dec8] bg-white px-2 py-1 text-[11px] font-semibold text-[#6c8070] hover:text-red-700"
+                          >
+                            <Trash2 className="w-3 h-3" aria-hidden />
+                            Eliminar
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     {subTasks.length > 0 && (
