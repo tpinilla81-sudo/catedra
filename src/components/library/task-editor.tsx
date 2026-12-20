@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Check,
   Circle,
   Loader2,
   Minus,
@@ -13,7 +12,6 @@ import {
   Plus,
   RectangleHorizontal,
   RotateCcw,
-  Search,
   Square,
   Trash2,
   X,
@@ -21,7 +19,6 @@ import {
 import { TASK_TIPOS, resolveTipoId, taskTipoMeta } from "@/lib/task-taxonomy";
 import { FIELD_ZONE_VALUES, fieldZoneLabel } from "@/lib/field-zone";
 import { normalizeEquipment } from "@/lib/training-gear";
-import { PHASE_META } from "@/lib/taxonomy";
 import { saveTask } from "@/app/dashboard/library/actions";
 import type { LibraryData, SubTareaNode, TaskCard } from "@/components/library/types";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -631,8 +628,7 @@ export function TaskEditor({
     [equipmentCounts],
   );
 
-  const [materials, setMaterials] = useState<string[]>(task?.materials ?? []);
-  const [materialDraft, setMaterialDraft] = useState("");
+  const [materials] = useState<string[]>(task?.materials ?? []);
 
   const fieldZoneOptions = useMemo(() => {
     const seen = new Set<string>();
@@ -655,8 +651,8 @@ export function TaskEditor({
     return list;
   }, []);
 
-  const [fieldZone, setFieldZone] = useState(task?.fieldZoneLabel ?? FIELD_ZONE_VALUES[0] ?? "Todo el campo");
-  const [diagramUrl, setDiagramUrl] = useState(task?.diagramUrl ?? "");
+  const [fieldZone] = useState(task?.fieldZoneLabel ?? FIELD_ZONE_VALUES[0] ?? "Todo el campo");
+  const [diagramUrl] = useState(task?.diagramUrl ?? "");
   const [fieldShape, setFieldShape] = useState<FieldShapeKind>("rect");
   const [arrowStyleDraft, setArrowStyleDraft] = useState<ArrowStyleKind>("solid");
   const [arrowStrokeDraft, setArrowStrokeDraft] = useState<number>(0.55);
@@ -694,8 +690,7 @@ export function TaskEditor({
   const boardSvgRef = useRef<SVGSVGElement | null>(null);
 
   const [animationData, setAnimationData] = useState(task?.animationData ?? null);
-  const [spQuery, setSpQuery] = useState("");
-  const [selectedRecipes, setSelectedRecipes] = useState<
+  const [selectedRecipes] = useState<
     Array<{ subPrincipleId: string; relevance: number; usageNote?: string }>
   >(
     task?.recipes?.map((r) => ({
@@ -706,20 +701,15 @@ export function TaskEditor({
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  void fieldZoneOptions;
+  void subprinciples;
+
   const currentTipoMeta = taskTipoMeta(tipoId) ?? TASK_TIPOS[0];
   const availableSubTareas = useMemo(() => subTareas.filter((s) => s.family === tipoId), [subTareas, tipoId]);
   const selectedSubTarea = useMemo(
     () => subTareas.find((s) => s.id === subTareaId) ?? null,
     [subTareas, subTareaId],
   );
-
-  const filteredSubprinciples = useMemo(() => {
-    const q = spQuery.trim().toLowerCase();
-    if (!q) return subprinciples.slice(0, 12);
-    return subprinciples
-      .filter((sp) => sp.name.toLowerCase().includes(q) || sp.phase.toLowerCase().includes(q))
-      .slice(0, 12);
-  }, [subprinciples, spQuery]);
 
   const compiledDrawingAnimation = useMemo(() => {
     const base = seleccionarAnimacion({
@@ -1229,13 +1219,6 @@ export function TaskEditor({
     list.includes(value) ? list.filter((x) => x !== value) : [...list, value];
   const addProvocation = () => { if (!provocationDraft.trim()) return; setProvocationRules((p) => [...p, provocationDraft.trim()]); setProvocationDraft(""); };
   const addCoaching = () => { if (!coachingDraft.trim()) return; setCoachingPoints((p) => [...p, coachingDraft.trim()]); setCoachingDraft(""); };
-  const addMaterial = () => { if (!materialDraft.trim()) return; setMaterials((p) => [...p, materialDraft.trim()]); setMaterialDraft(""); };
-  const toggleRecipe = (subPrincipleId: string) =>
-    setSelectedRecipes((prev) =>
-      prev.some((r) => r.subPrincipleId === subPrincipleId)
-        ? prev.filter((r) => r.subPrincipleId !== subPrincipleId)
-        : [...prev, { subPrincipleId, relevance: 2, usageNote: "" }],
-    );
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -1327,7 +1310,6 @@ export function TaskEditor({
           </SheetHeader>
 
           <form id="slide-task-form" onSubmit={handleSubmit} className="mt-3 space-y-3">
-            {/* Barra superior de título y clasificación pre-encaminada */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 rounded-xl border-2 border-[#1c2b36] bg-white p-3">
               <label className={lockClassification && !task ? "lg:col-span-7 block space-y-1" : "lg:col-span-6 block space-y-1"}>
                 <span className="text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Título de la tarea</span>
@@ -1388,9 +1370,7 @@ export function TaskEditor({
               )}
             </div>
 
-            {/* Layout principal en 2 columnas: izquierda datos, derecha tapiz + herramientas */}
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
-              {/* IZQUIERDA: Datos de la tarea (estructura de diapositiva) */}
               <div className="xl:col-span-5 border-2 border-[#1c2b36] bg-white overflow-hidden">
                 <SlideFieldBlock label="Objetivo">
                   <textarea
@@ -1466,7 +1446,6 @@ export function TaskEditor({
                   )}
                 </SlideFieldBlock>
 
-                {/* Fila tripartita de la diapositiva: Espacio | Tiempo | Jugadores */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 border-b border-[#1c2b36]">
                   <div className="p-2.5 border-b sm:border-b-0 sm:border-r border-[#1c2b36] space-y-1.5">
                     <span className="block text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">Espacio</span>
@@ -1537,8 +1516,8 @@ export function TaskEditor({
                           key={gp.id}
                           type="button"
                           onClick={() => setPhases((prev) => toggleInList(prev, gp.id))}
-                          className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
-                            active ? "border-brand-600 bg-brand-600 text-white" : "border-[#dcd6be] bg-[#fcfaf3] text-[#3d5844]"
+                          className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${
+                            active ? "border-brand-600 bg-brand-600 text-white" : "border-[#e3dec8] bg-[#fcfaf3] text-[#2a4630]"
                           }`}
                         >
                           {gp.label}
@@ -1546,17 +1525,17 @@ export function TaskEditor({
                       );
                     })}
                   </div>
-                  <div className="grid grid-cols-3 gap-1 mb-2">
+                  <div className="flex flex-wrap gap-1 mb-2">
                     {INTENSITY_OPTIONS.map((opt) => (
                       <button
                         key={opt.id}
                         type="button"
                         onClick={() => setIntensity(opt.id)}
-                        className={`rounded-lg border py-1 px-2 text-[10px] font-black inline-flex items-center justify-center gap-1 ${
-                          intensity === opt.id ? opt.active : "border-[#e3dec8] bg-[#fcfaf3] text-[#4b6050]"
+                        className={`rounded-md border px-2 py-0.5 text-[10px] font-bold inline-flex items-center gap-1 ${
+                          intensity === opt.id ? opt.active : "border-[#e3dec8] bg-[#fcfaf3] text-[#3d5844]"
                         }`}
                       >
-                        <span className={`w-1.5 h-1.5 rounded-full ${opt.dot}`} aria-hidden />
+                        <span className={`w-2 h-2 rounded-full ${opt.dot}`} />
                         {opt.label}
                       </button>
                     ))}
@@ -1569,8 +1548,8 @@ export function TaskEditor({
                           key={stage}
                           type="button"
                           onClick={() => setEtapasFormacion((prev) => toggleInList(prev, stage))}
-                          className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
-                            active ? "border-[#2a4630] bg-[#2a4630] text-white" : "border-[#e3dec8] bg-[#fcfaf3] text-[#4b6050]"
+                          className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${
+                            active ? "border-[#2a4630] bg-[#2a4630] text-white" : "border-[#e3dec8] bg-[#fcfaf3] text-[#3d5844]"
                           }`}
                         >
                           {stage.split(" (")[0]}
@@ -1589,94 +1568,9 @@ export function TaskEditor({
                     className="w-full rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1.5 text-xs text-peel focus:outline-none focus:border-brand-600"
                   />
                 </SlideFieldBlock>
-
-                <SlideFieldBlock label="Zona, materiales, vídeo y diagrama">
-                  <div className="flex flex-wrap gap-1 mb-2">
-                    {fieldZoneOptions.map((zone) => (
-                      <button
-                        key={zone.value}
-                        type="button"
-                        onClick={() => setFieldZone(zone.value)}
-                        className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${
-                          fieldZone === zone.value ? "border-brand-600 bg-brand-600 text-white" : "border-[#e3dec8] bg-[#fcfaf3] text-[#2a4630]"
-                        }`}
-                      >
-                        {zone.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex gap-1.5 mb-1.5">
-                    <input
-                      value={materialDraft}
-                      onChange={(e) => setMaterialDraft(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addMaterial())}
-                      placeholder="Material extra (ej. petos)"
-                      className="flex-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1 text-xs"
-                    />
-                    <button type="button" onClick={addMaterial} className="h-7 w-7 rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"><Plus className="w-3.5 h-3.5" aria-hidden /></button>
-                  </div>
-                  {materials.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mb-2">
-                      {materials.map((m, idx) => (
-                        <span key={`${m}-${idx}`} className="inline-flex items-center gap-1 rounded-full bg-[#f7f4e8] border border-[#e3dec8] px-2 py-0.5 text-[10px] font-bold">
-                          {m}
-                          <button type="button" onClick={() => setMaterials((prev) => prev.filter((_, i) => i !== idx))}><X className="w-2.5 h-2.5" aria-hidden /></button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    <input
-                      value={videoUrl}
-                      onChange={(e) => setVideoUrl(e.target.value)}
-                      placeholder="URL vídeo real"
-                      className="rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1 text-xs"
-                    />
-                    <input
-                      value={diagramUrl}
-                      onChange={(e) => setDiagramUrl(e.target.value)}
-                      placeholder="URL diagrama opcional"
-                      className="rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2.5 py-1 text-xs"
-                    />
-                  </div>
-                </SlideFieldBlock>
-
-                <SlideFieldBlock label="Subprincipios que corrige" hint={`${selectedRecipes.length} conectados`}>
-                  <div className="relative mb-1.5">
-                    <Search className="w-3.5 h-3.5 text-[#6c8070] absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden />
-                    <input
-                      value={spQuery}
-                      onChange={(e) => setSpQuery(e.target.value)}
-                      placeholder="Buscar subprincipio..."
-                      className="w-full rounded-lg border border-[#e3dec8] bg-[#fcfaf3] pl-8 pr-2.5 py-1 text-xs"
-                    />
-                  </div>
-                  <div className="flex flex-wrap gap-1 max-h-28 overflow-y-auto">
-                    {filteredSubprinciples.map((sp) => {
-                      const active = selectedRecipes.some((r) => r.subPrincipleId === sp.id);
-                      const pMeta = PHASE_META[sp.phase];
-                      return (
-                        <button
-                          key={sp.id}
-                          type="button"
-                          onClick={() => toggleRecipe(sp.id)}
-                          className={`rounded-md border px-2 py-0.5 text-[10px] font-bold inline-flex items-center gap-1 ${
-                            active ? "border-brand-600 bg-brand-600 text-white" : "border-[#dcd6be] bg-[#fcfaf3] text-[#3d5844]"
-                          }`}
-                        >
-                          {active && <Check className="w-3 h-3" aria-hidden />}
-                          <span>{sp.name}</span>
-                          {pMeta && <span className="opacity-75">· {pMeta.label}</span>}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </SlideFieldBlock>
               </div>
 
-              {/* DERECHA: Tapiz de realización + todas las herramientas integradas */}
               <div className="xl:col-span-7 border-2 border-[#1c2b36] bg-white p-2.5 sm:p-3 space-y-2.5">
-                {/* Cabecera del tapiz, animación emergente y fases */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <button
@@ -1741,7 +1635,6 @@ export function TaskEditor({
                   </div>
                 </div>
 
-                {/* Barra integrada de fichas, figuras y flechas */}
                 <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] p-1.5">
                   {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as JerseyColor[]).map((col) => (
                     <button
@@ -1818,7 +1711,6 @@ export function TaskEditor({
                   )}
                 </div>
 
-                {/* Material integrado en cinta compacta */}
                 <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2 py-1.5">
                   <span className="text-[10px] font-black uppercase tracking-wider text-[#4b6050] mr-1">Material:</span>
                   {TRAINING_TOOLS.map((tool) => {
@@ -1848,7 +1740,6 @@ export function TaskEditor({
                   })}
                 </div>
 
-                {/* Controles contextuales de ficha o figura */}
                 {selectedPlayerActor && (
                   <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-2.5 py-1.5 text-[11px] font-bold text-[#2a4630]">
                     <span>Ficha ({selectedPlayerActor.kind}):</span>
@@ -1968,7 +1859,6 @@ export function TaskEditor({
                   </div>
                 )}
 
-                {/* Tapiz SVG principal */}
                 {drawingOpen && (
                   <svg
                     ref={boardSvgRef}
