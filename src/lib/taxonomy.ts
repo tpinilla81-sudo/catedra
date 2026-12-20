@@ -173,8 +173,8 @@ export const PHASE_ORGANIZATIONS: ReadonlyArray<PhaseOrganizationDef> = [
         groupKey: "JUEGOS_DE_POSICION",
         groupLabel: "Juegos de posición",
         items: [
-          { id: "off-pos-ubicacion-ocupacion-espacial", name: "Tareas de ubicación y ocupación espacial" },
+         { id: "off-pos-ubicacion-ocupacion-espacial", name: "Tareas de ubicación y ocupación espacial" },
           { id: "off-pos-relaciones-posicionales", name: "Tareas de establecimiento de relaciones posicionales" },
           { id: "off-pos-movilidad-reorganizacion", name: "Tareas de movilidad y reorganización posicional" },
           { id: "off-pos-progresion-superacion-lineas", name: "Tareas de progresión y superación de líneas" },
-          { id: "off-pos-ocupacion-zonas-finalizacion", name: "
+          { id: "off-pos-ocupacion-zonas-finalizacion", name: "Tareas de ocupación y organización en zonas de finalización" },
