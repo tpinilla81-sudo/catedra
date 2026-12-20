@@ -211,11 +211,7 @@ function buildInitialSubTareas(incoming: SubTareaNode[]): SubTareaNode[] {
       if (seenIds.has(id) || seenNamesBySection.has(dedupeKey)) continue;
       seenIds.add(id);
       seenNamesBySection.add(dedupeKey);
-      result.push({
-        id,
-        family: section.id,
-        name: subName,
-      });
+      result.push({ id, family: section.id, name: subName });
     }
   }
 
@@ -225,10 +221,7 @@ function buildInitialSubTareas(incoming: SubTareaNode[]): SubTareaNode[] {
     if (seenIds.has(item.id) || seenNamesBySection.has(dedupeKey)) continue;
     seenIds.add(item.id);
     seenNamesBySection.add(dedupeKey);
-    result.push({
-      ...item,
-      family: resolvedFamily,
-    });
+    result.push({ ...item, family: resolvedFamily });
   }
 
   return result;
@@ -277,9 +270,7 @@ export function TasksTree({
     return [...METHODOLOGY_SECTIONS, ...extraSections];
   }, []);
 
-  // Siempre cerradas al abrir la biblioteca
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
-
   const [localSubTareas, setLocalSubTareas] = useState<SubTareaNode[]>(() =>
     buildInitialSubTareas(subTareas),
   );
@@ -358,13 +349,9 @@ export function TasksTree({
   };
 
   const handleTaskClick = (task: TaskCard) => {
-    if (onOpenTask) {
-      onOpenTask(task);
-    } else if (onSelectTask) {
-      onSelectTask(task);
-    } else {
-      setEditorState({ mode: "edit", task });
-    }
+    if (onOpenTask) onOpenTask(task);
+    else if (onSelectTask) onSelectTask(task);
+    else setEditorState({ mode: "edit", task });
   };
 
   const handleCreateFromSubTarea = (sectionId: string, sub: SubTareaNode) => {
@@ -374,9 +361,8 @@ export function TasksTree({
       subTareaName: sub.name,
       lockClassification: true,
     };
-    if (onCreateTask) {
-      onCreateTask(preset);
-    } else {
+    if (onCreateTask) onCreateTask(preset);
+    else {
       setEditorState({
         mode: "create",
         presetTipo: preset.family,
