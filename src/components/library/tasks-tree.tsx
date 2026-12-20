@@ -277,11 +277,8 @@ export function TasksTree({
     return [...METHODOLOGY_SECTIONS, ...extraSections];
   }, []);
 
-  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>(() => {
-    const map: Record<string, boolean> = {};
-    for (const sec of METHODOLOGY_SECTIONS) map[sec.id] = true;
-    return map;
-  });
+  // Siempre cerradas al abrir la biblioteca
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
 
   const [localSubTareas, setLocalSubTareas] = useState<SubTareaNode[]>(() =>
     buildInitialSubTareas(subTareas),
@@ -318,8 +315,15 @@ export function TasksTree({
   }, [tasks]);
 
   const toggleSection = (sectionId: string) => {
-    setExpandedSections((prev) => ({ ...prev, [sectionId]: !(prev[sectionId] ?? true) }));
+    setExpandedSections((prev) => ({ ...prev, [sectionId]: !prev[sectionId] }));
   };
+
+  const closeAllSections = () => {
+    setExpandedSections({});
+    setCreatingSubTareaFor(null);
+  };
+
+  const hasOpenSections = Object.values(expandedSections).some(Boolean);
 
   const handleAddSubTarea = async (sectionId: string) => {
     const clean = newSubTareaName.trim();
@@ -384,7 +388,7 @@ export function TasksTree({
 
   const renderSectionCard = (section: DefaultSection, isNested = false) => {
     const taxonomyMeta = taskTipoMeta(section.id);
-    const isOpen = expandedSections[section.id] ?? true;
+    const isOpen = Boolean(expandedSections[section.id]);
     const sectionSubTareas = localSubTareas.filter(
       (s) => resolveSectionId(s.family) === section.id,
     );
@@ -536,13 +540,23 @@ export function TasksTree({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between border-b border-[#1c2b36]/20 pb-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1c2b36]/20 pb-2">
         <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#1c2b36]">
           Planificación metodológica · Biblioteca de tareas
         </h2>
-        <span className="text-xs font-semibold text-[#4b6050]">
-          {tasks.length} tareas · {localSubTareas.length} subtareas
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold text-[#4b6050]">
+            {tasks.length} tareas · {localSubTareas.length} subtareas
+          </span>
+          <button
+            type="button"
+            onClick={closeAllSections}
+            disabled={!hasOpenSections}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#1c2b36]/40 bg-white px-2.5 py-1 text-xs font-bold text-[#1c2b36] hover:bg-[#fcfaf3] disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            Cerrar todas
+          </button>
+        </div>
       </div>
 
       <div className="space-y-2.5">
