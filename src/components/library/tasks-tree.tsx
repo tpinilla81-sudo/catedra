@@ -6,6 +6,13 @@ import { TASK_TIPOS, taskTipoMeta } from "@/lib/task-taxonomy";
 import type { LibraryData, SubTareaNode, TaskCard } from "@/components/library/types";
 import { TaskEditor } from "@/components/library/task-editor";
 
+export type TreeCreatePreset = {
+  family: string;
+  subTareaId: string;
+  subTareaName?: string;
+  lockClassification?: boolean;
+};
+
 type EditorState =
   | { mode: "closed" }
   | { mode: "edit"; task: TaskCard }
@@ -16,16 +23,20 @@ type EditorState =
       lockClassification: boolean;
     };
 
-export function TaskTree({
+export function TasksTree({
   tasks,
   subTareas,
   subprinciples,
   platform = false,
+  onSelectTask,
+  onCreateTask,
 }: {
   tasks: TaskCard[];
   subTareas: SubTareaNode[];
-  subprinciples: LibraryData["subprinciples"];
+  subprinciples?: LibraryData["subprinciples"];
   platform?: boolean;
+  onSelectTask?: (task: TaskCard) => void;
+  onCreateTask?: (preset: TreeCreatePreset) => void;
 }) {
   const [expandedFamilies, setExpandedFamilies] = useState<Record<string, boolean>>(() => {
     const map: Record<string, boolean> = {};
@@ -166,14 +177,24 @@ export function TaskTree({
                             {/* ÚNICO lugar con "+ Tarea": dentro de cada subtarea */}
                             <button
                               type="button"
-                              onClick={() =>
-                                setEditorState({
-                                  mode: "create",
-                                  presetTipo: tipo.id,
-                                  presetSubTareaId: sub.id,
+                              onClick={() => {
+                                const preset: TreeCreatePreset = {
+                                  family: tipo.id,
+                                  subTareaId: sub.id,
+                                  subTareaName: sub.name,
                                   lockClassification: true,
-                                })
-                              }
+                                };
+                                if (onCreateTask) {
+                                  onCreateTask(preset);
+                                } else {
+                                  setEditorState({
+                                    mode: "create",
+                                    presetTipo: preset.family,
+                                    presetSubTareaId: preset.subTareaId,
+                                    lockClassification: true,
+                                  });
+                                }
+                              }}
                               className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2.5 py-1 text-xs font-black text-white hover:bg-brand"
                             >
                               <Plus className="w-3.5 h-3.5" aria-hidden />
@@ -187,7 +208,13 @@ export function TaskTree({
                                 <li key={t.id}>
                                   <button
                                     type="button"
-                                    onClick={() => setEditorState({ mode: "edit", task: t })}
+                                    onClick={() => {
+                                      if (onSelectTask) {
+                                        onSelectTask(t);
+                                      } else {
+                                        setEditorState({ mode: "edit", task: t });
+                                      }
+                                    }}
                                     className="w-full text-left rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-3 py-2 text-xs font-bold text-[#1c2b36] hover:border-[#2a4630]"
                                   >
                                     {t.title}
@@ -207,14 +234,14 @@ export function TaskTree({
         })}
       </div>
 
-      {editorState.mode !== "closed" && (
+      {!onSelectTask && !onCreateTask && editorState.mode !== "closed" && (
         <TaskEditor
           task={editorState.mode === "edit" ? editorState.task : null}
           presetTipo={editorState.mode === "create" ? editorState.presetTipo : undefined}
           presetSubTareaId={editorState.mode === "create" ? editorState.presetSubTareaId : undefined}
           lockClassification={editorState.mode === "create" ? editorState.lockClassification : false}
           subTareas={localSubTareas}
-          subprinciples={subprinciples}
+          subprinciples={subprinciples ?? []}
           platform={platform}
           onClose={() => setEditorState({ mode: "closed" })}
         />
@@ -222,3 +249,5 @@ export function TaskTree({
     </div>
   );
 }
+
+export { TasksTree as TaskTree };
