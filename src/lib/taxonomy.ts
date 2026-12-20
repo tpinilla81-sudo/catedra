@@ -1,3 +1,91 @@
+export type PositionCode =
+  | "POR"
+  | "LTD"
+  | "LTI"
+  | "DFC"
+  | "CAR_D"
+  | "CAR_I"
+  | "MCD"
+  | "PD"
+  | "PO"
+  | "MC"
+  | "MCO"
+  | "MD"
+  | "MI"
+  | "ED"
+  | "EI"
+  | "DC";
+
+export type PositionZone = "porteria" | "defensa" | "mediocampo" | "ataque";
+
+export interface PositionMeta {
+  code: PositionCode;
+  short: string;
+  label: string;
+  zone: PositionZone;
+  aliases: ReadonlyArray<string>;
+}
+
+export const POSITIONS_META: ReadonlyArray<PositionMeta> = [
+  { code: "POR", short: "POR", label: "Portero", zone: "porteria", aliases: ["gk", "portero", "arquero"] },
+  { code: "LTD", short: "LTD", label: "Lateral derecho", zone: "defensa", aliases: ["rb", "ld", "lateral derecho"] },
+  { code: "LTI", short: "LTI", label: "Lateral izquierdo", zone: "defensa", aliases: ["lb", "li", "lateral izquierdo"] },
+  { code: "DFC", short: "DFC", label: "Defensa central", zone: "defensa", aliases: ["cb", "dfc", "central"] },
+  { code: "CAR_D", short: "CAD", label: "Carrilero derecho", zone: "defensa", aliases: ["rwb", "card", "carrilero derecho"] },
+  { code: "CAR_I", short: "CAI", label: "Carrilero izquierdo", zone: "defensa", aliases: ["lwb", "cari", "carrilero izquierdo"] },
+  { code: "MCD", short: "MCD", label: "Mediocentro defensivo", zone: "mediocampo", aliases: ["cdm", "mcd", "pivote"] },
+  { code: "PD", short: "PD", label: "Pivote defensivo", zone: "mediocampo", aliases: ["pd", "pivote defensivo"] },
+  { code: "PO", short: "PO", label: "Pivote ofensivo", zone: "mediocampo", aliases: ["po", "pivote ofensivo"] },
+  { code: "MC", short: "MC", label: "Mediocentro", zone: "mediocampo", aliases: ["cm", "mc", "interior"] },
+  { code: "MCO", short: "MCO", label: "Mediapunta", zone: "mediocampo", aliases: ["cam", "mco", "enganche"] },
+  { code: "MD", short: "MD", label: "Interior derecho", zone: "mediocampo", aliases: ["rm", "md", "banda derecha"] },
+  { code: "MI", short: "MI", label: "Interior izquierdo", zone: "mediocampo", aliases: ["lm", "mi", "banda izquierda"] },
+  { code: "ED", short: "ED", label: "Extremo derecho", zone: "ataque", aliases: ["rw", "ed", "extremo derecho"] },
+  { code: "EI", short: "EI", label: "Extremo izquierdo", zone: "ataque", aliases: ["lw", "ei", "extremo izquierdo"] },
+  { code: "DC", short: "DC", label: "Delantero centro", zone: "ataque", aliases: ["st", "cf", "dc", "delantero"] },
+];
+
+export const ALL_POSITIONS: ReadonlyArray<PositionCode> = POSITIONS_META.map((p) => p.code);
+
+export const POSITION_SHORT: Record<PositionCode, string> = POSITIONS_META.reduce(
+  (acc, item) => {
+    acc[item.code] = item.short;
+    return acc;
+  },
+  {} as Record<PositionCode, string>,
+);
+
+export const POSITION_LABEL: Record<PositionCode, string> = POSITIONS_META.reduce(
+  (acc, item) => {
+    acc[item.code] = item.label;
+    return acc;
+  },
+  {} as Record<PositionCode, string>,
+);
+
+export const POSITION_ZONE: Record<PositionCode, PositionZone> = POSITIONS_META.reduce(
+  (acc, item) => {
+    acc[item.code] = item.zone;
+    return acc;
+  },
+  {} as Record<PositionCode, PositionZone>,
+);
+
+export function normalizePositionCode(raw: string | null | undefined): PositionCode | null {
+  if (!raw) return null;
+  const clean = raw.trim().toUpperCase();
+  if ((ALL_POSITIONS as ReadonlyArray<string>).includes(clean)) {
+    return clean as PositionCode;
+  }
+  const lower = raw.trim().toLowerCase();
+  for (const meta of POSITIONS_META) {
+    if (meta.short.toLowerCase() === lower || meta.aliases.includes(lower)) {
+      return meta.code;
+    }
+  }
+  return null;
+}
+
 export interface PhaseSubtaskDef {
   id: string;
   name: string;
@@ -182,4 +270,18 @@ export function normalizePhaseKey(raw: string): string {
 export function getPhaseOrganization(rawPhase: string): PhaseOrganizationDef | undefined {
   const key = normalizePhaseKey(rawPhase);
   return PHASE_ORGANIZATIONS.find((o) => o.phaseKey === key);
+}
+
+export function getFlatSubtasksForPhase(rawPhase: string): PhaseSubtaskDef[] {
+  const org = getPhaseOrganization(rawPhase);
+  if (!org) return [];
+  return org.groups.flatMap((group, gIdx) =>
+    group.items.map((item, iIdx) => ({
+      id: item.id,
+      name: item.name,
+      groupKey: group.groupKey,
+      groupLabel: group.groupLabel,
+      sortOrder: (gIdx + 1) * 100 + (iIdx + 1),
+    })),
+  );
 }
