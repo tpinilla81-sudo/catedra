@@ -9,7 +9,6 @@ import {
   Film,
   Layers,
   Network,
-  Plus,
   Ruler,
   ShieldCheck,
   Users,
@@ -374,19 +373,6 @@ export function TasksTab({
 }) {
   return (
     <div className="space-y-3">
-      {canWrite && onNewTask && (
-        <div className="flex items-center justify-end">
-          <button
-            type="button"
-            onClick={onNewTask}
-            className="rounded-2xl bg-brand-600 px-3.5 py-2 text-xs font-black text-white hover:bg-brand transition inline-flex items-center gap-1.5"
-          >
-            <Plus className="w-4 h-4" aria-hidden />
-            Nueva tarea
-          </button>
-        </div>
-      )}
-
       <TasksTree
         tasks={data.tasks}
         subTareas={data.subTareas}
