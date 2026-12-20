@@ -47,29 +47,17 @@ export const POSITIONS_META: ReadonlyArray<PositionMeta> = [
 
 export const ALL_POSITIONS: ReadonlyArray<PositionCode> = POSITIONS_META.map((p) => p.code);
 
-export const POSITION_SHORT: Record<PositionCode, string> = POSITIONS_META.reduce(
-  (acc, item) => {
-    acc[item.code] = item.short;
-    return acc;
-  },
-  {} as Record<PositionCode, string>,
-);
+export const POSITION_SHORT = Object.fromEntries(
+  POSITIONS_META.map((item) => [item.code, item.short]),
+) as Record<PositionCode, string>;
 
-export const POSITION_LABEL: Record<PositionCode, string> = POSITIONS_META.reduce(
-  (acc, item) => {
-    acc[item.code] = item.label;
-    return acc;
-  },
-  {} as Record<PositionCode, string>,
-);
+export const POSITION_LABEL = Object.fromEntries(
+  POSITIONS_META.map((item) => [item.code, item.label]),
+) as Record<PositionCode, string>;
 
-export const POSITION_ZONE: Record<PositionCode, PositionZone> = POSITIONS_META.reduce(
-  (acc, item) => {
-    acc[item.code] = item.zone;
-    return acc;
-  },
-  {} as Record<PositionCode, PositionZone>,
-);
+export const POSITION_ZONE = Object.fromEntries(
+  POSITIONS_META.map((item) => [item.code, item.zone]),
+) as Record<PositionCode, PositionZone>;
 
 export function normalizePositionCode(raw: string | null | undefined): PositionCode | null {
   if (!raw) return null;
