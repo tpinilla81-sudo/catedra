@@ -1316,7 +1316,7 @@ export function TaskEditor({
               {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : task ? "Guardar cambios" : "Crear tarea"}
             </Button>
           </div>
-        </form>
+        </SheetHeader>
 
         <form id="slide-task-form" onSubmit={handleSubmit} className="mt-3 space-y-3">
           {/* Barra superior de título y clasificación pre-encaminada */}
