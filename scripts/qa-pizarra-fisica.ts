@@ -10,6 +10,9 @@
 // translúcido como transparencia. Herramienta para poder quitar o poner
 // fichas de ambos colores. Botón para poner la pizarra a toda pantalla, de
 // grande».
+// 4ª: «poder guardar pizarras para utilizarlas en edición otras veces con
+// el nombre del partido, que lo lee de la app de partidos» (ver
+// qa-pizarra-guardadas.ts, que verifica a fondo el guardado).
 // ----------------------------------------------------------------------------
 // Verifica: ① la página /dashboard/pizarra no tiene ni sesiones en directo ni
 // texto descriptivo ni selector de alineación ni volcar once ni fases ni
@@ -71,8 +74,8 @@ CHECK("sin Fases (Fase 1 / Fase 2 / Ocultar)", !/Fase|activeStep|setActiveStep/i
 CHECK("sin estilos ni grosores de flechas", !/ARROW|arrowStyle|grosores/i.test(pageCode));
 CHECK("sin formas geométricas", !/Círculo|Cuadrado|Rectángulo|BoardShape/i.test(pageCode));
 CHECK("sin bloque MATERIAL", !/MATERIAL|TRAINING_TOOLS|buildToolActors/i.test(pageCode));
-CHECK("sin consultas a la BD (pizarra que no guarda nada)", !/db\.(match|player|liveMatchEvaluation)\.findMany|requireTenantContext\(\)\.db/i.test(page));
-CHECK("monta <PizarraFisica />", /<PizarraFisica\s*\/>/.test(pageCode));
+CHECK("la ÚNICA consulta es la lista de partidos (app de partidos) con su pizarra guardada", /db\.match\.findMany/.test(page) && /pizarraGuardada/.test(page) && !/player\.findMany|liveMatchEvaluation|\.task\.findMany|microcycle/i.test(pageCode));
+CHECK("monta <PizarraFisica> pasándole los partidos", /<PizarraFisica\s+partidos=\{partidos\}\s*\/>/.test(pageCode));
 CHECK("cabecera compacta (badge Herramienta activa)", /Herramienta activa/.test(pageCode));
 
 // ───────────────────── ② TABLERO FÍSICO REAL ─────────────────────────
@@ -186,7 +189,7 @@ CHECK("el botón es data-esquina (no arranca gestos del tapiz)", (() => {
   const btn = fisicaCode.indexOf("onClick={alternarPantallaCompleta}");
   return btn > -1 && fisicaCode.slice(Math.max(0, btn - 300), btn).includes("data-esquina");
 })());
-CHECK("4 botones data-esquina (✕ de trazo, superficie, pantalla y reinicio)", (fisicaCode.match(/data-esquina(?!\])/g) ?? []).length === 4);
+CHECK("6 botones data-esquina (✕ de trazo, superficie, GUARDAR, ABRIR, pantalla y reinicio)", (fisicaCode.match(/data-esquina(?!\])/g) ?? []).length === 6);
 CHECK("a toda pantalla el tablero se expande a todo el viewport, grande y centrado", /fixed inset-0 z-\[90\] flex/.test(fisica) && /m-auto/.test(fisica) && /calc\(\(100dvh - 150px\) \* 1\.6129\)/.test(fisica));
 
 // ───────────────────── ④ MODOS E INTERACCIÓN ─────────────────────

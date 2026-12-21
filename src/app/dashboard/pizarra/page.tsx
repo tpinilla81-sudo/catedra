@@ -1,27 +1,66 @@
 // ============================================================================
 // PILAR 3 — PIZARRA TÁCTICA /dashboard/pizarra — PIZARRA METÁLICA ANALÓGICA
 // ----------------------------------------------------------------------------
-// Petición del míster 22-12-2026: «Limpia y simplifica la página de Pizarra
-// Táctica para replicar una pizarra metálica analógica real».
+// Petición del míster 22-12-2026 (1ª-3ª vuelta): la página es SOLO el tablero
+// físico (marco de aluminio, campo completo, imanes lisos, rotuladores,
+// borrador y herramientas de trazo — ver PizarraFisica). FUERA: sesiones en
+// directo, texto largo, selector de alineación, volcar once, fases, estilos
+// de flechas, formas geométricas y MATERIAL. La pizarra en directo de cada
+// partido se sigue abriendo desde su detalle.
 //
-// FUERA: la lista «SESIONES CON PIZARRA EN DIRECTO», el texto descriptivo
-// largo, el selector «Alineación sincronizada», los botones «Volcar once»,
-// las Fases, los estilos/grosores de flechas, las formas geométricas y el
-// bloque de MATERIAL. La página es SOLO el tablero físico (marco de aluminio,
-// campo completo, imanes lisos, rotuladores, borrador y herramientas de
-// trazo — ver PizarraFisica).
-// La pizarra en directo de cada partido se sigue abriendo desde su detalle.
-// No se consulta ninguna tabla: la pizarra no guarda nada.
+// Petición del míster 22-12-2026 (4ª vuelta): «poder guardar pizarras para
+// utilizarlas en edición otras veces con el nombre del partido, que lo lee
+// de la app de partidos». La página consulta SOLO los partidos del equipo
+// (los mismos que pinta la app de Partidos) con su pizarra guardada, y los
+// pasa al tablero: al guardar, el míster elige el partido y la pizarra se
+// archiva con SU nombre; al abrir, elige una guardada y la recupera editable.
 // ============================================================================
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
 import { Presentation } from "lucide-react";
 import { AppShell } from "@/components/dashboard/app-shell";
-import { PizarraFisica } from "@/components/dashboard/pizarra-fisica";
+import { PizarraFisica, type PartidoPizarra } from "@/components/dashboard/pizarra-fisica";
 import { requireTenantContext } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export default async function PizarraPage() {
-  const { team, user } = await requireTenantContext();
+  const { db, team, user } = await requireTenantContext();
+
+  // Los partidos de la app de Partidos (este equipo) + su pizarra guardada.
+  // El recorte y el orden son los de la app: los PRÓXIMOS primero (son los
+  // que el míster prepara), luego el histórico reciente.
+  const filas = await db.match.findMany({
+    where: { teamId: team.id },
+    orderBy: { kickoffAt: "desc" },
+    take: 20,
+    select: {
+      id: true,
+      opponent: true,
+      isHome: true,
+      kickoffAt: true,
+      competition: true,
+      pizarraGuardada: { select: { id: true, updatedAt: true } },
+    },
+  });
+  const ahora = new Date();
+  const ordenados = [
+    ...filas.filter((m) => m.kickoffAt >= ahora).sort(
+      (a, b) => a.kickoffAt.getTime() - b.kickoffAt.getTime(),
+    ),
+    ...filas.filter((m) => m.kickoffAt < ahora),
+  ];
+
+  const partidos: PartidoPizarra[] = ordenados.map((m) => ({
+    id: m.id,
+    nombre: `${m.isHome ? "vs" : "@"} ${m.opponent}`,
+    fecha: format(m.kickoffAt, "EEE d MMM · HH:mm'h'", { locale: es }),
+    competencia: m.competition ?? null,
+    guardadaId: m.pizarraGuardada?.id ?? null,
+    guardadaEl: m.pizarraGuardada
+      ? format(m.pizarraGuardada.updatedAt, "d MMM · HH:mm", { locale: es })
+      : null,
+  }));
 
   return (
     <AppShell active="pizarra" userName={user.name} role={user.role}>
@@ -40,7 +79,7 @@ export default async function PizarraPage() {
             </div>
             <span
               className="shrink-0 text-[10px] font-bold uppercase tracking-wide rounded-full bg-brand-600/15 text-brand-600 border border-emerald-500/40 px-2.5 py-1"
-              title="Herramienta disponible para cualquier sesión"
+              title="Guarda la pizarra con el nombre del partido y reábrela para seguir editándola"
             >
               Herramienta activa
             </span>
@@ -50,7 +89,7 @@ export default async function PizarraPage() {
         {/* ================= TABLERO FÍSICO ================= */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
           <div className="mx-auto max-w-5xl px-4 py-4">
-            <PizarraFisica />
+            <PizarraFisica partidos={partidos} />
           </div>
         </div>
       </main>

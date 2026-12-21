@@ -49,21 +49,36 @@
 //     trabajar encima sin errores; un clic en «Mano» o en la herramienta
 //     activa vuelve al modo mover.
 //   · Soporte táctil total: touch-action none + Pointer Events.
-//   · Reinicio: un icono discreto en una esquina del marco devuelve la
-//     formación inicial y limpia tinta y trazos.
-//
-// Nada se sella ni se guarda: es la pizarra física del vestuario.
+//   · GUARDAR Y ABRIR PIZARRAS (4ª vuelta): «poder guardar pizarras para
+//     utilizarlas en edición otras veces con el nombre del partido, que lo
+//     lee de la app de partidos». Dos iconos discretos en la esquina del
+//     marco abren sendas tarjetas: GUARDAR elige el partido y la pizarra
+//     se archiva con SU nombre (leído de la app de partidos; volver a
+//     guardar sobre el mismo partido la REEMPLAZA, con confirmación de
+//     dos toques); ABRIR lista las pizarras guardadas para recuperarlas
+//     EDITABLES — fichas, tinta, flechas y círculos exactamente como
+//     quedaron — o tirarlas a la basura (también con confirmación).
+//     Cada acción se confirma con un aviso discreto que no roba toques.
 // ============================================================================
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Contrast,
+  FolderOpen,
   Hand,
   Maximize2,
   Minimize2,
   RotateCcw,
+  Save,
+  Trash2,
   X,
 } from "lucide-react";
+import {
+  abrirPizarra,
+  guardarPizarra,
+  quitarPizarra,
+  type EstadoPizarra,
+} from "@/app/dashboard/pizarra/actions";
 
 // ---------- tipos ----------
 type TipoTrazo = "flecha" | "flecha-discontinua" | "recta" | "circulo";
@@ -181,6 +196,18 @@ const PENTAGONOS_BORDE: Array<[number, number, number]> = Array.from(
 );
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+// Un partido de la app de partidos, con su pizarra guardada si la tiene.
+// El nombre de cada pizarra guardada ES el de su partido (lo lee la página
+// de la app de partidos y llega aquí listo).
+export type PartidoPizarra = {
+  id: string;
+  nombre: string; // «vs Levante UD»
+  fecha: string; // «lun 29 dic · 18:00h»
+  competencia: string | null;
+  guardadaId: string | null;
+  guardadaEl: string | null; // «20 dic · 18:14»
+};
 
 // ---------- superficies ----------
 const ALUMINIO =
@@ -327,7 +354,11 @@ function IconoFichas() {
 }
 
 // ============================================================================
-export function PizarraFisica() {
+export function PizarraFisica({
+  partidos = [],
+}: {
+  partidos?: PartidoPizarra[];
+}) {
   const [modo, setModo] = useState<Modo>("mano");
   const [tinta, setTinta] = useState<(typeof ROTULADORES)[number]["id"]>("negro");
   const [superficie, setSuperficie] = useState<Superficie>("verde");
@@ -340,6 +371,18 @@ export function PizarraFisica() {
   const [colorFichas, setColorFichas] = useState<EquipoIman>("rival");
   // Toda pantalla (3ª vuelta): expansión del tablero a todo el viewport.
   const [todaPantalla, setTodaPantalla] = useState(false);
+  // Guardar y abrir pizarras (4ª vuelta): tarjetas sobre el tablero.
+  const [panel, setPanel] = useState<null | "guardar" | "abrir">(null);
+  const [guardandoId, setGuardandoId] = useState<string | null>(null);
+  const [abriendoId, setAbriendoId] = useState<string | null>(null);
+  // Confirmaciones de DOS TOQUES: reemplazar una pizarra guardada y tirar
+  // una pizarra guardada se rearman solas tras unos segundos sin el segundo.
+  const [reemplazoId, setReemplazoId] = useState<string | null>(null);
+  const [borradoId, setBorradoId] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<{
+    texto: string;
+    tipo: "verde" | "rojo";
+  } | null>(null);
 
   const tapizRef = useRef<HTMLDivElement | null>(null);
   const envoltorioRef = useRef<HTMLDivElement | null>(null);
@@ -408,6 +451,22 @@ export function PizarraFisica() {
       }
     }
   }, [todaPantalla]);
+
+  // ---------- aviso discreto + confirmaciones que se rearman solas ----------
+  useEffect(() => {
+    if (!reemplazoId && !borradoId) return;
+    const t = setTimeout(() => {
+      setReemplazoId(null);
+      setBorradoId(null);
+    }, 3600);
+    return () => clearTimeout(t);
+  }, [reemplazoId, borradoId]);
+
+  useEffect(() => {
+    if (!aviso) return;
+    const t = setTimeout(() => setAviso(null), 3000);
+    return () => clearTimeout(t);
+  }, [aviso]);
 
   // ---------- pintura de tinta (rotuladores / borrador) ----------
   const pintarTrazo = useCallback((ctx: CanvasRenderingContext2D, trazo: Trazo, w: number, h: number) => {
@@ -486,6 +545,100 @@ export function PizarraFisica() {
     setFiguraViva(null);
     setSeleccionada(null);
   }, [limpiarTinta]);
+
+  // ---------- guardar y abrir pizarras (4ª vuelta) ----------
+  const cerrarPanel = useCallback(() => {
+    setPanel(null);
+    setReemplazoId(null);
+    setBorradoId(null);
+  }, []);
+
+  // La foto física del tablero: fichas, tinta, trazos con regla y superficie.
+  const construirEstado = useCallback((): EstadoPizarra => {
+    return {
+      version: 1,
+      superficie,
+      imanes,
+      trazos: trazosRef.current,
+      figuras,
+    };
+  }, [superficie, imanes, figuras]);
+
+  const guardarEn = useCallback(
+    async (partido: PartidoPizarra) => {
+      setGuardandoId(partido.id);
+      try {
+        const res = await guardarPizarra({
+          matchId: partido.id,
+          estado: construirEstado(),
+        });
+        if (res.ok) {
+          cerrarPanel();
+          setAviso({
+            texto: res.actualizada
+              ? `Pizarra actualizada · ${res.nombre}`
+              : `Pizarra guardada · ${res.nombre}`,
+            tipo: "verde",
+          });
+        } else {
+          setAviso({ texto: res.error, tipo: "rojo" });
+        }
+      } catch {
+        setAviso({ texto: "No se pudo guardar la pizarra. Prueba otra vez.", tipo: "rojo" });
+      } finally {
+        setGuardandoId(null);
+      }
+    },
+    [construirEstado, cerrarPanel],
+  );
+
+  const abrir = useCallback(
+    async (id: string, nombre: string) => {
+      setAbriendoId(id);
+      try {
+        const res = await abrirPizarra(id);
+        if (!res.ok) {
+          setAviso({ texto: res.error, tipo: "rojo" });
+          return;
+        }
+        const e = res.estado;
+        setImanes(e.imanes);
+        trazosRef.current = e.trazos.map((t) => ({
+          color: t.color,
+          ancho: t.ancho,
+          puntos: t.puntos.map(([nx, ny]) => [nx, ny] as [number, number]),
+          borrar: t.borrar,
+        }));
+        repintar();
+        setFiguras(e.figuras);
+        setSuperficie(e.superficie);
+        setSeleccionada(null);
+        setFiguraViva(null);
+        setModo("mano");
+        cerrarPanel();
+        setAviso({ texto: `Pizarra abierta · ${nombre}`, tipo: "verde" });
+      } catch {
+        setAviso({ texto: "No se pudo abrir la pizarra.", tipo: "rojo" });
+      } finally {
+        setAbriendoId(null);
+      }
+    },
+    [repintar, cerrarPanel],
+  );
+
+  const quitar = useCallback(async (id: string, nombre: string) => {
+    setBorradoId(null);
+    try {
+      const res = await quitarPizarra(id);
+      setAviso(
+        res.ok
+          ? { texto: `Pizarra tirada · ${nombre}`, tipo: "verde" }
+          : { texto: res.error, tipo: "rojo" },
+      );
+    } catch {
+      setAviso({ texto: "No se pudo quitar la pizarra.", tipo: "rojo" });
+    }
+  }, []);
 
   // ---------- gestos sobre el tapiz (Pointer Events; táctil incluido) ----------
   const enPunteroAbajo = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -877,8 +1030,28 @@ export function PizarraFisica() {
               );
             })}
 
-            {/* Esquina superior derecha: toda pantalla + reinicio discretos */}
+            {/* Esquina superior derecha: guardar, abrir, toda pantalla y reinicio */}
             <div className="absolute right-2.5 top-2.5 z-30 flex items-center gap-1.5">
+              <button
+                data-esquina
+                type="button"
+                onClick={() => setPanel("guardar")}
+                title="Guardar pizarra — elige el partido; el nombre sale de la app de partidos"
+                className="rounded-full p-1.5 text-white/90 transition hover:bg-black/45"
+                style={{ background: "rgba(0,0,0,0.24)", backdropFilter: "blur(2px)" }}
+              >
+                <Save className="h-3.5 w-3.5" />
+              </button>
+              <button
+                data-esquina
+                type="button"
+                onClick={() => setPanel("abrir")}
+                title="Abrir una pizarra guardada para seguir editándola"
+                className="rounded-full p-1.5 text-white/90 transition hover:bg-black/45"
+                style={{ background: "rgba(0,0,0,0.24)", backdropFilter: "blur(2px)" }}
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+              </button>
               <button
                 data-esquina
                 type="button"
@@ -1085,6 +1258,202 @@ export function PizarraFisica() {
           <div className="flex-1" />
         </div>
       </div>
+
+      {/* ================= GUARDAR / ABRIR PIZARRAS (4ª vuelta) =================
+          Tarjetas sobre el tablero (también a toda pantalla): el scrim tapa
+          el tapiz, así que ningún gesto dibuja ni mueve mientras se elige. */}
+      {panel && (
+        <div
+          className="fixed inset-0 z-[95] flex items-center justify-center p-3 sm:p-4"
+          style={{ background: "rgba(16,22,18,0.52)", backdropFilter: "blur(3px)" }}
+          onClick={cerrarPanel}
+          role="presentation"
+        >
+          <div
+            className="w-full max-w-sm overflow-hidden rounded-[18px] border border-slate-300/70 bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={panel === "guardar" ? "Guardar pizarra" : "Abrir pizarra guardada"}
+          >
+            {/* Cabecera de la tarjeta */}
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2">
+                {panel === "guardar" ? (
+                  <Save className="h-4 w-4 shrink-0 text-brand-600" />
+                ) : (
+                  <FolderOpen className="h-4 w-4 shrink-0 text-brand-600" />
+                )}
+                <div className="min-w-0">
+                  <p className="text-sm font-black leading-tight text-peel">
+                    {panel === "guardar" ? "Guardar pizarra" : "Pizarras guardadas"}
+                  </p>
+                  <p className="truncate text-[10px] leading-tight text-[#6c8070]">
+                    {panel === "guardar"
+                      ? "el nombre sale de la app de partidos"
+                      : "toca una para seguir editándola"}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={cerrarPanel}
+                title="Cerrar"
+                className="rounded-full p-1.5 text-slate-500 transition hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Lista: partidos para guardar / pizarras guardadas para abrir */}
+            <div className="max-h-[62dvh] overflow-y-auto overscroll-contain px-3 py-2.5">
+              {panel === "guardar" ? (
+                <>
+                  <p className="px-1 pb-2 text-[11px] text-[#6c8070]">
+                    La pizarra se archiva con el nombre del partido. Si ya tenía
+                    una, el segundo toque la REEMPLAZA.
+                  </p>
+                  {partidos.length === 0 && (
+                    <p className="rounded-xl border border-dashed border-slate-300 px-3 py-5 text-center text-xs text-slate-500">
+                      No hay partidos en la app de partidos. Crea uno allí y
+                      vuelve a guardar.
+                    </p>
+                  )}
+                  {partidos.map((p) => {
+                    const yaGuardada = p.guardadaId != null;
+                    const confirmar = yaGuardada && reemplazoId === p.id;
+                    const enCurso = guardandoId === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        disabled={guardandoId != null}
+                        onClick={() =>
+                          yaGuardada && !confirmar ? setReemplazoId(p.id) : void guardarEn(p)
+                        }
+                        title={
+                          yaGuardada
+                            ? confirmar
+                              ? "Segundo toque: REEMPLAZA la pizarra guardada de este partido"
+                              : "Este partido ya tiene pizarra — toca para reemplazarla"
+                            : `Guardar la pizarra como «${p.nombre}»`
+                        }
+                        className={`mb-1.5 flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition ${
+                          confirmar
+                            ? "border-amber-400 bg-amber-50"
+                            : "border-slate-200 bg-white hover:border-brand-600/50 hover:bg-brand-600/5"
+                        } ${enCurso ? "opacity-60" : ""}`}
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-[13px] font-bold text-peel">
+                            {p.nombre}
+                          </span>
+                          <span className="block truncate text-[10px] text-[#6c8070]">
+                            {p.fecha}
+                            {p.competencia ? ` · ${p.competencia}` : ""}
+                          </span>
+                        </span>
+                        <span
+                          className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-black uppercase tracking-wide ${
+                            enCurso
+                              ? "border-slate-300 bg-slate-100 text-slate-500"
+                              : confirmar
+                                ? "animate-pulse border-amber-400 bg-amber-100 text-amber-700"
+                                : yaGuardada
+                                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700"
+                                  : "border-brand-600/50 bg-brand-600/10 text-brand-600"
+                          }`}
+                        >
+                          {enCurso
+                            ? "Guardando…"
+                            : confirmar
+                              ? "¿Reemplazar?"
+                              : yaGuardada
+                                ? `Guardada · ${p.guardadaEl ?? ""}`
+                                : "Guardar aquí"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </>
+              ) : (
+                <>
+                  {partidos.filter((p) => p.guardadaId).length === 0 && (
+                    <p className="rounded-xl border border-dashed border-slate-300 px-3 py-5 text-center text-xs text-slate-500">
+                      Aún no hay pizarras guardadas. Dibuja tu plan y guárdalo
+                      con el icono de guardar.
+                    </p>
+                  )}
+                  {partidos
+                    .filter((p) => p.guardadaId)
+                    .map((p) => {
+                      const id = p.guardadaId!;
+                      const enCurso = abriendoId === id;
+                      const borrando = borradoId === id;
+                      return (
+                        <div
+                          key={id}
+                          className={`mb-1.5 flex items-stretch gap-1.5 ${
+                            enCurso ? "opacity-60" : ""
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            disabled={abriendoId != null}
+                            onClick={() => void abrir(id, p.nombre)}
+                            title={`Abrir «${p.nombre}» para seguir editándola`}
+                            className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left transition hover:border-brand-600/50 hover:bg-brand-600/5"
+                          >
+                            <span className="block truncate text-[13px] font-bold text-peel">
+                              {p.nombre}
+                            </span>
+                            <span className="block truncate text-[10px] text-[#6c8070]">
+                              Guardada · {p.guardadaEl ?? ""}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              borrando ? void quitar(id, p.nombre) : setBorradoId(id)
+                            }
+                            title={
+                              borrando
+                                ? "Segundo toque: TIRAR esta pizarra"
+                                : "Tirar esta pizarra guardada"
+                            }
+                            className={`flex w-11 shrink-0 items-center justify-center rounded-xl border transition ${
+                              borrando
+                                ? "border-red-300 bg-red-50 text-red-600"
+                                : "border-slate-200 bg-white text-slate-400 hover:border-red-300 hover:text-red-500"
+                            }`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Aviso discreto (guardada / abierta / tirada) — nunca roba un toque */}
+      {aviso && (
+        <div className="pointer-events-none fixed bottom-4 left-1/2 z-[100] -translate-x-1/2">
+          <div
+            className="flex items-center gap-2 rounded-full px-4 py-2 text-xs font-black text-white shadow-2xl"
+            style={{ background: "rgba(22,30,26,0.94)" }}
+          >
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{ background: aviso.tipo === "verde" ? "#34d399" : "#f87171" }}
+            />
+            {aviso.texto}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
