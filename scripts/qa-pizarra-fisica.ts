@@ -1,20 +1,28 @@
 // ============================================================================
-// QA — PIZARRA TÁCTICA FÍSICA (míster 22-12-2026)
-// «Limpia y simplifica la página de Pizarra Táctica para replicar una pizarra
-// metálica analógica real».
+// QA — PIZARRA TÁCTICA FÍSICA (míster 22-12-2026, 1ª y 2ª vuelta)
+// 1ª: «Limpia y simplifica la página de Pizarra Táctica para replicar una
+// pizarra metálica analógica real».
+// 2ª: «flechas rectas continuas y discontinuas y rectas solo, y círculos
+// transparentes... quitar el árbitro, dejar el balón pero que lleve
+// pentágonos como si fuese un balón... incorporar estas herramientas a
+// continuación del borrador».
 // ----------------------------------------------------------------------------
 // Verifica: ① la página /dashboard/pizarra no tiene ni sesiones en directo ni
 // texto descriptivo ni selector de alineación ni volcar once ni fases ni
-// flechas/formas/grosores ni MATERIAL — solo el tablero físico; ② el tablero
-// físico: marco + campo COMPLETO (sin medio campo), 11+11 imanes + 2 porteros
-// (anillos blanco/negro) + árbitro + balón SIN texto, límite físico del borde,
-// efecto despegue (crece + sombra separada), reinicio discreto y alternancia
-// verde/blanco; ③ bandeja: Mano + 3 rotuladores (negro/rojo/azul) con tinta a
-// mano alzada en <canvas> + borrador de fieltro que SOLO borra tinta (nunca
-// mueve imanes) y limpia todo con doble clic; ④ modos: por defecto mano, el
-// rotulador/borrador bloquea el arrastre y un clic vuelve a mover; ⑤ táctil
-// total (touch-action none + Pointer Events); ⑥ los ficheros sustituidos ya no
-// existen. Ejecutar: bun scripts/qa-pizarra-fisica.ts
+// flechas/formas/grosores antiguos ni MATERIAL — solo el tablero físico;
+// ② el tablero físico: marco + campo COMPLETO (sin medio campo), 11+11
+// imanes + 2 porteros (anillos blanco/negro) + balón CON PENTÁGONOS y SIN
+// ÁRBITRO, cero texto, límite físico del borde, efecto despegue (crece +
+// sombra separada), reinicio discreto y alternancia verde/blanco; ③ bandeja:
+// Mano + 3 rotuladores (negro/rojo/azul) con tinta a mano alzada en <canvas>
+// + borrador de fieltro que SOLO borra tinta (nunca mueve imanes) y limpia
+// tinta Y trazos con doble clic; ③·bis las 4 herramientas de trazo (flecha
+// continua, discontinua, recta y círculo transparente) A CONTINUACIÓN DEL
+// BORRADOR, dibujan arrastrando con la tinta del rotulador activo y son
+// OBJETOS INDIVIDUALES que se quitan uno a uno (toque → ✕); ④ modos: por
+// defecto mano, las herramientas bloquean el arrastre y un clic vuelve a
+// mover; ⑤ táctil total (touch-action none + Pointer Events); ⑥ los ficheros
+// sustituidos ya no existen. Ejecutar: bun scripts/qa-pizarra-fisica.ts
 // ============================================================================
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 
@@ -77,11 +85,11 @@ try {
   };
   const imanes = mod.IMANES_INICIALES;
   const tipo = (t: string) => imanes.filter((m) => m.tipo === t).length;
-  CHECK("26 imanes en total", imanes.length === 26, `hay ${imanes.length}`);
-  CHECK("11 jugadores azules (propios)", tipo("jugador") === 22 && imanes.filter((m) => m.equipo === "propio" && m.tipo === "jugador").length === 11);
+  CHECK("25 imanes en total (11+11+2 porteros+balón, SIN árbitro)", imanes.length === 25, `hay ${imanes.length}`);
+  CHECK("11 jugadores azules (propios)", imanes.filter((m) => m.equipo === "propio" && m.tipo === "jugador").length === 11);
   CHECK("11 jugadores rojos (rivales)", imanes.filter((m) => m.equipo === "rival" && m.tipo === "jugador").length === 11);
   CHECK("2 porteros", tipo("portero") === 2);
-  CHECK("1 árbitro amarillo pequeño", tipo("arbitro") === 1);
+  CHECK("SIN árbitro (lo quita el míster)", tipo("arbitro") === 0);
   CHECK("1 balón pequeño", tipo("balon") === 1);
   CHECK("cero texto en los imanes (sin label/nombre/dorsal)", imanes.every((m) => !("label" in m || "nombre" in m || "dorsal" in m)));
   CHECK("todos dentro del tapiz (0..100)", imanes.every((m) => (m.x as number) >= 0 && (m.x as number) <= 100 && (m.y as number) >= 0 && (m.y as number) <= 100));
@@ -91,11 +99,14 @@ try {
   CHECK("11+11 declarado en el código", /ONCE_PROPIO/.test(fisica) && /ONCE_RIVAL/.test(fisica));
 }
 
+CHECK("el código ya no conoce el árbitro", !/arbitro/i.test(fisicaCode));
+CHECK("balón con pentágonos (patrón de balón real)", /pentagono\(/.test(fisica) && /PENTAGONOS_BORDE/.test(fisica) && /clipPath="url\(#disco-balon\)"/.test(fisica));
+CHECK("pentágono central + 5 del borde", /pentagono\(50, 50, 14\.5, -90\)/.test(fisica) && (fisica.match(/PENTAGONOS_BORDE\.map/g) ?? []).length === 1);
 CHECK("porteros con anillo (blanco propio / negro rival)", /anillo blanco/.test(fisica) && /anillo negro/.test(fisica));
 CHECK("límite físico: el imán nunca sale del borde (clamp)", /Math\.min\(rect\.width - r, Math\.max\(r,/.test(fisica) && /Math\.min\(rect\.height - r, Math\.max\(r,/.test(fisica));
 CHECK("efecto despegue: el imán crece al arrastrar", /scale\(1\.16\)/.test(fisica));
 CHECK("efecto despegue: sombra separada al arrastrar", /0 14px 22px rgba\(0,0,0,0\.42\)/.test(fisica) && /0 3px 6px rgba\(0,0,0,0\.35\)/.test(fisica));
-CHECK("reinicio discreto en esquina del marco (formación + sin tinta)", /RotateCcw/.test(fisica) && /resetTotal/.test(fisica) && /setImanes\(IMANES_INICIALES\)/.test(fisica) && /limpiarTinta\(\)/.test(fisica));
+CHECK("reinicio discreto en esquina del marco (formación + sin tinta ni trazos)", /RotateCcw/.test(fisica) && /resetTotal/.test(fisica) && /setImanes\(IMANES_INICIALES\)/.test(fisica) && /limpiarTinta\(\)/.test(fisica) && /setFiguraViva\(null\)/.test(fisicaCode));
 
 // ───────────────────── ③ BANDEJA: ROTULADORES Y BORRADOR ─────────────────────
 console.log("\n③ Bandeja — 3 rotuladores + borrador de fieltro sobre <canvas>");
@@ -107,23 +118,50 @@ CHECK("borrador borra SOLO tinta (destination-out, no toca imanes)", (() => {
   return /destination-out/.test(rama) && !/setImanes/.test(rama);
 })());
 CHECK("doble clic en el borrador limpia toda la tinta", /onDoubleClick=\{limpiarTinta\}/.test(fisica));
+CHECK("el doble clic limpia TAMBIÉN flechas/rectas/círculos (imanes quietos)", /setFiguras\(\[\]\)/.test(fisicaCode));
 CHECK("borrador NO mueve imanes (canvas de tinta, imanes intactos)", /limpiarTinta = useCallback\(\(\) => \{\s*trazosRef\.current = \[\];/.test(fisica));
 
-// ───────────────────── ④ MODOS E INTERACCIÓN ─────────────────────────
+// ─────────── ③·bis HERRAMIENTAS DE TRAZO INDIVIDUALES (2ª vuelta) ───────────
+console.log("\n③·bis — Flechas, recta y círculo: trazos individuales tras el borrador");
+CHECK("4 herramientas declaradas: flecha, flecha-discontinua, recta y círculo", /"flecha"\s*\|\s*"flecha-discontinua"\s*\|\s*"recta"\s*\|\s*"circulo"/.test(fisica));
+CHECK("van A CONTINUACIÓN DEL BORRADOR en la bandeja", (() => {
+  const borrador = fisica.indexOf("Borrador de fieltro");
+  const trazos = fisica.indexOf("HERRAMIENTAS_FIGURA.map");
+  return borrador >= 0 && trazos > borrador;
+})());
+CHECK("se dibujan arrastrando (gesto propio «figura» con vista en vivo)", /tipo: "figura"/.test(fisica) && /setFiguraViva/.test(fisica));
+CHECK("el trazo nace como objeto con id propio", /id: `trazo-/.test(fisicaCode) && /tipo: modo,/.test(fisicaCode));
+CHECK("el trazo se guarda al soltar (y un roce no dibuja)", /setFiguras\(\(prev\) => \[\.\.\.prev, f\]\)/.test(fisica) && /LARGO_MINIMO/.test(fisica));
+CHECK("flecha discontinua con guiones", /strokeDasharray/.test(fisica) && /"2 1\.6"/.test(fisica));
+CHECK("flecha continua y recta SIN guiones", /f\.tipo === "flecha-discontinua" \? "2 1\.6" : undefined/.test(fisica));
+CHECK("círculo transparente (solo contorno, fill none)", /<circle cx=\{x1\} cy=\{y1\} r=\{r\} fill="none"/.test(fisica));
+CHECK("la flecha remata en punta sólida", /<polygon/.test(fisicaCode) && /conPunta/.test(fisicaCode));
+CHECK("se dibujan con la tinta del rotulador activo", (fisica.match(/ROTULADORES\.find\(\(r\) => r\.id === tinta\)/g) ?? []).length >= 2);
+CHECK("los trazos son objetos individuales (data-figura)", (fisica.match(/data-figura=\{f\.id\}/g) ?? []).length === 2);
+CHECK("en modo mano, un toque sobre el trazo lo selecciona", /closest\("\[data-figura\]"\)/.test(fisica) && /setSeleccionada/.test(fisica));
+CHECK("trazo seleccionado con halo visible", /seleccionada === f\.id/.test(fisica));
+CHECK("botón ✕ quita SOLO el trazo seleccionado", /quitarFigura/.test(fisica) && /prev\.filter\(\(f\) => f\.id !== id\)/.test(fisica));
+CHECK("la ✕ no arranca gestos del tapiz (data-esquina)", (() => {
+  const chip = fisica.indexOf("quitarFigura(f.id)");
+  return chip > -1 && fisica.slice(Math.max(0, chip - 400), chip).includes("data-esquina");
+})());
+CHECK("zona de toque generosa para el dedo (pointer-events stroke)", /pointerEvents: toque/.test(fisica) && /"stroke" : "none"/.test(fisica));
+
+// ───────────────────── ④ MODOS E INTERACCIÓN ─────────────────────
 console.log("\n④ Modos — mano por defecto, herramientas que bloquean el arrastre");
 CHECK("modo por defecto: mano", /useState<Modo>\("mano"\)/.test(fisica));
-CHECK("rotulador/borrador bloquean el arrastre de imanes", /pointerEvents: modo === "mano" \? "auto" : "none"/.test(fisica));
+CHECK("rotulador/borrador/trazos bloquean el arrastre de imanes", /pointerEvents: modo === "mano" \? "auto" : "none"/.test(fisica));
 CHECK("canvas inactivo en modo mano (los imanes mandan)", /pointerEvents: modo === "mano" \? "none" : "auto"/.test(fisica));
 CHECK("clic en «Mano» vuelve al modo mover", /onClick=\{\(\) => setModo\("mano"\)\}/.test(fisica));
 CHECK("clic en la herramienta activa vuelve al modo mover", /if \(activo\) setModo\("mano"\)/.test(fisica) && /modo === "borrador" \? "mano" : "borrador"/.test(fisica));
 
-// ───────────────────── ⑤ TÁCTIL TOTAL ─────────────────────────
+// ───────────────────── ⑤ TÁCTIL TOTAL ─────────────────────
 console.log("\n⑤ Soporte táctil");
 CHECK("touch-action: none en el tapiz", /touchAction: "none"/.test(fisica));
 CHECK("Pointer Events (down/move/up/cancel)", /onPointerDown/.test(fisica) && /onPointerMove/.test(fisica) && /onPointerUp/.test(fisica) && /onPointerCancel/.test(fisica));
 CHECK("setPointerCapture (el gesto no se pierde fuera)", /setPointerCapture/.test(fisica));
 
-// ───────────────────── ⑥ SUSTITUCIÓN COMPLETA ─────────────────────────
+// ───────────────────── ⑥ SUSTITUCIÓN COMPLETA ─────────────────────
 console.log("\n⑥ Sustitución de la pizarra anterior");
 CHECK("prep-whiteboard.tsx eliminado", !existsSync(VIEJA));
 CHECK("qa-pizarra-minima.ts eliminado", !existsSync(QA_VIEJO));
@@ -141,4 +179,4 @@ CHECK("sin restos de PrepWhiteboard en src", !resto);
 
 console.log(`\n════════ RESULTADO: ${ok} ✅ / ${ko} ❌ ════════`);
 if (ko > 0) process.exit(1);
-console.log("PIZARRA FÍSICA — QA VERDE ✅");
+console.log("PIZARRA FÍSICA v2 — QA VERDE ✅");

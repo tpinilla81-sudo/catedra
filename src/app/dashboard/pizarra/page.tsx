@@ -8,7 +8,8 @@
 // largo, el selector «Alineación sincronizada», los botones «Volcar once»,
 // las Fases, los estilos/grosores de flechas, las formas geométricas y el
 // bloque de MATERIAL. La página es SOLO el tablero físico (marco de aluminio,
-// campo completo, imanes lisos, rotuladores y borrador — ver PizarraFisica).
+// campo completo, imanes lisos, rotuladores, borrador y herramientas de
+// trazo — ver PizarraFisica).
 // La pizarra en directo de cada partido se sigue abriendo desde su detalle.
 // No se consulta ninguna tabla: la pizarra no guarda nada.
 // ============================================================================
