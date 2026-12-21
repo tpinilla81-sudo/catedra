@@ -1,11 +1,15 @@
 // ============================================================================
-// QA — PIZARRA TÁCTICA FÍSICA (míster 22-12-2026, 1ª y 2ª vuelta)
+// QA — PIZARRA TÁCTICA FÍSICA (míster 22-12-2026, 1ª, 2ª y 3ª vuelta)
 // 1ª: «Limpia y simplifica la página de Pizarra Táctica para replicar una
 // pizarra metálica analógica real».
 // 2ª: «flechas rectas continuas y discontinuas y rectas solo, y círculos
 // transparentes... quitar el árbitro, dejar el balón pero que lleve
 // pentágonos como si fuese un balón... incorporar estas herramientas a
 // continuación del borrador».
+// 3ª: «el círculo tiene que ser sin contorno y el interior en un color rojo
+// translúcido como transparencia. Herramienta para poder quitar o poner
+// fichas de ambos colores. Botón para poner la pizarra a toda pantalla, de
+// grande».
 // ----------------------------------------------------------------------------
 // Verifica: ① la página /dashboard/pizarra no tiene ni sesiones en directo ni
 // texto descriptivo ni selector de alineación ni volcar once ni fases ni
@@ -17,12 +21,16 @@
 // Mano + 3 rotuladores (negro/rojo/azul) con tinta a mano alzada en <canvas>
 // + borrador de fieltro que SOLO borra tinta (nunca mueve imanes) y limpia
 // tinta Y trazos con doble clic; ③·bis las 4 herramientas de trazo (flecha
-// continua, discontinua, recta y círculo transparente) A CONTINUACIÓN DEL
-// BORRADOR, dibujan arrastrando con la tinta del rotulador activo y son
-// OBJETOS INDIVIDUALES que se quitan uno a uno (toque → ✕); ④ modos: por
+// continua, discontinua, recta y CÍRCULO SIN CONTORNO con interior rojo
+// translúcido FIJO) A CONTINUACIÓN DEL BORRADOR, dibujan arrastrando y son
+// OBJETOS INDIVIDUALES que se quitan uno a uno (toque → ✕); ③·ter la
+// HERRAMIENTA FICHAS al final de la bandeja con chips rojo/azul: tocar una
+// ficha la QUITA, tocar espacio libre PONE una del color armado, portero y
+// balón protegidos; ③·4 el BOTÓN DE TODA PANTALLA junto al reinicio (API
+// nativa + reserva webkit + expansión fija al viewport); ④ modos: por
 // defecto mano, las herramientas bloquean el arrastre y un clic vuelve a
-// mover; ⑤ táctil total (touch-action none + Pointer Events); ⑥ los ficheros
-// sustituidos ya no existen. Ejecutar: bun scripts/qa-pizarra-fisica.ts
+// mover; ⑤ táctil total (touch-action none + Pointer Events); ⑥ los
+// ficheros sustituidos ya no existen. Ejecutar: bun scripts/qa-pizarra-fisica.ts
 // ============================================================================
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 
@@ -134,7 +142,12 @@ CHECK("el trazo nace como objeto con id propio", /id: `trazo-/.test(fisicaCode) 
 CHECK("el trazo se guarda al soltar (y un roce no dibuja)", /setFiguras\(\(prev\) => \[\.\.\.prev, f\]\)/.test(fisica) && /LARGO_MINIMO/.test(fisica));
 CHECK("flecha discontinua con guiones", /strokeDasharray/.test(fisica) && /"2 1\.6"/.test(fisica));
 CHECK("flecha continua y recta SIN guiones", /f\.tipo === "flecha-discontinua" \? "2 1\.6" : undefined/.test(fisica));
-CHECK("círculo transparente (solo contorno, fill none)", /<circle cx=\{x1\} cy=\{y1\} r=\{r\} fill="none"/.test(fisica));
+CHECK("círculo SIN contorno (interior relleno, nada de línea)", (() => {
+  const rama = fisica.split('if (f.tipo === "circulo")')[1]?.split("// Flechas y recta")[0] ?? "";
+  return /fill=\{f\.color\} stroke="none"/.test(rama) && !/stroke=\{f\.color\}/.test(rama) && !/strokeWidth=\{ANCHO_TRAZO\}/.test(rama);
+})());
+CHECK("interior rojo translúcido FIJO (no depende del rotulador)", /COLOR_CIRCULO = "rgba\(201, 54, 43, 0\.30\)"/.test(fisica) && /modo === "circulo"\s*\? COLOR_CIRCULO\s*: ROTULADORES\.find/.test(fisicaCode));
+CHECK("glifo del círculo en la bandeja: disco rojo translúcido", /tipo === "circulo" && \(\s*<circle cx="12" cy="12" r="8" fill="rgba\(201, 54, 43, 0\.42\)"/.test(fisica));
 CHECK("la flecha remata en punta sólida", /<polygon/.test(fisicaCode) && /conPunta/.test(fisicaCode));
 CHECK("se dibujan con la tinta del rotulador activo", (fisica.match(/ROTULADORES\.find\(\(r\) => r\.id === tinta\)/g) ?? []).length >= 2);
 CHECK("los trazos son objetos individuales (data-figura)", (fisica.match(/data-figura=\{f\.id\}/g) ?? []).length === 2);
@@ -147,10 +160,39 @@ CHECK("la ✕ no arranca gestos del tapiz (data-esquina)", (() => {
 })());
 CHECK("zona de toque generosa para el dedo (pointer-events stroke)", /pointerEvents: toque/.test(fisica) && /"stroke" : "none"/.test(fisica));
 
+// ─────────── ③·ter HERRAMIENTA FICHAS (3ª vuelta) ───────────
+console.log("\n③·ter — Herramienta Fichas: poner y quitar fichas de ambos colores");
+CHECK("modo «fichas» declarado", /"mano" \| "rotulador" \| "borrador" \| "fichas" \| TipoTrazo/.test(fisica));
+CHECK("la herramienta Fichas va al FINAL de la bandeja (tras los trazos)", (() => {
+  const trazos = fisica.indexOf("HERRAMIENTAS_FIGURA.map");
+  const fichas = fisica.indexOf("Fichas — tocar una ficha la quita");
+  return trazos >= 0 && fichas > trazos;
+})());
+CHECK("con la herramienta activa, tocar una ficha la QUITA (solo jugador)", /if \(iman && iman\.tipo === "jugador"\)\s*\{\s*setImanes\(\(prev\) => prev\.filter\(\(it\) => it\.id !== id\)\);/.test(fisicaCode));
+CHECK("portero y balón protegidos (no se quitan ni se pone ficha encima)", /sobreProtegido/.test(fisicaCode) && /if \(it\.tipo === "jugador"\) return false;/.test(fisicaCode));
+CHECK("tocar espacio libre PONE una ficha nueva del color armado", /tipo: "jugador",\s*equipo: colorFichas/.test(fisicaCode) && /setImanes\(\(prev\) => \[\.\.\.prev, nueva\]\)/.test(fisicaCode));
+CHECK("la ficha nueva nace con id propio y dentro del borde (clamp)", /id: `ficha-/.test(fisicaCode) && /Math\.min\(rect\.width - rf, Math\.max\(rf,/.test(fisica) && /Math\.min\(rect\.height - rf, Math\.max\(rf,/.test(fisica));
+CHECK("dos chips (roja/azul) arman el color al activar la herramienta", /\(\["rival", "propio"\] as EquipoIman\[\]\)\.map/.test(fisica) && /setColorFichas/.test(fisica) && /COLOR_EQUIPO\[eq\]/.test(fisica) && /modo === "fichas" && \(/.test(fisica));
+CHECK("fichas alcanzables al toque SOLO en el modo fichas", /modo === "mano" \|\| \(modo === "fichas" && m\.tipo === "jugador"\)/.test(fisica));
+CHECK("el reinicio devuelve la pizarra completa (25 imanes)", /setImanes\(IMANES_INICIALES\)/.test(fisica));
+
+// ─────────── ③·4 PANTALLA COMPLETA (3ª vuelta) ───────────
+console.log("\n③·4 — Botón de toda pantalla");
+CHECK("usa la API nativa de pantalla completa", /requestFullscreen/.test(fisica) && /exitFullscreen/.test(fisica));
+CHECK("con reserva para Safari (webkit) y móviles sin API", /webkitRequestFullscreen/.test(fisica) && /webkitExitFullscreen/.test(fisica));
+CHECK("se re-sincroniza si se sale con ESC (fullscreenchange)", /fullscreenchange/.test(fisica) && (fisicaCode.match(/setTodaPantalla\(false\)/g) ?? []).length >= 2);
+CHECK("botón discreto en la esquina del marco (Maximize/Minimize)", /Maximize2/.test(fisicaCode) && /Minimize2/.test(fisicaCode) && /onClick=\{alternarPantallaCompleta\}/.test(fisicaCode));
+CHECK("el botón es data-esquina (no arranca gestos del tapiz)", (() => {
+  const btn = fisicaCode.indexOf("onClick={alternarPantallaCompleta}");
+  return btn > -1 && fisicaCode.slice(Math.max(0, btn - 300), btn).includes("data-esquina");
+})());
+CHECK("4 botones data-esquina (✕ de trazo, superficie, pantalla y reinicio)", (fisicaCode.match(/data-esquina(?!\])/g) ?? []).length === 4);
+CHECK("a toda pantalla el tablero se expande a todo el viewport, grande y centrado", /fixed inset-0 z-\[90\] flex/.test(fisica) && /m-auto/.test(fisica) && /calc\(\(100dvh - 150px\) \* 1\.6129\)/.test(fisica));
+
 // ───────────────────── ④ MODOS E INTERACCIÓN ─────────────────────
 console.log("\n④ Modos — mano por defecto, herramientas que bloquean el arrastre");
 CHECK("modo por defecto: mano", /useState<Modo>\("mano"\)/.test(fisica));
-CHECK("rotulador/borrador/trazos bloquean el arrastre de imanes", /pointerEvents: modo === "mano" \? "auto" : "none"/.test(fisica));
+CHECK("rotulador/borrador/trazos/fichas bloquean el arrastre de imanes", /modo === "mano" \|\| \(modo === "fichas" && m\.tipo === "jugador"\)\s*\? "auto"\s*: "none"/.test(fisica));
 CHECK("canvas inactivo en modo mano (los imanes mandan)", /pointerEvents: modo === "mano" \? "none" : "auto"/.test(fisica));
 CHECK("clic en «Mano» vuelve al modo mover", /onClick=\{\(\) => setModo\("mano"\)\}/.test(fisica));
 CHECK("clic en la herramienta activa vuelve al modo mover", /if \(activo\) setModo\("mano"\)/.test(fisica) && /modo === "borrador" \? "mano" : "borrador"/.test(fisica));
@@ -179,4 +221,4 @@ CHECK("sin restos de PrepWhiteboard en src", !resto);
 
 console.log(`\n════════ RESULTADO: ${ok} ✅ / ${ko} ❌ ════════`);
 if (ko > 0) process.exit(1);
-console.log("PIZARRA FÍSICA v2 — QA VERDE ✅");
+console.log("PIZARRA FÍSICA v3 — QA VERDE ✅");

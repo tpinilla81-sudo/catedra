@@ -9,6 +9,10 @@
 // discontinuas y rectas solo, y círculos transparentes... quitar el árbitro,
 // dejar el balón pero que lleve pentágonos como si fuese un balón...
 // incorporar estas herramientas a continuación del borrador».
+// Petición del míster 22-12-2026 (3ª vuelta): «el círculo tiene que ser sin
+// contorno y el interior en un color rojo traslúcido como transparencia.
+// Herramienta para poder quitar o poner fichas de ambos colores. Botón para
+// poner la pizarra a toda pantalla, de grande».
 //
 // QUEDA una pizarra física completa:
 //   · Marco de aluminio fino + campo COMPLETO (sin opción de medio campo),
@@ -26,16 +30,24 @@
 //     limpia TODO lo dibujado — tinta y trazos — dejando los imanes
 //     quietos) y, A CONTINUACIÓN DEL BORRADOR, las 4 herramientas de trazo:
 //     flecha recta continua, flecha recta discontinua, recta (sin punta) y
-//     círculo transparente (solo contorno).
+//     círculo de zona — 3ª vuelta: SIN contorno, interior rojo translúcido.
+//   · HERRAMIENTA FICHAS (3ª vuelta), al final de la bandeja con dos chips
+//     rojo/azul que arman el color: con ella, tocar una ficha roja o azul
+//     la QUITA y tocar espacio libre PONE una ficha nueva del color armado;
+//     portero y balón están protegidos (el reinicio devuelve los 25).
+//   · PANTALLA COMPLETA (3ª vuelta): botón discreto junto al reinicio que
+//     expande la pizarra a todo el viewport —y pide la pantalla completa
+//     nativa cuando el navegador la ofrece— para verla GRANDE.
 //   · LOS TRAZOS SON OBJETOS INDIVIDUALES: se dibujan arrastrando
-//     (presión → arrastre → soltar), llevan la tinta del rotulador activo y
-//     se quitan UNO A UNO — en modo Mano, un toque sobre el trazo lo
-//     selecciona (halo) y un botón ✕ junto a él lo elimina a él solo, sin
-//     tocar imanes ni el resto de trazos.
+//     (presión → arrastre → soltar), llevan la tinta del rotulador activo
+//     — salvo el círculo, siempre rojo translúcido — y se quitan UNO A UNO
+//     — en modo Mano, un toque sobre el trazo lo selecciona (halo) y un
+//     botón ✕ junto a él lo elimina a él solo, sin tocar imanes ni el
+//     resto de trazos.
 //   · Modos: por defecto «Mano» (arrastrar imanes); al elegir rotulador,
-//     borrador o trazo se BLOQUEA el arrastre de imanes para dibujar/borrar
-//     encima sin errores; un clic en «Mano» o en la herramienta activa
-//     vuelve al modo mover.
+//     borrador, trazo o fichas se BLOQUEA el arrastre de imanes para
+//     trabajar encima sin errores; un clic en «Mano» o en la herramienta
+//     activa vuelve al modo mover.
 //   · Soporte táctil total: touch-action none + Pointer Events.
 //   · Reinicio: un icono discreto en una esquina del marco devuelve la
 //     formación inicial y limpia tinta y trazos.
@@ -44,11 +56,18 @@
 // ============================================================================
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Contrast, Hand, RotateCcw, X } from "lucide-react";
+import {
+  Contrast,
+  Hand,
+  Maximize2,
+  Minimize2,
+  RotateCcw,
+  X,
+} from "lucide-react";
 
 // ---------- tipos ----------
 type TipoTrazo = "flecha" | "flecha-discontinua" | "recta" | "circulo";
-type Modo = "mano" | "rotulador" | "borrador" | TipoTrazo;
+type Modo = "mano" | "rotulador" | "borrador" | "fichas" | TipoTrazo;
 type Superficie = "verde" | "blanca";
 type EquipoIman = "propio" | "rival";
 type Iman = {
@@ -69,7 +88,7 @@ type Trazo = {
 type Figura = {
   id: string;
   tipo: TipoTrazo;
-  color: string; // tinta del rotulador activo
+  color: string; // tinta del rotulador activo (rojo translúcido en el círculo)
   x1: number; y1: number; // normalizado 0..1 (inicio / centro)
   x2: number; y2: number; // normalizado 0..1 (fin / punto del radio)
 };
@@ -96,8 +115,13 @@ const HERRAMIENTAS_FIGURA: Array<{ id: TipoTrazo; nombre: string }> = [
   { id: "flecha", nombre: "Flecha continua" },
   { id: "flecha-discontinua", nombre: "Flecha discontinua" },
   { id: "recta", nombre: "Recta" },
-  { id: "circulo", nombre: "Círculo transparente" },
+  { id: "circulo", nombre: "Círculo rojo translúcido" },
 ];
+
+// El círculo de zona ya NO lleva contorno (3ª vuelta): su interior es rojo
+// translúcido FIJO, como una marca de zona a color, sin depender del
+// rotulador activo.
+const COLOR_CIRCULO = "rgba(201, 54, 43, 0.30)";
 
 const esTrazo = (m: Modo): m is TipoTrazo =>
   m === "flecha" || m === "flecha-discontinua" || m === "recta" || m === "circulo";
@@ -194,14 +218,15 @@ function PintarFigura({
   const toque = interactiva ? "stroke" : "none";
 
   if (f.tipo === "circulo") {
-    // Círculo TRANSPARENTE: solo contorno, sin relleno jamás.
+    // Círculo de zona SIN contorno (3ª vuelta): interior rojo translúcido;
+    // al seleccionarlo, un anillo de guías alrededor avisa de qué se toca.
     const r = Math.max(len, 0.01);
     return (
       <g>
         {resaltar && (
-          <circle cx={x1} cy={y1} r={r} fill="none" stroke="rgba(15,23,42,0.24)" strokeWidth={ANCHO_TRAZO + 1.4} />
+          <circle cx={x1} cy={y1} r={r} fill="none" stroke="rgba(15,23,42,0.30)" strokeDasharray="1.8 1.4" strokeWidth={0.7} />
         )}
-        <circle cx={x1} cy={y1} r={r} fill="none" stroke={f.color} strokeWidth={ANCHO_TRAZO} />
+        <circle cx={x1} cy={y1} r={r} fill={f.color} stroke="none" />
         <circle
           cx={x1}
           cy={y1}
@@ -284,7 +309,19 @@ function IconoTrazo({ tipo }: { tipo: TipoTrazo }) {
         </>
       )}
       {tipo === "recta" && <path d="M4 19 20 5" {...comun} />}
-      {tipo === "circulo" && <circle cx="12" cy="12" r="7.5" {...comun} />}
+      {tipo === "circulo" && (
+        <circle cx="12" cy="12" r="8" fill="rgba(201, 54, 43, 0.42)" stroke="none" />
+      )}
+    </svg>
+  );
+}
+
+// Glifo de la herramienta Fichas (3ª vuelta): dos imanes, rojo y azul.
+function IconoFichas() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden>
+      <circle cx="8.2" cy="14" r="4.8" fill="#cf3f36" stroke="rgba(0,0,0,0.35)" strokeWidth="1.1" />
+      <circle cx="15.8" cy="10" r="4.8" fill="#2b5fc7" stroke="rgba(0,0,0,0.35)" strokeWidth="1.1" />
     </svg>
   );
 }
@@ -299,8 +336,13 @@ export function PizarraFisica() {
   const [figuras, setFiguras] = useState<Figura[]>([]);
   const [figuraViva, setFiguraViva] = useState<Figura | null>(null);
   const [seleccionada, setSeleccionada] = useState<string | null>(null);
+  // Herramienta Fichas (3ª vuelta): color armado para PONER fichas nuevas.
+  const [colorFichas, setColorFichas] = useState<EquipoIman>("rival");
+  // Toda pantalla (3ª vuelta): expansión del tablero a todo el viewport.
+  const [todaPantalla, setTodaPantalla] = useState(false);
 
   const tapizRef = useRef<HTMLDivElement | null>(null);
+  const envoltorioRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const cssRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
@@ -319,6 +361,53 @@ export function PizarraFisica() {
 
   // La tinta de los trazos con regla es la del rotulador activo.
   const colorTinta = ROTULADORES.find((r) => r.id === tinta)!.cuerpo;
+
+  // ---------- toda pantalla (3ª vuelta) ----------
+  // Pide la pantalla completa NATIVA cuando el navegador la ofrece; si no
+  // (iOS iPhone, por ejemplo), el envoltorio se expande igual a todo el
+  // viewport con posición fija. El botón de la esquina alterna, y si se
+  // sale con ESC el estado se re-sincroniza con fullscreenchange.
+  useEffect(() => {
+    const sincronizar = () => {
+      const doc = document as Document & {
+        webkitFullscreenElement?: Element | null;
+      };
+      if (!document.fullscreenElement && !doc.webkitFullscreenElement) {
+        setTodaPantalla(false);
+      }
+    };
+    document.addEventListener("fullscreenchange", sincronizar);
+    document.addEventListener("webkitfullscreenchange", sincronizar);
+    return () => {
+      document.removeEventListener("fullscreenchange", sincronizar);
+      document.removeEventListener("webkitfullscreenchange", sincronizar);
+    };
+  }, []);
+
+  const alternarPantallaCompleta = useCallback(() => {
+    const doc = document as Document & {
+      webkitExitFullscreen?: () => void;
+      webkitFullscreenElement?: Element | null;
+    };
+    const envoltorio = envoltorioRef.current as
+      | (HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void })
+      | null;
+    if (todaPantalla) {
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+      else if (doc.webkitFullscreenElement) doc.webkitExitFullscreen?.();
+      setTodaPantalla(false);
+      return;
+    }
+    setTodaPantalla(true);
+    if (envoltorio?.requestFullscreen) void envoltorio.requestFullscreen().catch(() => {});
+    else if (envoltorio?.webkitRequestFullscreen) {
+      try {
+        void envoltorio.webkitRequestFullscreen();
+      } catch {
+        /* sin API nativa: queda la expansión fija a todo el viewport */
+      }
+    }
+  }, [todaPantalla]);
 
   // ---------- pintura de tinta (rotuladores / borrador) ----------
   const pintarTrazo = useCallback((ctx: CanvasRenderingContext2D, trazo: Trazo, w: number, h: number) => {
@@ -434,6 +523,40 @@ export function PizarraFisica() {
         rect,
       };
       setArrastrando(id);
+    } else if (modo === "fichas") {
+      // Herramienta Fichas (3ª vuelta): tocar una ficha roja o azul la
+      // QUITA; tocar espacio libre PONE una ficha nueva del color armado.
+      const disco = objetivo.closest("[data-iman]") as HTMLElement | null;
+      if (disco?.dataset.iman) {
+        const id = disco.dataset.iman;
+        const iman = imanes.find((it) => it.id === id);
+        if (iman && iman.tipo === "jugador") {
+          setImanes((prev) => prev.filter((it) => it.id !== id));
+        }
+        return;
+      }
+      // Portero y balón están protegidos: un toque sobre ellos no quita
+      // nada ni pone una ficha encima.
+      const sobreProtegido = imanes.some((it) => {
+        if (it.tipo === "jugador") return false;
+        const r = ((tamañoDe(it) / 100) * rect.width) / 2;
+        const cx = rect.left + (it.x / 100) * rect.width;
+        const cy = rect.top + (it.y / 100) * rect.height;
+        return Math.hypot(e.clientX - cx, e.clientY - cy) < r + 2;
+      });
+      if (sobreProtegido) return;
+      const rf = ((TAM_JUGADOR / 100) * rect.width) / 2;
+      const px = Math.min(rect.width - rf, Math.max(rf, e.clientX - rect.left));
+      const py = Math.min(rect.height - rf, Math.max(rf, e.clientY - rect.top));
+      const nueva: Iman = {
+        id: `ficha-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+        tipo: "jugador",
+        equipo: colorFichas,
+        x: (px / rect.width) * 100,
+        y: (py / rect.height) * 100,
+      };
+      setImanes((prev) => [...prev, nueva]);
+      return;
     } else if (esTrazo(modo)) {
       // Herramienta de trazo: nace un objeto individual (flecha/recta/círculo).
       const nx = clamp01((e.clientX - rect.left) / rect.width);
@@ -441,7 +564,10 @@ export function PizarraFisica() {
       const figura: Figura = {
         id: `trazo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
         tipo: modo,
-        color: ROTULADORES.find((r) => r.id === tinta)!.cuerpo,
+        color:
+          modo === "circulo"
+            ? COLOR_CIRCULO
+            : ROTULADORES.find((r) => r.id === tinta)!.cuerpo,
         x1: nx,
         y1: ny,
         x2: nx,
@@ -547,16 +673,28 @@ export function PizarraFisica() {
 
   return (
     <div
-      className="mx-auto w-full select-none"
-      style={{ width: "min(100%, calc((100dvh - 260px) * 1.6129))" }}
+      ref={envoltorioRef}
+      className={
+        todaPantalla
+          ? "fixed inset-0 z-[90] flex select-none overflow-y-auto p-2.5"
+          : "mx-auto w-full select-none"
+      }
+      style={
+        todaPantalla
+          ? { background: "#191d23" }
+          : { width: "min(100%, calc((100dvh - 260px) * 1.6129))" }
+      }
     >
-      {/* Marco de aluminio fino */}
+      {/* Marco de aluminio fino (a toda pantalla: centrado y más grande) */}
       <div
-        className="rounded-[26px] p-[11px]"
+        className={`rounded-[26px] p-[11px] ${todaPantalla ? "m-auto" : ""}`}
         style={{
           background: ALUMINIO,
           boxShadow:
             "0 24px 48px -20px rgba(15,23,42,0.55), 0 4px 10px rgba(15,23,42,0.18)",
+          ...(todaPantalla
+            ? { width: "min(100%, calc((100dvh - 150px) * 1.6129))" }
+            : {}),
         }}
       >
         {/* Tapiz: SOLO campo completo */}
@@ -688,8 +826,18 @@ export function PizarraFisica() {
                       ? "translate(-50%, -50%) scale(1.16)"
                       : "translate(-50%, -50%)",
                     zIndex: levita ? 40 : 20,
-                    pointerEvents: modo === "mano" ? "auto" : "none",
-                    cursor: modo === "mano" ? (levita ? "grabbing" : "grab") : "default",
+                    pointerEvents:
+                      modo === "mano" || (modo === "fichas" && m.tipo === "jugador")
+                        ? "auto"
+                        : "none",
+                    cursor:
+                      modo === "mano"
+                        ? levita
+                          ? "grabbing"
+                          : "grab"
+                        : modo === "fichas" && m.tipo === "jugador"
+                          ? "pointer"
+                          : "default",
                   }}
                 >
                   <div
@@ -729,17 +877,33 @@ export function PizarraFisica() {
               );
             })}
 
-            {/* Esquinas del marco: reinicio discreto + alternar superficie */}
-            <button
-              data-esquina
-              type="button"
-              onClick={resetTotal}
-              title="Reiniciar: formación inicial, sin tinta ni trazos"
-              className="absolute right-2.5 top-2.5 z-30 rounded-full p-1.5 text-white/90 transition hover:bg-black/45"
-              style={{ background: "rgba(0,0,0,0.24)", backdropFilter: "blur(2px)" }}
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-            </button>
+            {/* Esquina superior derecha: toda pantalla + reinicio discretos */}
+            <div className="absolute right-2.5 top-2.5 z-30 flex items-center gap-1.5">
+              <button
+                data-esquina
+                type="button"
+                onClick={alternarPantallaCompleta}
+                title={todaPantalla ? "Salir de pantalla completa" : "Pizarra a toda pantalla"}
+                className="rounded-full p-1.5 text-white/90 transition hover:bg-black/45"
+                style={{ background: "rgba(0,0,0,0.24)", backdropFilter: "blur(2px)" }}
+              >
+                {todaPantalla ? (
+                  <Minimize2 className="h-3.5 w-3.5" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5" />
+                )}
+              </button>
+              <button
+                data-esquina
+                type="button"
+                onClick={resetTotal}
+                title="Reiniciar: formación inicial, sin tinta ni trazos"
+                className="rounded-full p-1.5 text-white/90 transition hover:bg-black/45"
+                style={{ background: "rgba(0,0,0,0.24)", backdropFilter: "blur(2px)" }}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            </div>
             <button
               data-esquina
               type="button"
@@ -847,6 +1011,7 @@ export function PizarraFisica() {
               individuales que se quitan uno a uno desde el modo Mano */}
           {HERRAMIENTAS_FIGURA.map((h) => {
             const activo = modo === h.id;
+            const deTinta = h.id !== "circulo";
             return (
               <button
                 key={h.id}
@@ -855,17 +1020,67 @@ export function PizarraFisica() {
                   if (activo) setModo("mano");
                   else setModo(h.id);
                 }}
-                title={`${h.nombre} — dibuja con la tinta del rotulador activo`}
+                title={
+                  deTinta
+                    ? `${h.nombre} — dibuja con la tinta del rotulador activo`
+                    : `${h.nombre} — arrastra para marcar la zona (sin contorno)`
+                }
                 className={`${claseHerramienta(activo)} h-12 w-10`}
               >
                 <IconoTrazo tipo={h.id} />
-                <span
-                  className="absolute bottom-1 right-1 h-1.5 w-1.5 rounded-full ring-1 ring-black/25"
-                  style={{ background: colorTinta }}
-                />
+                {deTinta && (
+                  <span
+                    className="absolute bottom-1 right-1 h-1.5 w-1.5 rounded-full ring-1 ring-black/25"
+                    style={{ background: colorTinta }}
+                  />
+                )}
               </button>
             );
           })}
+
+          <span className="mx-1 h-8 w-px bg-black/15" />
+
+          {/* Herramienta Fichas (3ª vuelta): poner y quitar fichas rojas y
+              azules — tocar una ficha la quita; tocar espacio libre pone una
+              del color armado en los dos chips que aparecen al activarla */}
+          <button
+            type="button"
+            onClick={() => setModo(modo === "fichas" ? "mano" : "fichas")}
+            title="Fichas — tocar una ficha la quita · tocar espacio libre pone una del color armado"
+            className={`${claseHerramienta(modo === "fichas")} h-12 w-12 flex-col gap-0.5 px-1`}
+          >
+            <IconoFichas />
+            <span className="text-[9px] font-black uppercase tracking-wide text-slate-600">
+              Fichas
+            </span>
+          </button>
+
+          {modo === "fichas" && (
+            <span className="flex items-center gap-1.5 px-0.5">
+              {(["rival", "propio"] as EquipoIman[]).map((eq) => (
+                <button
+                  key={eq}
+                  type="button"
+                  onClick={() => setColorFichas(eq)}
+                  title={
+                    eq === "rival"
+                      ? "Armadas: fichas ROJAS — toca la pizarra para ponerlas"
+                      : "Armadas: fichas AZULES — toca la pizarra para ponerlas"
+                  }
+                  className={`h-5 w-5 rounded-full transition-all ${
+                    colorFichas === eq
+                      ? "scale-110 ring-2 ring-slate-600 ring-offset-1"
+                      : "opacity-60 hover:opacity-100"
+                  }`}
+                  style={{
+                    background: COLOR_EQUIPO[eq],
+                    border: "1.5px solid rgba(0,0,0,0.30)",
+                    boxShadow: "0 2px 3px rgba(0,0,0,0.30)",
+                  }}
+                />
+              ))}
+            </span>
+          )}
 
           <div className="flex-1" />
         </div>
