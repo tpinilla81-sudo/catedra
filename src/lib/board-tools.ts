@@ -40,7 +40,15 @@ export const BOARD_TOOLS: Record<BoardToolId, BoardToolSpec> = {
 
 export const TRAINING_TOOLS = BOARD_TOOL_IDS.map((id) => BOARD_TOOLS[id].label);
 
-export type ArrowStyleKind = "solid" | "dashed" | "double" | "single-start" | "single-end";
+export type ArrowStyleKind =
+  | "solid"
+  | "dashed"
+  | "double"
+  | "single-start"
+  | "single-end"
+  | "line"
+  | "line-dashed"
+  | "line-dotted";
 
 export const ARROW_STYLE_OPTIONS: Array<{ id: ArrowStyleKind; label: string }> = [
   { id: "solid", label: "Continua" },
@@ -48,7 +56,37 @@ export const ARROW_STYLE_OPTIONS: Array<{ id: ArrowStyleKind; label: string }> =
   { id: "double", label: "Doble flecha" },
   { id: "single-end", label: "Flecha fin" },
   { id: "single-start", label: "Flecha inicio" },
+  // Rectas: línea pura SIN cabeza de flecha (petición del míster 21-12-2026:
+  // «junto a las flechas, la opción de recta: continua, discontinua…»)
+  { id: "line", label: "Recta" },
+  { id: "line-dashed", label: "Recta discontinua" },
+  { id: "line-dotted", label: "Recta punteada" },
 ];
+
+/** Rectas (line / line-dashed / line-dotted): la línea NO lleva cabeza de flecha. */
+export function isLineArrowStyle(style?: string | null): boolean {
+  return style === "line" || style === "line-dashed" || style === "line-dotted";
+}
+
+export function isDashedArrowStyle(style?: string | null): boolean {
+  return style === "dashed" || style === "line-dashed";
+}
+
+export function isDottedArrowStyle(style?: string | null): boolean {
+  return style === "line-dotted";
+}
+
+/** strokeDasharray para el estilo dado; undefined = línea continua. */
+export function arrowStyleDashArray(
+  style: string | null | undefined,
+  strokeWidth: number,
+): string | undefined {
+  const clean = (n: number) => Math.round(n * 100) / 100;
+  if (isDashedArrowStyle(style)) return `${clean(strokeWidth * 2.6)} ${clean(strokeWidth * 1.8)}`;
+  if (isDottedArrowStyle(style))
+    return `${clean(Math.max(0.35, strokeWidth * 0.55))} ${clean(strokeWidth * 1.6)}`;
+  return undefined;
+}
 
 export const ARROW_STROKE_WIDTHS = [0.55, 0.95, 1.45, 2.1] as const;
 export type ArrowStrokeWidth = (typeof ARROW_STROKE_WIDTHS)[number];

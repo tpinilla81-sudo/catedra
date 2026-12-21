@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   Circle,
@@ -31,6 +31,10 @@ import {
   BOARD_TOOLS,
   DEFAULT_ARROW_STROKE_WIDTH,
   TRAINING_TOOLS,
+  arrowStyleDashArray,
+  isDashedArrowStyle,
+  isDottedArrowStyle,
+  isLineArrowStyle,
   resolveBoardToolId,
   type ArrowStyleKind,
 } from "@/lib/board-tools";
@@ -226,7 +230,9 @@ function buildInitialBoardActors(
       rotation: 0,
     });
   }
-  const jokerCount = jokers === "libre" ? 2 : Math.min(jokers, 4);
+  // Hasta 6 comodines (el mismo techo que marca el selector − / +) y en
+  // parrilla de 4 en fila: con 5 o 6 ya no se salen del tapiz.
+  const jokerCount = jokers === "libre" ? 2 : Math.min(Math.max(jokers, 0), 6);
   for (let i = 0; i < jokerCount; i++) {
     const num = `C${i + 1}`;
     list.push({
@@ -237,8 +243,8 @@ function buildInitialBoardActors(
       pattern: "solid",
       jerseyNumber: num,
       label: num,
-      x: 52 + i * 12,
-      y: 48,
+      x: 52 + (i % 4) * 12,
+      y: 48 + Math.floor(i / 4) * 11,
       scale: 1,
       rotation: 0,
     });
@@ -1320,6 +1326,8 @@ export function TaskEditor({
   const selectedArrow = currentFrame.arrows.find((ar) => ar.id === selectedId) ?? null;
   const activeArrowStroke = normalizeEditorStrokeWidth(selectedArrow?.strokeWidth ?? arrowStrokeDraft);
   const markerScale = Math.max(0.65, Math.min(1.25, activeArrowStroke / 0.55));
+  // Lo que se va a añadir con el botón principal: flecha (con cabeza) o recta (línea pura).
+  const nextStyleIsLine = isLineArrowStyle(selectedArrow?.style ?? arrowStyleDraft);
 
   return (
     <>
@@ -1671,15 +1679,36 @@ export function TaskEditor({
                         </button>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setJokers((prev) => (prev === "libre" ? 1 : prev >= 6 ? "libre" : prev + 1))
-                      }
-                      className="w-full rounded border border-[#d6d0b8] bg-[#f7f4e8] px-1.5 py-1 text-[10px] font-black text-[#2a4630]"
-                    >
-                      Comodines: {jokers === "libre" ? "libre" : jokers}
-                    </button>
+                    {/* Comodines: menos / contador / más — «libre» equivale a 2 en el
+                        tapiz, por eso el primer toque revela 1 (−) o 3 (+) */}
+                    <div className="flex items-center gap-1">
+                      <span className="flex-1 pl-1 text-[10px] font-black text-[#2a4630]">
+                        Comodines:
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Quitar un comodín"
+                        onClick={() =>
+                          setJokers((prev) => (prev === "libre" ? 1 : Math.max(0, prev - 1)))
+                        }
+                        className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"
+                      >
+                        <Minus className="w-3 h-3" aria-hidden />
+                      </button>
+                      <span className="text-[11px] font-black w-5 text-center" aria-live="polite">
+                        {jokers === "libre" ? "libre" : jokers}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Añadir un comodín"
+                        onClick={() =>
+                          setJokers((prev) => (prev === "libre" ? 3 : Math.min(6, prev + 1)))
+                        }
+                        className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"
+                      >
+                        <Plus className="w-3 h-3" aria-hidden />
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -1873,21 +1902,31 @@ export function TaskEditor({
                     Rect.
                   </button>
 
-                  {ARROW_STYLE_OPTIONS.map((opt) => {
+                  {/* Flechas con cabeza · separador · RECTAS (línea pura, continua/discontinua/punteada) */}
+                  {ARROW_STYLE_OPTIONS.map((opt, idx) => {
                     const active = (selectedArrow?.style ?? arrowStyleDraft) === opt.id;
+                    const firstRecta =
+                      isLineArrowStyle(opt.id) && !isLineArrowStyle(ARROW_STYLE_OPTIONS[idx - 1]?.id);
                     return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setSelectedArrowStyle(opt.id)}
-                        className={`rounded-md px-2 py-1 text-[10px] font-bold ${
-                          active
-                            ? "bg-[#2a4630] text-white"
-                            : "bg-white border border-[#d6d0b8] text-[#3d5844]"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
+                      <Fragment key={opt.id}>
+                        {firstRecta && (
+                          <span
+                            aria-hidden
+                            className="mx-0.5 h-4 w-px self-center bg-[#d6d0b8]"
+                          />
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedArrowStyle(opt.id)}
+                          className={`rounded-md px-2 py-1 text-[10px] font-bold ${
+                            active
+                              ? "bg-[#2a4630] text-white"
+                              : "bg-white border border-[#d6d0b8] text-[#3d5844]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      </Fragment>
                     );
                   })}
 
@@ -1929,8 +1968,12 @@ export function TaskEditor({
                     onClick={() => addArrow(arrowStyleDraft)}
                     className="rounded-md bg-brand-600 px-2.5 py-1 text-[11px] font-black text-white inline-flex items-center gap-1"
                   >
-                    <MoveRight className="w-3.5 h-3.5" aria-hidden />
-                    Flecha
+                    {nextStyleIsLine ? (
+                      <Minus className="w-3.5 h-3.5" aria-hidden />
+                    ) : (
+                      <MoveRight className="w-3.5 h-3.5" aria-hidden />
+                    )}
+                    {nextStyleIsLine ? "Recta" : "Flecha"}
                   </button>
 
                   {selectedId && (
@@ -2296,13 +2339,18 @@ export function TaskEditor({
                       {currentFrame.arrows.map((ar) => {
                         const y1 = (ar.y1 / 100) * 62;
                         const y2 = (ar.y2 / 100) * 62;
-                        const isDashed = ar.style === "dashed";
-                        const hasStart = ar.style === "double" || ar.style === "single-start";
+                        const isDotted = isDottedArrowStyle(ar.style);
+                        // Rectas: línea pura sin cabeza (continua, discontinua, punteada)
+                        const isLine = isLineArrowStyle(ar.style);
+                        const dash = arrowStyleDashArray(ar.style, normalizeEditorStrokeWidth(ar.strokeWidth));
+                        const hasStart =
+                          !isLine && (ar.style === "double" || ar.style === "single-start");
                         const hasEnd =
-                          ar.style === "double" ||
-                          ar.style === "single-end" ||
-                          ar.style === "solid" ||
-                          ar.style === "dashed";
+                          !isLine &&
+                          (ar.style === "double" ||
+                            ar.style === "single-end" ||
+                            ar.style === "solid" ||
+                            ar.style === "dashed");
                         const isSel = selectedId === ar.id;
                         const strokeW = normalizeEditorStrokeWidth(ar.strokeWidth);
                         const cx = (ar.x1 + ar.x2) / 2;
@@ -2337,7 +2385,8 @@ export function TaskEditor({
                               y2={y2}
                               stroke={isSel ? "#38bdf8" : "#e8f500"}
                               strokeWidth={strokeW}
-                              strokeDasharray={isDashed ? `${strokeW * 2.6} ${strokeW * 1.8}` : undefined}
+                              strokeDasharray={dash}
+                              strokeLinecap={isDotted ? "round" : undefined}
                               markerStart={hasStart ? "url(#arrow-start-head)" : undefined}
                               markerEnd={hasEnd ? "url(#arrow-end-head)" : undefined}
                               pointerEvents="none"

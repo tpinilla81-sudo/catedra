@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, FolderPlus, Plus, Trash2 } from "lucide-react";
-import { TASK_TIPOS, taskTipoMeta } from "@/lib/task-taxonomy";
+import { TASK_TIPOS, canonicalFamilyId, taskTipoMeta } from "@/lib/task-taxonomy";
 import type { LibraryData, SubTareaNode, TaskCard } from "@/components/library/types";
 import { TaskEditor } from "@/components/library/task-editor";
 
@@ -206,12 +206,27 @@ function buildInitialSubTareas(incoming: SubTareaNode[]): SubTareaNode[] {
 
   for (const section of METHODOLOGY_SECTIONS) {
     for (const subName of section.subTareas) {
-      const id = slugSubTareaId(section.id, subName);
       const dedupeKey = `${section.id}::${normalizeKey(subName)}`;
-      if (seenIds.has(id) || seenNamesBySection.has(dedupeKey)) continue;
-      seenIds.add(id);
+      if (seenNamesBySection.has(dedupeKey)) continue;
+      // Si la BD ya tiene la fila de esa sub-tarea canónica (mismo nombre en
+      // el mismo tipo), el nodo usa SU id real: las tareas se cuentan en la
+      // fila correcta y «+ Tarea» manda un id que el action encuentra. El id
+      // slug (sub-<sección>-<nombre>) solo queda para filas aún no creadas.
+      // La familia llega canonicalizada a nivel de TIPO desde la página, así
+      // que la sección exacta puede no coincidir: basta con que la fila y la
+      // sección canónica caigan en el mismo tipo (fase-ofensiva, rondos…).
+      const dbRow = incoming.find(
+        (item) =>
+          normalizeKey(item.name) === normalizeKey(subName) &&
+          (resolveSectionId(item.family) === section.id ||
+            canonicalFamilyId(section.id) === canonicalFamilyId(item.family)),
+      );
+      const node: SubTareaNode = dbRow
+        ? { ...dbRow, family: section.id, name: subName }
+        : { id: slugSubTareaId(section.id, subName), family: section.id, name: subName };
+      seenIds.add(node.id);
       seenNamesBySection.add(dedupeKey);
-      result.push({ id, family: section.id, name: subName });
+      result.push(node);
     }
   }
 

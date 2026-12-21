@@ -7,6 +7,7 @@ import type { Role } from "@/types/auth";
 import { canWriteCatedra, canWriteClubContent } from "@/utils/permissions";
 import type { LibraryData, TaskCard } from "@/components/library/types";
 import { TaskDetailSheet, TasksTab } from "@/components/library/tasks-tab";
+import type { TreeCreatePreset } from "@/components/library/tasks-tree";
 import { TaskEditor } from "@/components/library/task-editor";
 import { saveSubTarea, deleteSubTarea } from "@/app/dashboard/library/actions";
 import { useToast } from "@/hooks/use-toast";
@@ -42,11 +43,14 @@ export function TareasFactoryView({
   const { toast } = useToast();
   const router = useRouter();
 
-  const openCreate = (preset?: { tipoId?: string; subTareaId?: string }) => {
+  // El árbol manda TreeCreatePreset { family, subTareaId, … }: el TIPO es
+  // `family` (antes se leía `tipoId` y el preset se perdía — la ficha abría
+  // siempre en ACTIVACIÓN). resolveTipoId canonicaliza el id de sección.
+  const openCreate = (preset?: TreeCreatePreset) => {
     if (!canWrite) return;
     setTaskEditor({
       task: null,
-      presetTipo: preset?.tipoId,
+      presetTipo: preset?.family,
       presetSubTareaId: preset?.subTareaId,
     });
   };

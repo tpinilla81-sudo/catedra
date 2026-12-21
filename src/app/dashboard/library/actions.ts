@@ -130,6 +130,64 @@ function revalidateLibrary() {
 // TASKS — alta / edición / borrado del catálogo
 // ============================================================================
 
+function slugFromNombre(nombre: string): string {
+  return nombre
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+/**
+ * Sub-tareas canónicas del árbol metodológico (míster 21-12-2026): las filas
+ * fijas del árbol de Tareas usan ids «sub-<sección>-<nombre» que NO existen
+ * como fila de la BD hasta que alguien clasifica la primera tarea en ellas.
+ * Al guardar con uno de esos ids: se busca la fila real por tipo + nombre
+ * (comparación canonicalizada, propio club o global Cátedra) y, si aún no
+ * existe, SE MATERIALIZA — global si es la Cátedra, del club si no. Así el
+ * botón «+ Tarea» de cualquier fila del árbol guarda siempre.
+ */
+async function resolverSubTareaCanonica(
+  slugId: string,
+  family: string,
+  clubId: string | null,
+): Promise<{ id: string; clubId: string | null; family: string } | null> {
+  if (!slugId.startsWith("sub-")) return null;
+  const rest = slugId.slice(4);
+  const dash = rest.indexOf("-");
+  if (dash <= 0) return null;
+  const section = rest.slice(0, dash);
+  const nameSlug = rest.slice(dash + 1);
+  if (!nameSlug) return null;
+  // La sección del árbol debe canonicalizar al MISMO tipo que lleva la tarea
+  if (canonicalFamilyId(section) !== family) return null;
+
+  const scope = clubId ? { OR: [{ clubId }, { clubId: null }] } : { clubId: null };
+  const candidates = await db.taskSubTarea.findMany({
+    where: scope,
+    select: { id: true, clubId: true, family: true, name: true },
+  });
+  const found = candidates.find(
+    (c) => canonicalFamilyId(c.family) === family && slugFromNombre(c.name) === nameSlug,
+  );
+  if (found) return { id: found.id, clubId: found.clubId, family: found.family };
+
+  // La fila nueva lleva la familia de la SECCIÓN del árbol (p. ej.
+  // «juegos_posicion» dentro de Fase Ofensiva): el árbol la pinta en su
+  // bloque correcto y el check de tipo la acepta (canonicaliza a lo mismo).
+  const nombre = nameSlug
+    .split("-")
+    .map((w, i) => (i === 0 ? w.charAt(0).toUpperCase() + w.slice(1) : w))
+    .join(" ");
+  const created = await db.taskSubTarea.create({
+    data: { family: section, name: nombre.slice(0, 120), clubId },
+    select: { id: true, clubId: true, family: true },
+  });
+  return created;
+}
+
 export async function saveTask(input: SaveTaskInput): Promise<ActionResult> {
   const { db, clubId, user } = await requireLibraryContext();
 
@@ -154,16 +212,22 @@ export async function saveTask(input: SaveTaskInput): Promise<ActionResult> {
   // el id vigente y la BD puede guardar la variante legacy de otra generación).
   let subTareaId: string | null = null;
   if (input.subTareaId) {
-    const st = await db.taskSubTarea.findUnique({
+    let st = await db.taskSubTarea.findUnique({
       where: { id: input.subTareaId },
       select: { id: true, clubId: true, family: true },
     });
+    if (!st) {
+      // Id canónico del árbol (sub-<sección>-<nombre>): resolver la fila real
+      // por tipo + nombre y materializarla si aún no existe (míster 21-12-2026:
+      // «+ Tarea» desde cualquier fila del árbol TIENE que poder guardar).
+      st = await resolverSubTareaCanonica(input.subTareaId, family, clubId);
+    }
     if (!st) return fail("La sub-tarea elegida ya no existe.");
     if (st.clubId !== null && st.clubId !== clubId)
       return fail("No puedes clasificar en sub-tareas de otro club.");
     if (clubId === null && st.clubId !== null)
       return fail("Las tareas de la Cátedra solo se clasifican en sub-tareas globales de la Cátedra.");
-    if (st.family !== family)
+    if (canonicalFamilyId(st.family) !== family)
       return fail("La sub-tarea elegida no pertenece a ese tipo de tarea.");
     subTareaId = st.id;
   }

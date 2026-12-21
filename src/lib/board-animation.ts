@@ -1,7 +1,15 @@
 export type BoardJerseyColor = "amarillo" | "rojo" | "azul" | "negro" | "blanco" | "verde";
 export type BoardKitPattern = "solid" | "stripes";
 export type BoardFieldShape = "pitch" | "rect" | "square" | "circle";
-export type BoardArrowStyle = "solid" | "dashed" | "double" | "single-start" | "single-end";
+export type BoardArrowStyle =
+  | "solid"
+  | "dashed"
+  | "double"
+  | "single-start"
+  | "single-end"
+  | "line"
+  | "line-dashed"
+  | "line-dotted";
 
 export interface BoardActor {
   id: string;

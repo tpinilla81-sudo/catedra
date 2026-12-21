@@ -13,6 +13,7 @@ import {
   type BoardFrame,
 } from "@/lib/board-animation";
 import { seleccionarAnimacion } from "@/lib/animaciones-ejercicio";
+import { arrowStyleDashArray, isDottedArrowStyle, isLineArrowStyle } from "@/lib/board-tools";
 import type { TaskCard } from "@/components/library/types";
 
 const KIT_HEX: Record<string, { fill: string; stroke: string; text: string }> = {
@@ -301,6 +302,8 @@ export function PizarraAnimada({
             const y1 = (ar.y1 / 100) * 62;
             const y2 = (ar.y2 / 100) * 62;
             const w = normalizeBoardStrokeWidth(ar.strokeWidth);
+            // Rectas (line/line-dashed/line-dotted): línea pura, sin cabeza
+            const isLine = isLineArrowStyle(ar.style);
             return (
               <line
                 key={ar.id}
@@ -310,8 +313,9 @@ export function PizarraAnimada({
                 y2={y2}
                 stroke="#e8f500"
                 strokeWidth={w}
-                strokeDasharray={ar.style === "dashed" ? `${w * 2.5} ${w * 1.8}` : undefined}
-                markerEnd={`url(#anim-arrow-${taskId})`}
+                strokeDasharray={arrowStyleDashArray(ar.style, w)}
+                strokeLinecap={isDottedArrowStyle(ar.style) ? "round" : undefined}
+                markerEnd={isLine ? undefined : `url(#anim-arrow-${taskId})`}
               />
             );
           })}
