@@ -9,7 +9,7 @@
 // trazos, mismos glifos. Este módulo concentra lo VISUAL compartido por ambos
 // tapices (paleta de equipaciones, líneas base del campo, glifos de material
 // y de ficha); la INTERACCIÓN vive en cada pantalla (task-editor.tsx la usa
-// sobre sus BoardFrames de la ficha; prep-whiteboard.tsx sobre los suyos).
+// sobre sus BoardFrames de la ficha; task-editor.tsx sobre los suyos).
 // --------------------------------------------------------------------------//
 
 import type {
