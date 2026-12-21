@@ -1,25 +1,25 @@
 "use client";
 
 // ============================================================================
-// PIZARRA LIBRE DE PREPARACIÓN — TAPIZ COMPLETO DE LA PIZARRA DE TAREA
+// PIZARRA LIBRE DE PREPARACIÓN — HERRAMIENTAS MÍNIMAS (míster 22-12-2026)
 // ----------------------------------------------------------------------------
-// Míster 22-12-2026: «en esta pizarra táctica, sustituir las herramientas que
-// hay de uso por todas las herramientas que están en la pizarra de tarea».
-// HASTA HOY: fichas propias/rivales/balón + flechas de una línea recta con
-// tres colores y las líneas discontinuas de tercios marcadas sobre el césped
-// («quitar las líneas marcadas»). DESDE AHORA: el MISMO tapiz de la ficha de
-// tarea (task-editor.tsx) — Incorporar al tapiz · Sincronizar fichas · Ver
-// animación · forma del campo (Campo/Rect./Cuad./Circ.) · Fase 1 / Fase 2 /
-// Ocultar · fichas por color (azul/rojo/amarillo/negro/blanco/verde) ·
-// Círculo/Cuadrado/Rect. · los 8 estilos de trazo (flechas y RECTAS) ·
-// grosores Hilo→Muy gruesa con − / + · MATERIAL completo con contadores − / +
-// · barras contextuales de ficha/forma seleccionada · QUITAR el elemento
-// seleccionado · y «Ver animación» con la misma PizarraAnimada (Fase 1 ↔
-// Fase 2). Los glifos y paletas son LOS MISMOS (board-glyphs.tsx).
+// «quitar lo marcado, no sirve. las fichas que no se puedan ni girar ni cambiar
+// tamaño, no hace falta ni nombres ni dorsales. falta el volcar once del otro
+// equipo, no hacen falta los colores de fichas. dejar solo las herramientas de
+// flechas, líneas y figuras sin contorno sombreados».
 //
-// Lo que sigue siendo propio de esta pizarra: el «Volcar once ⚡» con la
-// alineación confirmada del partido (dorsales y apellidos REALES por su
-// demarcación) y «Sincronizar fichas» que reconstruye el 11v11 estándar.
+// AHORA: solo flechas (5 estilos con cabeza) + RECTAS (continua/discontinua/
+// punteada) + figuras de CONTORNO (Círculo/Cuadrado/Rect., sin relleno ni
+// sombreado) con su grosor − / + · Fase 1 / Fase 2 / Ocultar · «Ver animación»
+// con la misma PizarraAnimada · «Sincronizar fichas» (11v11 estándar) ·
+// «Volcar once ⚡» (el once CONFIRMADO del partido en su demarcación 4-3-3) y
+// «Volcar once del rival ⚡» (4-3-3 espejado en su mitad).
+//
+// FUERA (petición explícita del míster): la sección de sesiones en directo de
+// la página, los COLORES de ficha (paletas y chips), los NOMBRES y DORSALES
+// (fichas limpias, sin texto), girar/escalar FICHAS (solo se arrastran) y el
+// MATERIAL de vestuario. Las fichas conservan su color fijo por equipo
+// (propios azul · rivales rojo) para distinguirlos en el tapiz.
 // Nada se sella ni se guarda: pizarra previa para explicar (sin telemetría).
 // ============================================================================
 
@@ -29,7 +29,6 @@ import {
   Circle,
   Minus,
   MonitorPlay,
-  Move,
   MoveRight,
   Plus,
   RectangleHorizontal,
@@ -41,27 +40,19 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PizarraAnimada } from "@/components/library/pizarra-animada";
 import {
-  ACTOR_SCALE_PRESETS,
   ActorGlyph,
   FieldBaseLines,
-  KIT_PALETTE,
-  SHAPE_FILL_PALETTE,
-  SHAPE_OPACITY_PRESETS,
   SHAPE_SIZE_PRESETS,
   STROKE_LABELS,
   ARROW_STROKE_PRESETS,
-  ToolPreviewIcon,
 } from "@/components/library/board-glyphs";
 import { useToast } from "@/hooks/use-toast";
 import {
   ARROW_STYLE_OPTIONS,
-  BOARD_TOOLS,
   DEFAULT_ARROW_STROKE_WIDTH,
-  TRAINING_TOOLS,
   arrowStyleDashArray,
   isDottedArrowStyle,
   isLineArrowStyle,
-  resolveBoardToolId,
   type ArrowStyleKind,
 } from "@/lib/board-tools";
 import {
@@ -71,8 +62,6 @@ import {
   type BoardArrow,
   type BoardFieldShape,
   type BoardFrame,
-  type BoardJerseyColor,
-  type BoardKitPattern,
   type BoardShape,
 } from "@/lib/board-animation";
 
@@ -101,8 +90,6 @@ export type PrepLineupData = {
 
 type DragTarget =
   | { type: "actor"; id: string }
-  | { type: "actor-scale"; id: string; startX: number; startY: number; baseScale: number }
-  | { type: "actor-rotate"; id: string }
   | { type: "shape"; id: string }
   | { type: "shape-scale"; id: string; startX: number; startY: number; baseW: number; baseH: number }
   | { type: "shape-rotate"; id: string }
@@ -117,37 +104,6 @@ function normalizePrepStrokeWidth(width?: number): number {
     return Math.min(DEFAULT_ARROW_STROKE_WIDTH, normalizeBoardStrokeWidth(0.55));
   }
   return normalizeBoardStrokeWidth(width);
-}
-
-/** Actores de MATERIAL sobre el tapiz (misma rejilla que la pizarra de tarea). */
-function buildToolActors(counts: Record<string, number>, frameOffset = 0): BoardActor[] {
-  const list: BoardActor[] = [];
-  let cursor = 0;
-
-  for (const [tool, rawQty] of Object.entries(counts)) {
-    const toolId = resolveBoardToolId(tool);
-    if (!toolId) continue;
-    const spec = BOARD_TOOLS[toolId];
-    const qty = Math.min(Math.max(Math.floor(rawQty), 0), spec.maxQty);
-    for (let i = 0; i < qty; i++) {
-      const col = cursor % 7;
-      const row = Math.floor(cursor / 7);
-      const x = Math.min(93, Math.max(7, 10 + col * 13 + (row % 2) * 2.5 + frameOffset));
-      const y = Math.min(90, Math.max(11, 13 + row * 12));
-      list.push({
-        id: `tool-${spec.label}-${i}`,
-        kind: "herramienta",
-        label: spec.label.slice(0, 3).toUpperCase(),
-        tool: spec.label,
-        x,
-        y,
-        scale: 1,
-        rotation: 0,
-      });
-      cursor++;
-    }
-  }
-  return list;
 }
 
 // 4-3-3 (svg 100×62, la portería PROPIA a la IZQUIERDA — misma orientación
@@ -221,12 +177,10 @@ export function PrepWhiteboard({
   const [activeStep, setActiveStep] = useState<0 | 1>(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dragTarget, setDragTarget] = useState<DragTarget>(null);
-  const [equipmentCounts, setEquipmentCounts] = useState<Record<string, number>>({});
-
   const boardSvgRef = useRef<SVGSVGElement | null>(null);
 
-  // Fichas del once estándar: dorsales y apellidos REALES de la plantilla
-  // (fase 1 en su demarcación 4-3-3; fase 2 desplazada como en la tarea).
+  // Fichas del once estándar SIN texto (sin dorsal ni nombre — míster
+  // 22-12-2026): fase 1 en su demarcación 4-3-3; fase 2 desplazada como antes.
   const buildOwnActors = (): BoardActor[] => {
     const once = players.slice(0, 11);
     if (once.length === 0) return [];
@@ -237,8 +191,7 @@ export function PrepWhiteboard({
       color: "azul" as const,
       secondaryColor: "blanco" as const,
       pattern: "solid" as const,
-      jerseyNumber: p.shirtNumber != null ? String(p.shirtNumber) : String(i + 1),
-      label: String(p.shirtNumber ?? i + 1),
+      label: "",
       x: coords[i].sx,
       y: coords[i].sy,
       scale: 1,
@@ -253,8 +206,7 @@ export function PrepWhiteboard({
       color: "rojo" as const,
       secondaryColor: "blanco" as const,
       pattern: "solid" as const,
-      jerseyNumber: `R${i + 1}`,
-      label: `R${i + 1}`,
+      label: "",
       x: 100 - pos[0],
       y: pos[1],
       scale: 1,
@@ -262,13 +214,11 @@ export function PrepWhiteboard({
     }));
 
   const shiftForFrame2 = (a: BoardActor): BoardActor =>
-    a.kind === "herramienta"
-      ? a
-      : {
-          ...a,
-          x: Math.min(92, Math.max(8, a.x + (a.kind === "propio" ? 10 : 6))),
-          y: Math.min(88, Math.max(14, a.y + (a.kind === "propio" ? -8 : 4))),
-        };
+    ({
+      ...a,
+      x: Math.min(92, Math.max(8, a.x + (a.kind === "propio" ? 10 : 6))),
+      y: Math.min(88, Math.max(14, a.y + (a.kind === "propio" ? -8 : 4))),
+    });
 
   const [boardFrames, setBoardFrames] = useState<[BoardFrame, BoardFrame]>(() => {
     const base = [...buildOwnActors(), ...buildRivalActors()];
@@ -294,8 +244,7 @@ export function PrepWhiteboard({
       color: "azul" as const,
       secondaryColor: "blanco" as const,
       pattern: "solid" as const,
-      jerseyNumber: p.shirtNumber != null ? String(p.shirtNumber) : String(i + 1),
-      label: String(p.shirtNumber ?? i + 1),
+      label: "",
       x: coords[i].sx,
       y: coords[i].sy,
       scale: 1,
@@ -319,70 +268,43 @@ export function PrepWhiteboard({
     setVolcadoLabel(lineup.label);
   };
 
-  // ---------- baratas de material (idéntico a la tarea) ----------
-  const equipment = useMemo(
-    () => Object.entries(equipmentCounts).filter(([, qty]) => qty > 0).map(([tool]) => tool),
-    [equipmentCounts],
-  );
-
-  const toggleTool = (tool: string) => {
-    const id = resolveBoardToolId(tool);
-    const defaultQty = id ? BOARD_TOOLS[id].defaultQty : 1;
-    setEquipmentCounts((prev) => {
-      const next = { ...prev };
-      if ((next[tool] ?? 0) > 0) delete next[tool];
-      else next[tool] = defaultQty;
-      return next;
-    });
-  };
-
-  const changeToolQty = (tool: string, delta: number) => {
-    const id = resolveBoardToolId(tool);
-    const maxQty = id ? BOARD_TOOLS[id].maxQty : 30;
-    setEquipmentCounts((prev) => {
-      const current = prev[tool] ?? 0;
-      const updated = Math.min(maxQty, Math.max(0, current + delta));
-      const next = { ...prev };
-      if (updated === 0) delete next[tool];
-      else next[tool] = updated;
-      return next;
-    });
-  };
-
-  const incorporateSelectedToolsToBoard = () => {
-    setDrawingOpen(true);
-    setBoardFrames((prev) =>
-      prev.map((frame, idx) => {
-        const nonTools = frame.actors.filter((a) => a.kind !== "herramienta");
-        const existingById = new Map(
-          frame.actors.filter((a) => a.kind === "herramienta").map((a) => [a.id, a]),
-        );
-        const generated = buildToolActors(equipmentCounts, idx === 0 ? 0 : 2);
-        const syncedTools = generated.map((item) => existingById.get(item.id) ?? item);
-        return { ...frame, actors: [...nonTools, ...syncedTools] };
-      }) as [BoardFrame, BoardFrame],
-    );
-    const summary = Object.entries(equipmentCounts)
-      .filter(([, q]) => q > 0)
-      .map(([t, q]) => `${q} ${t.toLowerCase()}`)
-      .join(", ");
+  // ---------- «Volcar once del otro equipo» (falta que pedía el míster):
+  // once RIVAL 4-3-3 espejado en su mitad, sin tocar las fichas propias.
+  const volcarOnceRival = () => {
+    const rivales = buildRivalActors();
+    setBoardFrames((prev) => [
+      {
+        ...prev[0],
+        step: 0,
+        actors: [...prev[0].actors.filter((a) => a.kind !== "rival"), ...rivales],
+      },
+      {
+        ...prev[1],
+        step: 1,
+        actors: [
+          ...prev[1].actors.filter((a) => a.kind !== "rival"),
+          ...rivales.map(shiftForFrame2),
+        ],
+      },
+    ]);
     toast({
-      title: "Herramientas incorporadas al tapiz",
-      description: summary || "Sin herramientas marcadas.",
+      title: "Once del rival volcado",
+      description: "4-3-3 en su mitad — fichas limpias, sin nombres ni dorsales",
       duration: 2000,
     });
   };
 
   // ---------- Sincronizar fichas: 11v11 estándar (propios reales + rivales) ----------
   const syncPlayersToBoard = () => {
-    const fresh = [...buildOwnActors(), ...buildRivalActors(), ...buildToolActors(equipmentCounts, 0)];
+    const fresh = [...buildOwnActors(), ...buildRivalActors()];
     setBoardFrames((prev) => [
       { ...prev[0], step: 0, actors: fresh },
       { ...prev[1], step: 1, actors: fresh.map(shiftForFrame2) },
     ]);
   };
 
-  // ---------- formas (Círculo / Cuadrado / Rect.) ----------
+  // ---------- formas (Círculo / Cuadrado / Rect.) — CONTORNO LIMPIO, sin
+  // relleno ni sombreado (míster 22-12-2026) ----------
   const addShape = (kind: "circle" | "square" | "rect") => {
     const id = `shape-${kind}-${Date.now()}`;
     const newShape: BoardShape = {
@@ -394,8 +316,7 @@ export function PrepWhiteboard({
       h: kind === "rect" ? 14 : 15,
       stroke: "#e8f500",
       fillColor: "#facc15",
-      fillOpacity: 0.24,
-      noStroke: false,
+      fillOpacity: 0,
       rotation: 0,
     };
     setBoardFrames(
@@ -406,22 +327,6 @@ export function PrepWhiteboard({
         ],
     );
     setSelectedId(id);
-  };
-
-  const updateSelectedShape = (
-    patch: Partial<Pick<BoardShape, "fillColor" | "fillOpacity" | "noStroke" | "stroke">>,
-  ) => {
-    if (!selectedId) return;
-    setBoardFrames(
-      (prev) =>
-        prev.map((frame) => {
-          if (frame.step !== activeStep) return frame;
-          return {
-            ...frame,
-            shapes: frame.shapes.map((s) => (s.id === selectedId ? { ...s, ...patch } : s)),
-          };
-        }) as [BoardFrame, BoardFrame],
-    );
   };
 
   const scaleSelectedShapeBy = (factor: number) => {
@@ -471,21 +376,6 @@ export function PrepWhiteboard({
                 h: Math.min(56, Math.max(6, baseH * factor)),
               };
             }),
-          };
-        }) as [BoardFrame, BoardFrame],
-    );
-  };
-
-  const setSelectedActorScale = (nextScale: number) => {
-    if (!selectedId) return;
-    const clamped = Math.min(2.6, Math.max(0.18, Number(nextScale.toFixed(2))));
-    setBoardFrames(
-      (prev) =>
-        prev.map((frame) => {
-          if (frame.step !== activeStep) return frame;
-          return {
-            ...frame,
-            actors: frame.actors.map((a) => (a.id === selectedId ? { ...a, scale: clamped } : a)),
           };
         }) as [BoardFrame, BoardFrame],
     );
@@ -545,66 +435,6 @@ export function PrepWhiteboard({
     );
   };
 
-  // ---------- fichas por color (azul/rojo/amarillo/negro/blanco/verde) ----------
-  const addColoredPlayer = (color: BoardJerseyColor) => {
-    const id = `player-${color}-${Date.now()}`;
-    const nextNum = String(
-      boardFrames[activeStep].actors.filter((a) => a.kind !== "herramienta").length + 1,
-    );
-    const actor: BoardActor = {
-      id,
-      kind: color === "rojo" ? "rival" : color === "amarillo" ? "comodin" : "propio",
-      color,
-      secondaryColor: color === "blanco" ? "negro" : "blanco",
-      pattern: "solid",
-      jerseyNumber: nextNum,
-      label: nextNum,
-      x: 50,
-      y: 50,
-      scale: 1,
-      rotation: 0,
-    };
-    setBoardFrames(
-      (prev) =>
-        prev.map((f) => (f.step !== activeStep ? f : { ...f, actors: [...f.actors, actor] })) as [
-          BoardFrame,
-          BoardFrame,
-        ],
-    );
-    setSelectedId(id);
-  };
-
-  const updateSelectedActorKit = (
-    patch: Partial<Pick<BoardActor, "color" | "secondaryColor" | "pattern" | "jerseyNumber">>,
-    applyToKind = false,
-  ) => {
-    if (!selectedId) return;
-    const targetKind = boardFrames[activeStep].actors.find((a) => a.id === selectedId)?.kind;
-    setBoardFrames(
-      (prev) =>
-        prev.map((frame) => {
-          if (frame.step !== activeStep) return frame;
-          return {
-            ...frame,
-            actors: frame.actors.map((a) => {
-              const match = applyToKind ? a.kind === targetKind : a.id === selectedId;
-              if (!match || a.kind === "herramienta") return a;
-              const nextNumber =
-                patch.jerseyNumber !== undefined && a.id === selectedId
-                  ? patch.jerseyNumber
-                  : a.jerseyNumber;
-              return {
-                ...a,
-                ...patch,
-                jerseyNumber: nextNumber,
-                label: nextNumber || a.label,
-              };
-            }),
-          };
-        }) as [BoardFrame, BoardFrame],
-    );
-  };
-
   const deleteSelectedElement = () => {
     if (!selectedId) return;
     setBoardFrames(
@@ -647,25 +477,6 @@ export function PrepWhiteboard({
             return {
               ...frame,
               actors: frame.actors.map((a) => (a.id === dragTarget.id ? { ...a, x: pctX, y: pctY } : a)),
-            };
-          }
-          if (dragTarget.type === "actor-scale") {
-            const delta = (svgX - dragTarget.startX + (dragTarget.startY - svgY)) * 0.06;
-            const nextScale = Math.min(2.6, Math.max(0.18, dragTarget.baseScale + delta));
-            return {
-              ...frame,
-              actors: frame.actors.map((a) => (a.id === dragTarget.id ? { ...a, scale: nextScale } : a)),
-            };
-          }
-          if (dragTarget.type === "actor-rotate") {
-            return {
-              ...frame,
-              actors: frame.actors.map((a) => {
-                if (a.id !== dragTarget.id) return a;
-                const cy = (a.y / 100) * 62;
-                const deg = (Math.atan2(svgY - cy, svgX - a.x) * 180) / Math.PI + 90;
-                return { ...a, rotation: Math.round(deg) };
-              }),
             };
           }
 
@@ -778,11 +589,6 @@ export function PrepWhiteboard({
           if (frame.step !== activeStep) return frame;
           return {
             ...frame,
-            actors: frame.actors.map((a) =>
-              a.id === selectedId
-                ? { ...a, scale: Math.min(2.6, Math.max(0.18, (a.scale ?? 1) * factor)) }
-                : a,
-            ),
             shapes: frame.shapes.map((s) => {
               if (s.id !== selectedId) return s;
               if (s.kind === "circle" || s.kind === "square") {
@@ -818,8 +624,6 @@ export function PrepWhiteboard({
 
   // ---------- animación (misma PizarraAnimada que la ficha) ----------
   const currentFrame = boardFrames[activeStep];
-  const selectedActor = currentFrame.actors.find((a) => a.id === selectedId) ?? null;
-  const selectedPlayerActor = selectedActor && selectedActor.kind !== "herramienta" ? selectedActor : null;
   const selectedShape = currentFrame.shapes.find((s) => s.id === selectedId) ?? null;
   const selectedArrow = currentFrame.arrows.find((ar) => ar.id === selectedId) ?? null;
   const activeArrowStroke = normalizePrepStrokeWidth(selectedArrow?.strokeWidth ?? arrowStrokeDraft);
@@ -832,41 +636,32 @@ export function PrepWhiteboard({
         frames: boardFrames,
         zoneLabel: "Pizarra libre · preparación",
         fieldShape,
-        equipment,
-        equipmentCounts,
+        equipment: [],
+        equipmentCounts: {},
         spaceLengthM: "",
         spaceWidthM: "",
         teamAPlayers: boardFrames[0].actors.filter((a) => a.kind === "propio").length,
         teamBPlayers: boardFrames[0].actors.filter((a) => a.kind === "rival").length,
         jokers: boardFrames[0].actors.filter((a) => a.kind === "comodin").length,
       }),
-    [boardFrames, fieldShape, equipment, equipmentCounts],
+    [boardFrames, fieldShape],
   );
-
-  // Sub-etiqueta real (apellido) solo para fichas PROPIAS de jugadores reales:
-  // los ids own-<playerId> nacen de Volcar once / Sincronizar fichas.
-  const sublabelOfActor = (actor: BoardActor): string | undefined => {
-    if (actor.kind !== "propio" || !actor.id.startsWith("own-")) return undefined;
-    const pid = actor.id.slice(4);
-    const p = players.find((pl) => pl.id === pid);
-    return p?.lastName ?? undefined;
-  };
 
   const propiosCount = boardFrames[activeStep].actors.filter((a) => a.kind === "propio").length;
   const rivalesCount = boardFrames[activeStep].actors.filter((a) => a.kind === "rival").length;
   const comodinesCount = boardFrames[activeStep].actors.filter((a) => a.kind === "comodin").length;
-  const herramientasCount = boardFrames[activeStep].actors.filter((a) => a.kind === "herramienta").length;
 
   return (
     <div className="space-y-3">
-      {/* Alineación sincronizada (propio de la Pizarra Táctica): volcar el once confirmado */}
-      {lineups.length > 0 && (
-        <div className="rounded-2xl border border-cream-border bg-white/70 px-3 py-2.5">
-          <p className="text-[10px] font-bold text-[#6c8070] uppercase tracking-widest mb-2 flex items-center gap-1.5">
-            <CalendarSync className="w-3.5 h-3.5 text-brand-600" aria-hidden />
-            Alineación sincronizada · dorsal y apellido REALES en su demarcación
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
+      {/* Alineación sincronizada (propio de la Pizarra Táctica): volcar el once
+          confirmado y el once del RIVAL — siempre disponible */}
+      <div className="rounded-2xl border border-cream-border bg-white/70 px-3 py-2.5">
+        <p className="text-[10px] font-bold text-[#6c8070] uppercase tracking-widest mb-2 flex items-center gap-1.5">
+          <CalendarSync className="w-3.5 h-3.5 text-brand-600" aria-hidden />
+          Alineación sincronizada · los dos onces en su demarcación, sin nombres ni dorsales
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {lineups.length > 0 ? (
             <select
               value={volcadoSel}
               onChange={(e) => setVolcadoSel(e.target.value)}
@@ -879,33 +674,37 @@ export function PrepWhiteboard({
                 </option>
               ))}
             </select>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => volcarOnce(volcadoSel)}
-              disabled={!volcadoSel}
-              className="min-h-[36px] rounded-lg border-emerald-500/50 bg-brand-600 px-3 text-[11px] font-black text-white hover:bg-brand-600/90"
-            >
-              Volcar once ⚡
-            </Button>
-            {volcadoLabel && (
-              <span className="text-[10px] font-bold text-brand-600">volcado: {volcadoLabel}</span>
-            )}
-          </div>
+          ) : (
+            <span className="flex-1 min-w-[140px] text-xs font-bold text-[#6c8070]">
+              Sin onces confirmados aún — confirma alineación en la pizarra en directo
+            </span>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => volcarOnce(volcadoSel)}
+            disabled={!volcadoSel}
+            className="min-h-[36px] rounded-lg border-emerald-500/50 bg-brand-600 px-3 text-[11px] font-black text-white hover:bg-brand-600/90"
+          >
+            Volcar once ⚡
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={volcarOnceRival}
+            className="min-h-[36px] rounded-lg border-rose-400/60 bg-rose-600 px-3 text-[11px] font-black text-white hover:bg-rose-600/90"
+          >
+            Volcar once del rival ⚡
+          </Button>
+          {volcadoLabel && (
+            <span className="text-[10px] font-bold text-brand-600">volcado: {volcadoLabel}</span>
+          )}
         </div>
-      )}
+      </div>
 
       <div className="rounded-2xl border border-cream-border bg-white/70 p-3 space-y-2">
-        {/* ---------- fila 1: Incorporar · Sincronizar · Ver animación · forma del campo ---------- */}
+        {/* ---------- fila 1: Sincronizar · Ver animación · forma del campo ---------- */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={incorporateSelectedToolsToBoard}
-            className="rounded-lg bg-brand-600 px-2.5 py-1.5 text-[11px] font-black text-white hover:bg-brand inline-flex items-center gap-1"
-          >
-            <Move className="w-3.5 h-3.5" aria-hidden />
-            Incorporar al tapiz
-          </button>
           <button
             type="button"
             onClick={syncPlayersToBoard}
@@ -976,24 +775,9 @@ export function PrepWhiteboard({
           </button>
         </div>
 
-        {/* ---------- fila 3: colores + formas + estilos de trazo ---------- */}
+        {/* ---------- fila 3: figuras de CONTORNO + estilos de trazo (sin
+            colores de ficha — fuera la paleta azul/rojo/…, míster 22-12-2026) ---------- */}
         <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] p-1.5">
-          {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as BoardJerseyColor[]).map(
-            (col) => (
-              <button
-                key={col}
-                type="button"
-                onClick={() => addColoredPlayer(col)}
-                className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1"
-              >
-                <span
-                  className={`w-2.5 h-2.5 rounded-full border border-slate-500 ${KIT_PALETTE[col].swatch}`}
-                />
-                {KIT_PALETTE[col].label}
-              </button>
-            ),
-          )}
-
           <button
             type="button"
             onClick={() => addShape("circle")}
@@ -1105,191 +889,10 @@ export function PrepWhiteboard({
           )}
         </div>
 
-        {/* ---------- fila 5: MATERIAL con contadores − / + ---------- */}
-        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2 py-1.5">
-          <span className="text-[10px] font-black uppercase tracking-wider text-[#4b6050] mr-1">
-            Material:
-          </span>
-          {TRAINING_TOOLS.map((tool) => {
-            const qty = equipmentCounts[tool] ?? 0;
-            if (qty === 0) {
-              return (
-                <button
-                  key={tool}
-                  type="button"
-                  onClick={() => toggleTool(tool)}
-                  className="rounded-md border border-[#dcd6be] bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#3d5844] inline-flex items-center gap-1"
-                >
-                  <ToolPreviewIcon tool={tool} size={16} />
-                  <span>{tool}</span>
-                </button>
-              );
-            }
-            return (
-              <div
-                key={tool}
-                className="rounded-md bg-brand-600 text-white px-1.5 py-0.5 text-[10px] font-bold inline-flex items-center gap-1"
-              >
-                <ToolPreviewIcon tool={tool} size={16} />
-                <span>{tool}</span>
-                <button
-                  type="button"
-                  onClick={() => changeToolQty(tool, -1)}
-                  className="h-4 w-4 rounded bg-white/20 flex items-center justify-center"
-                >
-                  <Minus className="w-2.5 h-2.5" aria-hidden />
-                </button>
-                <span className="font-black">{qty}</span>
-                <button
-                  type="button"
-                  onClick={() => changeToolQty(tool, 1)}
-                  className="h-4 w-4 rounded bg-white/20 flex items-center justify-center"
-                >
-                  <Plus className="w-2.5 h-2.5" aria-hidden />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-
         {/* ---------- barras contextuales del elemento seleccionado ---------- */}
-        {selectedPlayerActor && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-2.5 py-1.5 text-[11px] font-bold text-[#2a4630]">
-            <span>Ficha ({selectedPlayerActor.kind}):</span>
-            <div className="inline-flex rounded border border-[#d6d0b8] overflow-hidden">
-              {(["solid", "stripes"] as BoardKitPattern[]).map((pat) => (
-                <button
-                  key={pat}
-                  type="button"
-                  onClick={() => updateSelectedActorKit({ pattern: pat })}
-                  className={`px-2 py-0.5 text-[10px] font-bold ${
-                    (selectedPlayerActor.pattern ?? "solid") === pat
-                      ? "bg-[#2a4630] text-white"
-                      : "bg-white text-[#3d5844]"
-                  }`}
-                >
-                  {pat === "solid" ? "Completa" : "A rayas"}
-                </button>
-              ))}
-            </div>
-            <div className="inline-flex items-center gap-1">
-              {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as BoardJerseyColor[]).map(
-                (col) => (
-                  <button
-                    key={col}
-                    type="button"
-                    onClick={() => updateSelectedActorKit({ color: col })}
-                    className={`h-4 w-4 rounded-full border ${KIT_PALETTE[col].swatch} ${
-                      (selectedPlayerActor.color ?? "azul") === col
-                        ? "ring-2 ring-sky-400 border-slate-900"
-                        : "border-slate-500"
-                    }`}
-                  />
-                ),
-              )}
-            </div>
-            {(selectedPlayerActor.pattern ?? "solid") === "stripes" && (
-              <div className="inline-flex items-center gap-1">
-                <span className="text-[10px] text-[#6c8070]">Raya:</span>
-                {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as BoardJerseyColor[]).map(
-                  (col) => (
-                    <button
-                      key={col}
-                      type="button"
-                      onClick={() => updateSelectedActorKit({ secondaryColor: col })}
-                      className={`h-4 w-4 rounded-full border ${KIT_PALETTE[col].swatch} ${
-                        (selectedPlayerActor.secondaryColor ?? "blanco") === col
-                          ? "ring-2 ring-amber-400 border-slate-900"
-                          : "border-slate-500"
-                      }`}
-                    />
-                  ),
-                )}
-              </div>
-            )}
-            <input
-              value={selectedPlayerActor.jerseyNumber ?? ""}
-              maxLength={3}
-              onChange={(e) => updateSelectedActorKit({ jerseyNumber: e.target.value })}
-              placeholder="10"
-              className="w-12 rounded border border-[#d6d0b8] bg-white px-1.5 py-0.5 text-[11px] font-black text-center"
-            />
-            <div className="inline-flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setSelectedActorScale((selectedPlayerActor.scale ?? 1) * 0.8)}
-                className="h-5 w-5 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"
-              >
-                <Minus className="w-2.5 h-2.5" aria-hidden />
-              </button>
-              {ACTOR_SCALE_PRESETS.map((p) => (
-                <button
-                  key={p.label}
-                  type="button"
-                  onClick={() => setSelectedActorScale(p.value)}
-                  className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                    Math.abs((selectedPlayerActor.scale ?? 1) - p.value) < 0.05
-                      ? "bg-brand-600 text-white"
-                      : "bg-white border border-[#e3dec8]"
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setSelectedActorScale((selectedPlayerActor.scale ?? 1) * 1.2)}
-                className="h-5 w-5 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"
-              >
-                <Plus className="w-2.5 h-2.5" aria-hidden />
-              </button>
-            </div>
-          </div>
-        )}
-
         {selectedShape && (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-2.5 py-1.5 text-[11px] font-bold text-[#2a4630]">
-            <button
-              type="button"
-              onClick={() => updateSelectedShape({ noStroke: !(selectedShape.noStroke ?? false) })}
-              className={`rounded border px-2 py-0.5 text-[10px] font-bold ${
-                selectedShape.noStroke
-                  ? "border-[#2a4630] bg-[#2a4630] text-white"
-                  : "border-[#d6d0b8] bg-white"
-              }`}
-            >
-              Sin contorno
-            </button>
-            <div className="inline-flex items-center gap-1">
-              {SHAPE_FILL_PALETTE.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => updateSelectedShape({ fillColor: c.hex, stroke: c.hex })}
-                  className={`h-4 w-4 rounded-full border ${c.swatch} ${
-                    (selectedShape.fillColor ?? "#facc15") === c.hex
-                      ? "ring-2 ring-sky-400 border-slate-900"
-                      : "border-slate-500"
-                  }`}
-                />
-              ))}
-            </div>
-            <div className="inline-flex items-center gap-1">
-              {SHAPE_OPACITY_PRESETS.map((op) => (
-                <button
-                  key={op.label}
-                  type="button"
-                  onClick={() => updateSelectedShape({ fillOpacity: op.value })}
-                  className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                    Math.abs((selectedShape.fillOpacity ?? 0.24) - op.value) < 0.05
-                      ? "bg-brand-600 text-white"
-                      : "bg-white border border-[#e3dec8]"
-                  }`}
-                >
-                  {op.label}
-                </button>
-              ))}
-            </div>
+            <span>Figura:</span>
             <div className="inline-flex items-center gap-1">
               <button
                 type="button"
@@ -1316,6 +919,7 @@ export function PrepWhiteboard({
                 <Plus className="w-2.5 h-2.5" aria-hidden />
               </button>
             </div>
+            <span className="text-[10px] font-bold text-[#6c8070]">contorno limpio, sin sombreado</span>
           </div>
         )}
 
@@ -1336,7 +940,7 @@ export function PrepWhiteboard({
               onWheel={handleWheelBoard}
               className="w-full h-full touch-none select-none cursor-grab active:cursor-grabbing"
               role="application"
-              aria-label="Tapiz libre de preparación con las mismas herramientas que la pizarra de tarea: fichas arrastrables, formas, flechas, rectas y material. Sin registro de eventos ni telemetría."
+              aria-label="Tapiz libre de preparación: fichas arrastrables (ni giran ni cambian tamaño), flechas, rectas y figuras de contorno. Sin registro de eventos ni telemetría."
             >
               <defs>
                 <marker
@@ -1376,24 +980,18 @@ export function PrepWhiteboard({
                 const isSel = selectedId === shape.id;
                 const rot = shape.rotation ?? 0;
                 const fillHex = shape.fillColor ?? "#facc15";
-                const fillOpacity = shape.fillOpacity ?? 0.24;
-                const hideOutline = Boolean(shape.noStroke) && !isSel;
-                const strokeColor = isSel
-                  ? "#38bdf8"
-                  : hideOutline
-                    ? "none"
-                    : shape.stroke || fillHex;
+                // FIGURAS DE CONTORNO: sin relleno ni sombreado (míster
+                // 22-12-2026) — solo la línea, siempre visible.
+                const strokeColor = isSel ? "#38bdf8" : shape.stroke || fillHex;
 
                 return (
                   <g key={shape.id} transform={`translate(${shape.x},${cy}) rotate(${rot})`}>
                     {shape.kind === "circle" ? (
                       <circle
                         r={shape.w / 2}
-                        fill={fillHex}
-                        fillOpacity={fillOpacity}
+                        fill="none"
                         stroke={strokeColor}
                         strokeWidth={isSel ? "0.65" : "0.75"}
-                        strokeDasharray={isSel && shape.noStroke ? "1.4 1.1" : undefined}
                         onPointerDown={(e) => {
                           e.stopPropagation();
                           setSelectedId(shape.id);
@@ -1406,11 +1004,9 @@ export function PrepWhiteboard({
                         y={-hScaled / 2}
                         width={shape.w}
                         height={hScaled}
-                        fill={fillHex}
-                        fillOpacity={fillOpacity}
+                        fill="none"
                         stroke={strokeColor}
                         strokeWidth={isSel ? "0.65" : "0.75"}
-                        strokeDasharray={isSel && shape.noStroke ? "1.4 1.1" : undefined}
                         onPointerDown={(e) => {
                           e.stopPropagation();
                           setSelectedId(shape.id);
@@ -1560,7 +1156,6 @@ export function PrepWhiteboard({
               {currentFrame.actors.map((actor) => {
                 const cy = (actor.y / 100) * 62;
                 const isSel = selectedId === actor.id;
-                const scale = actor.scale ?? 1;
                 return (
                   <g key={actor.id}>
                     <g
@@ -1570,47 +1165,10 @@ export function PrepWhiteboard({
                         setDragTarget({ type: "actor", id: actor.id });
                       }}
                     >
-                      <ActorGlyph
-                        actor={actor}
-                        cy={cy}
-                        isSelected={isSel}
-                        sublabel={sublabelOfActor(actor)}
-                      />
+                      {/* FICHAS SIN TEXTO y SOLO ARRASTRABLES: ni giran ni
+                          cambian tamaño (sin tiradores — míster 22-12-2026) */}
+                      <ActorGlyph actor={actor} cy={cy} isSelected={isSel} />
                     </g>
-                    {isSel && (
-                      <>
-                        <circle
-                          cx={actor.x + Math.max(1.2, 2.2 * scale)}
-                          cy={cy + Math.max(1.2, 2.2 * scale)}
-                          r="1.15"
-                          fill="#38bdf8"
-                          stroke="#0f172a"
-                          strokeWidth="0.22"
-                          onPointerDown={(e) => {
-                            e.stopPropagation();
-                            setDragTarget({
-                              type: "actor-scale",
-                              id: actor.id,
-                              startX: actor.x,
-                              startY: cy,
-                              baseScale: scale,
-                            });
-                          }}
-                        />
-                        <circle
-                          cx={actor.x}
-                          cy={cy - Math.max(1.8, 3.6 * scale)}
-                          r="1.15"
-                          fill="#f59e0b"
-                          stroke="#0f172a"
-                          strokeWidth="0.22"
-                          onPointerDown={(e) => {
-                            e.stopPropagation();
-                            setDragTarget({ type: "actor-rotate", id: actor.id });
-                          }}
-                        />
-                      </>
-                    )}
                   </g>
                 );
               })}
@@ -1622,11 +1180,11 @@ export function PrepWhiteboard({
           Modo explicación táctica · sin registro de pérdidas ni telemetría —{" "}
           <span className="font-bold text-[#3d5844]">
             {propiosCount} propios · {rivalesCount} rivales · {comodinesCount} comodines ·{" "}
-            {herramientasCount} herramientas · {currentFrame.arrows.length} trazos ·{" "}
-            {currentFrame.shapes.length} formas
+            {currentFrame.arrows.length} trazos · {currentFrame.shapes.length} formas
           </span>
-          {" · "}toca un elemento para seleccionarlo y arrástralo (también escala y rota con sus
-          tiradores); «Quitar» elimina el seleccionado.
+          {" · "}toca un elemento para seleccionarlo y arrástralo: las FICHAS solo se mueven (ni
+          giran ni cambian tamaño), las figuras y trazos sí escalan y giran con sus tiradores;
+          «Quitar» elimina el seleccionado.
         </p>
       </div>
 
@@ -1668,7 +1226,7 @@ export function PrepWhiteboard({
             <PizarraAnimada
               animacion={compiledDrawingAnimation}
               variante="detalle"
-              equipment={equipment}
+              equipment={[]}
               taskId="pizarra-libre"
               zoneLabel="Pizarra libre · preparación"
             />
