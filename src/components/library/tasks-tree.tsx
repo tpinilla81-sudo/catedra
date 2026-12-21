@@ -35,7 +35,15 @@ const METHODOLOGY_SECTIONS: DefaultSection[] = [
   {
     id: "activacion",
     name: "ACTIVACIÓN",
-    aliases: ["activacion", "activation", "calentamiento"],
+    aliases: ["activacion", "activation", "calentamiento", "cal"],
+    subTareas: [],
+  },
+  {
+    id: "coordinacion",
+    name: "COORDINACIÓN Y JUEGOS LÚDICOS",
+    // El id NO lleva guion: los slugs sub-<sección>-<nombre> que el árbol
+    // manda al action cortan en el PRIMER guion (resolverSubTareaCanonica).
+    aliases: ["coordinacion", "coordinacion-ludicos", "coordinacion_ludicos", "juegos_ludicos", "ludicos"],
     subTareas: [],
   },
   {

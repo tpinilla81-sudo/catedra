@@ -43,7 +43,7 @@ import {
   resolveTipoId,
 } from "@/lib/task-taxonomy";
 
-/** Ids de los 9 tipos principales para el mensaje de error del API */
+/** Ids de los 10 tipos principales para el mensaje de error del API */
 const FAMILY_IDS_LIST = [...TASK_FAMILY_IDS].join(", ");
 
 type DbT = ReturnType<typeof createTenantClient>;
@@ -473,7 +473,7 @@ export function taskJSON(row: TaskWithRecipes) {
     id: row.id,
     clubId: row.clubId,
     title: row.title,
-    // TIPO principal oficial vigente (los 9 tipos del esquema definitivo): los
+    // TIPO principal oficial vigente (los 10 tipos del esquema definitivo): los
     // ids legacy se canonicalizan EN LECTURA y una fila sin familia se resuelve
     // por palabras clave (o por defecto) — la API nunca devuelve null
     family: resolveTipoId(row.family, row.title, row.objective),

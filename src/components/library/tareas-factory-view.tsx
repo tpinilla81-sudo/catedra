@@ -15,7 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 // ============================================================================
 // TAREAS — SECCIÓN ÚNICA: ÁRBOL DE CLASIFICACIÓN + CATÁLOGO EN UNO
 // ----------------------------------------------------------------------------
-// Organización alineada con la Planificación Metodológica: los 9 bloques/tipos
+// Organización alineada con la Planificación Metodológica: los 10 bloques/tipos
 // principales (Activación, Fase Ofensiva con sus 4 bloques y sub-tareas,
 // Transición Defensiva, Fase Defensiva, Transición Ofensiva, Rondos, SSG,
 // Partidos Condicionados y Tareas para A.B.P.), cada uno con su desplegable

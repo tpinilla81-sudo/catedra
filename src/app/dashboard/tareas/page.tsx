@@ -8,7 +8,7 @@
 // y los hallazgos ABIERTOS del motor de la semana (para que el árbol sepa
 // dónde duele al equipo) — antes vivían repartidos entre /dashboard/tareas y
 // /dashboard/library (hoy redirigida aquí). La vista (TareasFactoryView)
-// pinta el árbol con la ORGANIZACIÓN DEFINITIVA del esquema: 9 tipos de tarea
+// pinta el árbol con la ORGANIZACIÓN DEFINITIVA del esquema: 10 tipos de tarea
 // principales con sus sub-tareas dentro de cada tipo.
 // ============================================================================
 import { requireTenantContext } from "@/lib/session";

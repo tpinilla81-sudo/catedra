@@ -25,6 +25,10 @@ export const PLANIFICACION_METODOLOGICA: MethodologyNode[] = [
     label: "ACTIVACIÓN",
   },
   {
+    id: "coordinacion",
+    label: "COORDINACIÓN Y JUEGOS LÚDICOS",
+  },
+  {
     id: "fase-ofensiva",
     label: "FASE OFENSIVA",
     children: [
@@ -154,6 +158,13 @@ export const TASK_TIPOS: TaskTipoMeta[] = [
     color: "#0c7a43",
   },
   {
+    id: "coordinacion",
+    name: "COORDINACIÓN Y JUEGOS LÚDICOS",
+    hint: "Coordinación motriz y juegos lúdicos previos al juego",
+    emoji: "🤹",
+    color: "#ea580c",
+  },
+  {
     id: "fase-ofensiva",
     name: "FASE OFENSIVA",
     hint: "Juegos de posición, posesión, progresión y finalización",
@@ -220,6 +231,19 @@ const TIPO_MAP = new Map<string, TaskTipoMeta>(TASK_TIPOS.map((t) => [t.id, t]))
 const LEGACY_FAMILY_ALIAS: Record<string, string> = {
   activacion: "activacion",
   calentamiento: "activacion",
+  // La BD guarda la variante UPPERCASE del esquema definitivo (seed y las
+  // migraciones 20261214163000 / 20261215000000 escriben «CAL») — sin este
+  // alias esas filas caían al clasificador por título y «Regeneración:
+  // rondos suaves + movilidad» acababa pintada en RONDOS.
+  cal: "activacion",
+  // COORDINACIÓN Y JUEGOS LÚDICOS (míster 22-12-2026): variantes razonables
+  // del nombre — el id vigente NO lleva guion (los slugs sub-<sección>-…
+  // del árbol cortan en el primer guion).
+  coordinacion_ludicos: "coordinacion",
+  "coordinacion-ludicos": "coordinacion",
+  coordinacion_y_juegos_ludicos: "coordinacion",
+  juegos_ludicos: "coordinacion",
+  ludicos: "coordinacion",
   ofensiva: "fase-ofensiva",
   fase_ofensiva: "fase-ofensiva",
   "fase-ofensiva": "fase-ofensiva",
@@ -306,6 +330,14 @@ export function classifyTaskByTitle(title = "", objective = ""): string | null {
     normalized.includes("calentamiento")
   ) {
     return "activacion";
+  }
+  if (
+    normalized.includes("coordinac") ||
+    normalized.includes("lúdic") ||
+    normalized.includes("ludic") ||
+    normalized.includes("ludograma")
+  ) {
+    return "coordinacion";
   }
   if (
     normalized.includes("poses") ||

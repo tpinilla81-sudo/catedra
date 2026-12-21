@@ -198,7 +198,7 @@ export async function saveTask(input: SaveTaskInput): Promise<ActionResult> {
   const diagramUrl = optStr(input.diagramUrl, 300);
   const videoUrl = optStr(input.videoUrl, 300);
   const intensity = cleanStr(input.intensity, 20) || "MEDIUM";
-  // Tipo principal de la TAXONOMÍA OFICIAL (los 9 tipos del esquema
+  // Tipo principal de la TAXONOMÍA OFICIAL (los 10 tipos del esquema
   // definitivo): los ids legacy se canonicalizan AL GUARDAR. «SIN CLASIFICAR»
   // NO PUEDE EXISTIR (míster 15-12): si no llega tipo, lo deduce del título y
   // objetivo y, si ni eso, cae en el tipo por defecto — NUNCA se guarda null.

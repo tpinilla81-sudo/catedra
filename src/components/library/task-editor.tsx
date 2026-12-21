@@ -16,7 +16,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { TASK_TIPOS, resolveTipoId, taskTipoMeta } from "@/lib/task-taxonomy";
+import { TASK_TIPOS, canonicalFamilyId, resolveTipoId, taskTipoMeta } from "@/lib/task-taxonomy";
 import { FIELD_ZONE_VALUES, fieldZoneLabel } from "@/lib/field-zone";
 import { normalizeEquipment } from "@/lib/training-gear";
 import { saveTask } from "@/app/dashboard/library/actions";
@@ -706,7 +706,15 @@ export function TaskEditor({
   void subprinciples;
 
   const currentTipoMeta = taskTipoMeta(tipoId) ?? TASK_TIPOS[0];
-  const availableSubTareas = useMemo(() => subTareas.filter((s) => s.family === tipoId), [subTareas, tipoId]);
+  // Comparación CANONICALIZADA: los nodos del árbol llegan con el id de la
+  // SECCIÓN (p. ej. «fase_ofensiva», «coordinacion») y el tipo vigente es el
+  // id de TASK_TIPOS («fase-ofensiva») — sin canonicalizar, el desplegable de
+  // sub-tareas salía VACÍO en todos los tipos cuyo id lleva guion.
+  const tipoCanon = canonicalFamilyId(tipoId);
+  const availableSubTareas = useMemo(
+    () => subTareas.filter((s) => canonicalFamilyId(s.family) === tipoCanon),
+    [subTareas, tipoCanon],
+  );
   const selectedSubTarea = useMemo(
     () => subTareas.find((s) => s.id === subTareaId) ?? null,
     [subTareas, subTareaId],
