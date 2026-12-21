@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ListTree, Wrench } from "lucide-react";
 import type { Role } from "@/types/auth";
 import { canWriteCatedra, canWriteClubContent } from "@/utils/permissions";
-import type { LibraryData, TaskCard } from "@/components/library/types";
+import type { LibraryData } from "@/components/library/types";
 import { TaskDetailSheet, TasksTab } from "@/components/library/tasks-tab";
 import type { TreeCreatePreset } from "@/components/library/tasks-tree";
 import { TaskEditor } from "@/components/library/task-editor";
@@ -33,15 +33,30 @@ export function TareasFactoryView({
   platform?: boolean;
 }) {
   const canWrite = platform ? canWriteCatedra(role) : canWriteClubContent(role);
+  // La ficha y el editor guardan el ID, no la instantánea del clic: tras cada
+  // refresh del LiveSync (otro usuario —el míster en su pantalla— cambió algo)
+  // la vista deriva la tarea del dato FRESCO del servidor y el editor se
+  // remonta con la clave id:updatedAt — así el espectador ve los cambios sin
+  // recargar («mi cliente ve mis cambios sin actualizar», míster 22-12-2026).
   const [taskEditor, setTaskEditor] = useState<{
-    task: TaskCard | null;
+    taskId: string | null; // null = nueva tarea
     presetTipo?: string;
     presetSubTareaId?: string;
   } | null>(null);
-  const [taskDetail, setTaskDetail] = useState<TaskCard | null>(null);
+  const [taskDetailId, setTaskDetailId] = useState<string | null>(null);
   const [addBusy, startAddTransition] = useTransition();
   const { toast } = useToast();
   const router = useRouter();
+
+  // Tarea FRESCA del servidor para la ficha abierta y para el editor; si la
+  // borraron por detrás (otro usuario), la ficha se cierra sola y el editor no
+  // se muestra — nunca un fantasma con datos caducados.
+  const detailTask = taskDetailId
+    ? (data.tasks.find((t) => t.id === taskDetailId) ?? null)
+    : null;
+  const editingTask = taskEditor?.taskId
+    ? (data.tasks.find((t) => t.id === taskEditor.taskId) ?? null)
+    : null;
 
   // El árbol manda TreeCreatePreset { family, subTareaId, … }: el TIPO es
   // `family` (antes se leía `tipoId` y el preset se perdía — la ficha abría
@@ -49,7 +64,7 @@ export function TareasFactoryView({
   const openCreate = (preset?: TreeCreatePreset) => {
     if (!canWrite) return;
     setTaskEditor({
-      task: null,
+      taskId: null,
       presetTipo: preset?.family,
       presetSubTareaId: preset?.subTareaId,
     });
@@ -134,8 +149,8 @@ export function TareasFactoryView({
               data={data}
               canWrite={canWrite}
               platform={platform}
-              onOpenTask={(t) => setTaskDetail(t)}
-              onNewTask={() => setTaskEditor({ task: null })}
+              onOpenTask={(t) => setTaskDetailId(t.id)}
+              onNewTask={() => setTaskEditor({ taskId: null })}
               onCreateTask={openCreate}
               onAddSubTarea={handleAddSubTarea}
               onDeleteSubTarea={handleDeleteSubTarea}
@@ -145,19 +160,24 @@ export function TareasFactoryView({
       </div>
 
       <TaskDetailSheet
-        task={taskDetail}
+        task={detailTask}
         canWrite={canWrite}
         platform={platform}
-        onClose={() => setTaskDetail(null)}
+        onClose={() => setTaskDetailId(null)}
         onEdit={(t) => {
-          setTaskDetail(null);
-          setTaskEditor({ task: t });
+          setTaskDetailId(null);
+          setTaskEditor({ taskId: t.id });
         }}
       />
 
-      {taskEditor && (
+      {/* El editor vive del dato fresco: si otro usuario editó ESTA tarea, la
+          clave id:updatedAt cambia y el editor se remonta con el contenido
+          nuevo (sincronización en vivo de la ficha abierta); cambios en otras
+          tareas NO lo remontan (el borrador sin guardar del míster se queda). */}
+      {taskEditor && (taskEditor.taskId === null || editingTask) && (
         <TaskEditor
-          task={taskEditor.task}
+          key={editingTask ? `${editingTask.id}:${editingTask.updatedAt ?? ""}` : "nueva"}
+          task={editingTask}
           presetTipo={taskEditor.presetTipo}
           presetSubTareaId={taskEditor.presetSubTareaId}
           subTareas={data.subTareas}

@@ -74,6 +74,11 @@ export type TaskCard = {
   subTareaId: string | null;
   /** Nombre denormalizado de la sub-tarea (para ficha y buscador) */
   subTareaName: string | null;
+  /** Instante de la última edición REAL en BD (ISO) — el LiveSync y la clave de
+   * remontaje del editor lo usan para repintar la ficha abierta cuando otro
+   * usuario (el míster en su pantalla) cambia la misma tarea: sincronización
+   * en vivo sin recargar, míster 22-12-2026 */
+  updatedAt: string | null;
   /** «Comentarios sobre el Trabajo» del mock del editor · null = sin comentarios */
   workComments: string | null;
   /** «Definición del Trabajo» del mock del editor · null = sin definición */

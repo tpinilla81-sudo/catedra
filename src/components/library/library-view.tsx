@@ -24,9 +24,13 @@ export function LibraryView({
   platform?: boolean;
   userName?: string;
 }) {
-  const [taskDetail, setTaskDetail] = useState<TaskCard | null>(null);
+  // La ficha y el editor guardan el ID, no la instantánea del clic: tras cada
+  // refresh del LiveSync la vista deriva la tarea del dato FRESCO del servidor
+  // y el editor se remonta con la clave id:updatedAt — el espectador ve los
+  // cambios sin recargar (míster 22-12-2026).
+  const [taskDetailId, setTaskDetailId] = useState<string | null>(null);
   const [taskEditor, setTaskEditor] = useState<{
-    task: TaskCard | null;
+    taskId: string | null; // null = nueva tarea
     presetTipo?: string;
     presetSubTareaId?: string;
   } | null>(null);
@@ -34,11 +38,20 @@ export function LibraryView({
   const { toast } = useToast();
   const router = useRouter();
 
+  // Tarea FRESCA del servidor para la ficha y el editor; si la borraron por
+  // detrás, la ficha se cierra sola y el editor no se muestra.
+  const detailTask = taskDetailId
+    ? (data.tasks.find((t) => t.id === taskDetailId) ?? null)
+    : null;
+  const editingTask = taskEditor?.taskId
+    ? (data.tasks.find((t) => t.id === taskEditor.taskId) ?? null)
+    : null;
+
   const canWrite = platform ? canWriteCatedra(role) : canWriteClubContent(role);
 
   const openEditTask = (t: TaskCard) => {
-    setTaskDetail(null);
-    setTaskEditor({ task: t });
+    setTaskDetailId(null);
+    setTaskEditor({ taskId: t.id });
   };
 
   /** Alta de sub-tarea desde el desplegable del tipo (árbol = lanzador) */
@@ -73,7 +86,7 @@ export function LibraryView({
   const openCreate = (preset?: { tipoId?: string; subTareaId?: string }) => {
     if (!canWrite) return;
     setTaskEditor({
-      task: null,
+      taskId: null,
       presetTipo: preset?.tipoId,
       presetSubTareaId: preset?.subTareaId,
     });
@@ -127,8 +140,8 @@ export function LibraryView({
             data={data}
             canWrite={canWrite}
             platform={platform}
-            onOpenTask={(t) => setTaskDetail(t)}
-            onNewTask={() => setTaskEditor({ task: null })}
+            onOpenTask={(t) => setTaskDetailId(t.id)}
+            onNewTask={() => setTaskEditor({ taskId: null })}
             onCreateTask={openCreate}
             onAddSubTarea={handleAddSubTarea}
             onDeleteSubTarea={handleDeleteSubTarea}
@@ -137,16 +150,20 @@ export function LibraryView({
       </div>
 
       <TaskDetailSheet
-        task={taskDetail}
+        task={detailTask}
         canWrite={canWrite}
         platform={platform}
-        onClose={() => setTaskDetail(null)}
+        onClose={() => setTaskDetailId(null)}
         onEdit={openEditTask}
       />
 
-      {taskEditor && (
+      {/* El editor vive del dato fresco (clave id:updatedAt): si otro usuario
+          editó ESTA tarea, se remonta con el contenido nuevo; cambios en otras
+          tareas NO lo remontan (el borrador sin guardar se queda). */}
+      {taskEditor && (taskEditor.taskId === null || editingTask) && (
         <TaskEditor
-          task={taskEditor.task}
+          key={editingTask ? `${editingTask.id}:${editingTask.updatedAt ?? ""}` : "nueva"}
+          task={editingTask}
           presetTipo={taskEditor.presetTipo}
           presetSubTareaId={taskEditor.presetSubTareaId}
           subTareas={data.subTareas}

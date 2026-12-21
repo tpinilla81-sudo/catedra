@@ -112,6 +112,8 @@ export default async function CatedraPage() {
     family: t.family,
     subTareaId: t.subTareaId,
     subTareaName: t.subTarea?.name ?? null,
+    // Instante real de la última edición (LiveSync + clave de remontaje del editor)
+    updatedAt: t.updatedAt?.toISOString() ?? null,
     workComments: t.workComments,
     definicionTrabajo: t.definicionTrabajo,
     etapasFormacion: t.etapasFormacion,

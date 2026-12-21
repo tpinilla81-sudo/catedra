@@ -480,6 +480,8 @@ export function taskJSON(row: TaskWithRecipes) {
     // Sub-tarea del míster dentro del tipo (TaskSubTarea)
     subTareaId: row.subTareaId,
     subTareaName: row.subTarea?.name ?? null,
+    // Instante real de la última edición (los clientes REST lo usan para sync)
+    updatedAt: row.updatedAt?.toISOString() ?? null,
     objective: row.objective,
     description: row.objective, // alias API (entrada y salida simétricas)
     phases: row.phases,
