@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ClipboardList, Loader2, Minus, Plus, UserCog, Users } from "lucide-react";
+import { ClipboardList, Loader2, Minus, Plus, ShieldPlus, UserCog, Users } from "lucide-react";
 import type { PlayerStatus } from "@prisma/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,8 @@ import {
 } from "@/components/ui/sheet";
 import { ImportSquadDialog } from "@/components/players/import-squad";
 import { NewPlayerDialog } from "@/components/players/new-player-dialog";
-import { updatePlayerQuick } from "@/app/dashboard/players/actions";
+import { NewTeamDialog } from "@/components/players/new-team-dialog";
+import { updatePlayerQuick, switchTeam, deactivatePlayer } from "@/app/dashboard/players/actions";
 import {
   PLAYER_STATUS_META,
   POSITION_GROUPS,
@@ -127,19 +128,43 @@ function Stepper({
   );
 }
 
+export type TeamPillData = {
+  id: string;
+  name: string;
+  category: string | null;
+  playerCount: number;
+};
+
 export function PlayersView({
   teamName,
   players: initialPlayers,
+  activeTeamId,
+  teams,
+  maxTeams,
 }: {
   teamName: string;
   players: PlayerCardData[];
+  activeTeamId: string;
+  teams: TeamPillData[];
+  maxTeams: number;
 }) {
   const [players, setPlayers] = useState(initialPlayers);
   const [filter, setFilter] = useState<string>("ALL");
+  // Multi-equipo: píldoras de 1 toque + «+ Equipo» hasta el máximo del club.
+  const [activeId, setActiveId] = useState(activeTeamId);
+  const [teamPending, startTeamTransition] = useTransition();
+  const [newTeamOpen, setNewTeamOpen] = useState(false);
+  // Baja de jugador (la resta): confirmación en 2 pasos dentro de la ficha.
+  const [confirmBaja, setConfirmBaja] = useState(false);
 
   useEffect(() => {
     setPlayers(initialPlayers);
   }, [initialPlayers]);
+
+  // El equipo activo real llega del servidor tras cada switch/refresh.
+  useEffect(() => {
+    setActiveId(activeTeamId);
+  }, [activeTeamId]);
 
   const [editing, setEditing] = useState<PlayerCardData | null>(null);
   const [draft, setDraft] = useState<EditorDraft | null>(null);
@@ -179,6 +204,7 @@ export function PlayersView({
 
   function openEditor(p: PlayerCardData) {
     setEditing(p);
+    setConfirmBaja(false);
     setDraft({
       status: p.status,
       technicalRating: p.technicalRating,
@@ -250,6 +276,54 @@ export function PlayersView({
     });
   }
 
+  /** Cambio de equipo (persistido en lastTeamId: Today/Partidos le siguen). */
+  function handleSwitchTeam(teamId: string) {
+    if (teamPending || teamId === activeId) return;
+    const previous = activeId;
+    setActiveId(teamId);
+    startTeamTransition(async () => {
+      const res = await switchTeam(teamId);
+      if (res.ok) {
+        router.refresh();
+      } else {
+        setActiveId(previous);
+        toast({
+          title: "No se pudo cambiar de equipo",
+          description: res.error,
+          variant: "destructive",
+          duration: 5000,
+        });
+      }
+    });
+  }
+
+  /** Baja de jugador del equipo activo (resta). Baja lógica: sin borrar historia. */
+  function confirmDeactivate() {
+    if (!editing || saving) return;
+    const target = editing;
+    startTransition(async () => {
+      const res = await deactivatePlayer(target.id);
+      if (res.ok) {
+        setPlayers((prev) => prev.filter((p) => p.id !== target.id));
+        toast({
+          title: "Jugador dado de baja",
+          description: `${target.firstName} ${target.lastName} salió de ${teamName}. Su historial se conserva.`,
+          duration: 2600,
+        });
+        setEditing(null);
+        setConfirmBaja(false);
+        router.refresh();
+      } else {
+        toast({
+          title: "No se pudo dar de baja",
+          description: res.error,
+          variant: "destructive",
+          duration: 5000,
+        });
+      }
+    });
+  }
+
   return (
     <div className="h-full flex flex-col overflow-hidden">
       {/* ================= ZONA FIJA (sticky master) ================= */}
@@ -269,6 +343,62 @@ export function PlayersView({
             <ImportSquadDialog />
           </div>
         </header>
+
+        {/* Selector de equipos (multi-equipo, máx. 4): unos son un equipo y
+            otros otro — cada uno con su plantilla y su propio + / − */}
+        <div className="mx-auto max-w-5xl px-4 pb-2">
+          <div
+            data-testid="players-team-selector"
+            className="flex gap-2 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+            role="tablist"
+            aria-label="Equipos del club"
+          >
+            {teams.map((t) => {
+              const active = t.id === activeId;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-testid={`team-pill-${t.id}`}
+                  onClick={() => handleSwitchTeam(t.id)}
+                  className={`shrink-0 min-h-[44px] px-4 py-2 rounded-2xl border text-sm font-bold transition flex items-center gap-2 ${
+                    active
+                      ? "bg-brand-600 text-cream border-brand-600"
+                      : "bg-white border-cream-border text-[#5d7263] hover:text-[#2a4630]"
+                  } ${teamPending ? "opacity-70" : ""}`}
+                  title={t.category ?? t.name}
+                >
+                  <Users className="w-4 h-4" aria-hidden />
+                  <span className="max-w-[160px] truncate">{t.name}</span>
+                  <span
+                    className={`text-xs font-black rounded-full px-1.5 py-0.5 ${
+                      active ? "bg-cream/25 text-cream" : "bg-cream-dark text-[#6c8070]"
+                    }`}
+                  >
+                    {t.playerCount}
+                  </span>
+                </button>
+              );
+            })}
+            {teams.length < maxTeams && (
+              <button
+                type="button"
+                data-testid="team-add"
+                onClick={() => setNewTeamOpen(true)}
+                className="shrink-0 min-h-[44px] px-4 py-2 rounded-2xl border border-dashed border-brand-600/50 bg-brand-600/10 text-brand-600 text-sm font-black transition flex items-center gap-1.5 hover:bg-brand-600/20"
+                aria-label={`Añadir equipo (${teams.length} de ${maxTeams})`}
+              >
+                <ShieldPlus className="w-4 h-4" aria-hidden />
+                <span>Equipo</span>
+                <span className="text-[10px] font-black opacity-70">
+                  {teams.length}/{maxTeams}
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
 
         {/* Cuadros compactos de la plantilla */}
         <div className="mx-auto max-w-5xl px-4 pb-2">
@@ -564,8 +694,57 @@ export function PlayersView({
               </>
             )}
           </Button>
+
+          {/* Baja de jugador (la resta): confirmación en 2 pasos. Baja lógica:
+              sale de la plantilla sin borrar su historia. */}
+          {editing && !confirmBaja && (
+            <button
+              type="button"
+              data-testid="player-baja-start"
+              onClick={() => setConfirmBaja(true)}
+              className="mt-3 w-full min-h-[44px] rounded-2xl border border-rose-500/30 bg-rose-500/5 text-[#b4232a] font-bold text-sm transition hover:bg-rose-500/10"
+            >
+              − Dar de baja del equipo
+            </button>
+          )}
+          {editing && confirmBaja && (
+            <div
+              data-testid="player-baja-confirm"
+              className="mt-3 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-3"
+              role="alertdialog"
+              aria-label="Confirmar baja del jugador"
+            >
+              <p className="text-sm font-bold text-[#b4232a]">
+                ¿Dar de baja a {editing.firstName} {editing.lastName}? Sale de la
+                plantilla de {teamName} y su historial se conserva.
+              </p>
+              <div className="flex gap-2 mt-2.5">
+                <Button
+                  type="button"
+                  onClick={confirmDeactivate}
+                  disabled={saving}
+                  className="flex-1 min-h-[44px] rounded-xl bg-[#b4232a] hover:bg-[#8f1c22] text-white font-black text-sm"
+                >
+                  {saving ? (
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden />
+                  ) : (
+                    "Sí, dar de baja"
+                  )}
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => setConfirmBaja(false)}
+                  className="flex-1 min-h-[44px] rounded-xl bg-white border border-cream-border-strong text-[#3d5844] font-bold text-sm"
+                >
+                  Cancelar
+                </Button>
+              </div>
+            </div>
+          )}
         </SheetContent>
       </Sheet>
+
+      <NewTeamDialog open={newTeamOpen} onOpenChange={setNewTeamOpen} />
     </div>
   );
 }

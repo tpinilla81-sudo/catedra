@@ -420,6 +420,7 @@ export async function applySquadImport(
           data: {
             firstName,
             lastName,
+            isActive: true, // re-importar revoca la baja: vuelve a la plantilla
             ...(shirtNumber !== null ? { shirtNumber } : {}),
             primaryPosition: primaryPosition as Position,
             secondaryPositions: secondary as Position[],

@@ -1,7 +1,50 @@
 "use server";
 
+// ============================================================================
+// SERVER ACTIONS — TAREAS: CATÁLOGO Y CLASIFICACIÓN (Task + TaskSubTarea)
+// ----------------------------------------------------------------------------
+// RESTAURADAS las implementaciones VERIFICADAS EN PRODUCCIÓN (93aedf2) que la
+// reescritura a mano de este fichero sustituyó por una versión rota:
+//   · saveTask / saveSubTarea pasaban un campo `scope` que NO EXISTE en el
+//     esquema (ni Task ni TaskSubTarea tienen esa columna) → Prisma rechazaba
+//     el create y «pones nombre y tal pero no la añade» (bug del míster).
+//   · Además escribían con el cliente Prisma CRUDO (db sin tenant guard, uso
+//     restringido a auth/seed): cualquier fila nacía GLOBAL (clubId null) y
+//     los deletes no validaban propiedad — agujero multi-tenant.
+// Se restauran: contexto de biblioteca (club + plataforma), RBAC compartido
+// con la REST API (library-access), canonicalización de familia («SIN
+// CLASIFICAR» no puede existir), validación de sub-tarea por tipo con
+// comparación canonicalizada, recetas, pizarra animada y herramientas.
+// ============================================================================
+
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import type { User } from "@prisma/client";
+import { FIELD_ZONE_DEFAULT, FIELD_ZONE_VALUES } from "@/lib/field-zone";
+import { normalizeEquipment } from "@/lib/training-gear";
+import { getSessionUser } from "@/lib/session";
+import { createTenantClient } from "@/lib/tenant";
 import { db } from "@/lib/db";
+import { parseAnimacionGuardada } from "@/lib/animacion-guardada";
+import {
+  ETAPAS_FORMACION,
+  TASK_TIPO_DEFAULT,
+  canonicalFamilyId,
+  classifyTaskByTitle,
+} from "@/lib/task-taxonomy";
+import {
+  INTENSITIES,
+  PHASES,
+  cleanStr,
+  createGuard,
+  optInt,
+  optStr,
+  reqInt,
+  strList,
+  writeGuard,
+} from "@/lib/library-access";
+
+// ---------- Contrato de entrada (el editor y el árbol mandan este shape) ----------
 
 export type SaveTaskInput = {
   id?: string;
@@ -40,122 +83,338 @@ export type SaveSubTareaInput = {
   scope?: "cathedral" | "club";
 };
 
-function revalidateLibraryPaths() {
+export type ActionResult = { ok: true; id: string } | { ok: false; error: string };
+
+// ---------- Contexto de biblioteca (club o plataforma) ----------
+
+type LibraryContext = {
+  user: User;
+  /** null → PLATFORM_ADMIN en modo Cátedra (contenido global) */
+  clubId: string | null;
+  /** Club: cliente con Tenant Guard · Plataforma: cliente base */
+  db: ReturnType<typeof createTenantClient>;
+};
+
+async function requireLibraryContext(): Promise<LibraryContext> {
+  const sessionUser = await getSessionUser();
+  if (!sessionUser?.id) redirect("/");
+
+  // Plataforma: PLATFORM_ADMIN gestiona la Cátedra global (sin club).
+  if (sessionUser.role === "PLATFORM_ADMIN") {
+    const user = await db.user.findUnique({ where: { id: sessionUser.id } });
+    if (!user || user.role !== "PLATFORM_ADMIN") redirect("/");
+    return { user, clubId: null, db };
+  }
+
+  if (!sessionUser.clubId) redirect("/");
+  const dbT = createTenantClient(sessionUser.clubId);
+  const user = await dbT.user.findUnique({ where: { id: sessionUser.id } });
+  if (!user) redirect("/");
+  return { user, clubId: sessionUser.clubId, db: dbT };
+}
+
+function fail(error: string): ActionResult {
+  return { ok: false, error };
+}
+
+function revalidateLibrary() {
+  revalidatePath("/dashboard/tareas"); // sección única (unificación Biblioteca+Tareas)
   revalidatePath("/dashboard/library");
-  revalidatePath("/dashboard/tareas");
   revalidatePath("/dashboard/catedra");
+  revalidatePath("/dashboard/today");
+  revalidatePath("/dashboard/match");
 }
 
-export async function saveTask(input: SaveTaskInput) {
-  const title = input.title?.trim();
-  if (!title) {
-    return { ok: false as const, error: "Indica el título de la tarea." };
+// ============================================================================
+// TASKS — alta / edición / borrado del catálogo
+// ============================================================================
+
+export async function saveTask(input: SaveTaskInput): Promise<ActionResult> {
+  const { db, clubId, user } = await requireLibraryContext();
+
+  const title = cleanStr(input.title, 120);
+  const objective = cleanStr(input.objective, 600);
+  const spaceNote = optStr(input.spaceNote, 200);
+  const repetitions = optStr(input.repetitions, 80);
+  const diagramUrl = optStr(input.diagramUrl, 300);
+  const videoUrl = optStr(input.videoUrl, 300);
+  const intensity = cleanStr(input.intensity, 20) || "MEDIUM";
+  // Tipo principal de la TAXONOMÍA OFICIAL (los 9 tipos del esquema
+  // definitivo): los ids legacy se canonicalizan AL GUARDAR. «SIN CLASIFICAR»
+  // NO PUEDE EXISTIR (míster 15-12): si no llega tipo, lo deduce del título y
+  // objetivo y, si ni eso, cae en el tipo por defecto — NUNCA se guarda null.
+  const family =
+    canonicalFamilyId(input.family) ??
+    classifyTaskByTitle(title, objective) ??
+    TASK_TIPO_DEFAULT;
+  // Sub-tarea del míster DENTRO del tipo: debe existir (visible por el tenant
+  // guard), ser de MI club o global (la Cátedra solo usa sub-tareas globales)
+  // y pertenecer al tipo elegido — comparación CANONICALIZADA (el editor manda
+  // el id vigente y la BD puede guardar la variante legacy de otra generación).
+  let subTareaId: string | null = null;
+  if (input.subTareaId) {
+    const st = await db.taskSubTarea.findUnique({
+      where: { id: input.subTareaId },
+      select: { id: true, clubId: true, family: true },
+    });
+    if (!st) return fail("La sub-tarea elegida ya no existe.");
+    if (st.clubId !== null && st.clubId !== clubId)
+      return fail("No puedes clasificar en sub-tareas de otro club.");
+    if (clubId === null && st.clubId !== null)
+      return fail("Las tareas de la Cátedra solo se clasifican en sub-tareas globales de la Cátedra.");
+    if (st.family !== family)
+      return fail("La sub-tarea elegida no pertenece a ese tipo de tarea.");
+    subTareaId = st.id;
+  }
+  // Sección de Trabajo del mock: comentarios libres (500, solo saneo)
+  const workComments = optStr(input.workComments, 500);
+  // «Definición del Trabajo»: texto libre saneado (600 máx)
+  const definicionTrabajo = optStr(input.definicionTrabajo, 600);
+  // Etapas del proceso de formación: solo las oficiales, sin repetidos y en
+  // el ORDEN DEL DOCUMENTO (no el de selección) — el catálogo manda.
+  const etapasFormacion = Array.isArray(input.etapasFormacion)
+    ? ETAPAS_FORMACION.filter((e) => input.etapasFormacion!.includes(e))
+    : [];
+
+  const phases = Array.isArray(input.phases)
+    ? [...new Set(input.phases.filter((p) => PHASES.includes(p)))]
+    : [];
+  const rules = strList(input.rulesOfProvocation, 12);
+  const points = strList(input.coachingPoints, 12);
+  const materials = strList(input.materials, 16);
+
+  const playersMin = reqInt(input.playersMin, 1, 40);
+  const playersMax = optInt(input.playersMax, 1, 40);
+  const durationMin = reqInt(input.durationMin, 1, 180);
+  const spaceLengthM = optInt(input.spaceLengthM, 3, 140);
+  const spaceWidthM = optInt(input.spaceWidthM, 3, 140);
+  // Zona: si no llega → "Todo el campo" (el default del catálogo)
+  const fieldZoneLabel =
+    input.fieldZoneLabel && FIELD_ZONE_VALUES.includes(input.fieldZoneLabel)
+      ? input.fieldZoneLabel
+      : FIELD_ZONE_DEFAULT;
+
+  if (title.length < 3) return fail("El título de la tarea necesita al menos 3 caracteres.");
+  if (objective.length < 5) return fail("Describe el objetivo de la tarea (mínimo 5 caracteres).");
+  if (phases.length === 0) return fail("Marca al menos una fase del juego que trabaja la tarea.");
+  if (playersMin === null) return fail("Indica el número mínimo de jugadores (1-40).");
+  if (durationMin === null) return fail("Indica la duración sugerida en minutos (1-180).");
+  if (playersMax !== null && playersMax < playersMin)
+    return fail("El máximo de jugadores no puede ser menor que el mínimo.");
+  if (!INTENSITIES.includes(intensity)) return fail("Intensidad no válida.");
+  if (diagramUrl && !/^https?:\/\//i.test(diagramUrl))
+    return fail("La URL del diagrama debe empezar por http:// o https://");
+  if (videoUrl && !/^https?:\/\//i.test(videoUrl))
+    return fail("La URL del vídeo debe empezar por http:// o https://");
+  if (!rules || !points || !materials)
+    return fail("Las listas de reglas, puntos y materiales no son válidas.");
+  const equipment = normalizeEquipment(input.equipment);
+  if (equipment === null)
+    return fail("Las herramientas no son válidas (código del catálogo + cantidad 1-99).");
+
+  // ---------- Recetas: validar visibilidad, deduplicar y acotar ----------
+  const rawRecipes = Array.isArray(input.recipes) ? input.recipes.slice(0, 12) : [];
+  const seen = new Set<string>();
+  const recipes: Array<{ subPrincipleId: string; relevance: number; usageNote: string | null }> = [];
+  for (const r of rawRecipes) {
+    const spId = cleanStr(r?.subPrincipleId, 64);
+    const relevance = Math.round(Number(r?.relevance));
+    if (!spId || seen.has(spId)) continue;
+    if (!Number.isFinite(relevance) || relevance < 1 || relevance > 3)
+      return fail("La relevancia de cada receta debe estar entre 1 (apoyo) y 3 (núcleo).");
+    const sp = await db.subPrinciple.findUnique({
+      where: { id: spId },
+      select: { id: true, clubId: true },
+    });
+    if (!sp) return fail("Uno de los subprincipios conectados ya no existe.");
+    if (sp.clubId !== null && sp.clubId !== clubId)
+      return fail("No puedes conectar la tarea a subprincipios de otro club.");
+    if (clubId === null && sp.clubId !== null)
+      return fail("Las tareas de la Cátedra solo se conectan a subprincipios globales de la Cátedra.");
+    seen.add(spId);
+    recipes.push({
+      subPrincipleId: spId,
+      relevance: Math.min(3, Math.max(1, relevance)),
+      usageNote: optStr(r?.usageNote, 200),
+    });
   }
 
-  try {
-    const data = {
-      title,
-      objective: input.objective?.trim() ?? "",
-      workComments: input.workComments?.trim() ?? "",
-      phases: input.phases ?? [],
-      family: input.family,
-      subTareaId: input.subTareaId ?? null,
-      spaceLengthM: input.spaceLengthM ?? null,
-      spaceWidthM: input.spaceWidthM ?? null,
-      spaceNote: input.spaceNote ?? null,
-      videoUrl: input.videoUrl ?? null,
-      playersMin: input.playersMin ?? 10,
-      playersMax: input.playersMax ?? 10,
-      durationMin: input.durationMin ?? 20,
-      repetitions: input.repetitions ?? null,
-      intensity: input.intensity ?? "MEDIUM",
-      definicionTrabajo: input.definicionTrabajo ?? "",
-      etapasFormacion: input.etapasFormacion ?? [],
-      rulesOfProvocation: input.rulesOfProvocation ?? [],
-      coachingPoints: input.coachingPoints ?? [],
-      equipment: input.equipment ?? [],
-      materials: input.materials ?? [],
-      fieldZoneLabel: input.fieldZoneLabel ?? "Todo el campo",
-      diagramUrl: input.diagramUrl ?? null,
-      animationData: (input.animationData ?? null) as never,
-      scope: input.scope ?? "club",
-    };
-
-    const saved = input.id
-      ? await db.task.update({
-          where: { id: input.id },
-          data,
-        })
-      : await db.task.create({
-          data,
-        });
-
-    revalidateLibraryPaths();
-    return { ok: true as const, task: saved };
-  } catch (error) {
-    console.error("saveTask error:", error);
-    return { ok: false as const, error: "No se pudo guardar la tarea en base de datos." };
+  // ---------- Pizarra animada (Json? — el editor compila los fotogramas) ----------
+  // null/undefined → sin pizarra propia (NULL en BD, la UI usa la plantilla).
+  // Objeto inválido → error claro: NUNCA se persiste un JSON corrupto.
+  let animationData: unknown = null;
+  if (input.animationData !== undefined && input.animationData !== null) {
+    const anim = parseAnimacionGuardada(input.animationData);
+    if (!anim)
+      return fail(
+        "La pizarra animada no es válida (máx. 40 fotogramas × 22 fichas). Vuelve a abrirla en el editor y guárdala de nuevo.",
+      );
+    animationData = anim;
   }
+
+  const data = {
+    title,
+    objective,
+    phases: phases as never,
+    spaceLengthM,
+    spaceWidthM,
+    spaceNote,
+    fieldZoneLabel,
+    videoUrl,
+    playersMin: playersMin!,
+    playersMax,
+    durationMin: durationMin!,
+    repetitions,
+    intensity: intensity as never,
+    family,
+    subTareaId,
+    workComments,
+    definicionTrabajo,
+    etapasFormacion: etapasFormacion as never,
+    rulesOfProvocation: rules as never,
+    coachingPoints: points as never,
+    materials: materials as never,
+    equipment: equipment as never,
+    diagramUrl,
+    animationData: animationData as never,
+  };
+
+  // ---------- EDICIÓN (RBAC: ANALYST ❌ · club solo lo propio · global Cátedra) ----------
+  const id = optStr(input.id, 64);
+  if (id) {
+    const row = await db.task.findUnique({ where: { id } });
+    if (!row) return fail("La tarea ya no existe.");
+    const denied = writeGuard(user, row.clubId, clubId);
+    if (denied) return fail(denied);
+
+    await db.$transaction([
+      db.task.update({ where: { id: row.id }, data }),
+      // Recetas: reemplazo atómico de la relación tarea ↔ taxonomía
+      db.taskSubPrinciple.deleteMany({ where: { taskId: row.id } }),
+      ...(recipes.length
+        ? [
+            db.taskSubPrinciple.createMany({
+              data: recipes.map((r) => ({ ...r, taskId: row.id })),
+            }),
+          ]
+        : []),
+    ]);
+
+    revalidateLibrary();
+    return { ok: true, id: row.id };
+  }
+
+  // ---------- CREACIÓN (RBAC: ANALYST ❌ · club → propio · plataforma → global) ----------
+  const denied = createGuard(user, clubId);
+  if (denied) return fail(denied);
+
+  const created = await db.task.create({
+    data: {
+      ...data,
+      clubId: clubId, // null → Cátedra global (plataforma) · string → club (guard inyecta)
+      createdById: user.id,
+      subPrinciples: {
+        create: recipes.map((r) => ({
+          subPrincipleId: r.subPrincipleId,
+          relevance: r.relevance,
+          usageNote: r.usageNote,
+        })),
+      },
+    },
+  });
+
+  revalidateLibrary();
+  return { ok: true, id: created.id };
 }
 
-export async function deleteTask(id: string) {
-  if (!id) {
-    return { ok: false as const, error: "Falta el identificador de la tarea." };
+export async function deleteTask(id: string): Promise<ActionResult> {
+  const { db, clubId, user } = await requireLibraryContext();
+
+  const row = await db.task.findUnique({ where: { id } });
+  if (!row) return fail("La tarea ya no existe.");
+  const denied = writeGuard(user, row.clubId, clubId);
+  if (denied) return fail(denied);
+
+  // Trazabilidad del motor: si la tarea se prescribió en algún microciclo,
+  // su historia (rationale, issue prescrito) no se destruye.
+  const prescriptions = await db.sessionTask.count({ where: { taskId: id } });
+  if (prescriptions > 0) {
+    return fail(
+      `No se puede eliminar: está prescrita en ${prescriptions} sesión${prescriptions > 1 ? "es" : ""} del histórico del motor.`,
+    );
   }
 
-  try {
-    await db.task.delete({ where: { id } });
-    revalidateLibraryPaths();
-    return { ok: true as const };
-  } catch (error) {
-    console.error("deleteTask error:", error);
-    return { ok: false as const, error: "No se pudo eliminar la tarea." };
-  }
+  await db.task.delete({ where: { id } });
+
+  revalidateLibrary();
+  return { ok: true, id };
 }
 
-export async function saveSubTarea(input: SaveSubTareaInput) {
-  const name = input.name?.trim();
-  const family = input.family?.trim();
+// ============================================================================
+// SUB-TAREAS — contenedores del míster DENTRO de cada tipo del árbol
+// ============================================================================
 
-  if (!name || !family) {
-    return { ok: false as const, error: "Indica la organización y el nombre de la subtarea." };
+export async function saveSubTarea(input: SaveSubTareaInput): Promise<ActionResult> {
+  const { db, clubId, user } = await requireLibraryContext();
+
+  const name = cleanStr(input.name, 80);
+  // Los ids legacy se canonicalizan AL GUARDAR (la sub-tarea nace oficial)
+  const family = canonicalFamilyId(input.family);
+  const id = optStr(input.id, 64);
+
+  if (name.length < 2) return fail("El nombre de la sub-tarea necesita al menos 2 caracteres.");
+  if (!family) return fail("Tipo de tarea no válido.");
+
+  // Sin duplicados de nombre dentro del mismo tipo (y del mismo ámbito)
+  const duplicate = await db.taskSubTarea.findFirst({
+    where: { family, name: { equals: name, mode: "insensitive" } },
+    select: { id: true },
+  });
+  if (duplicate && duplicate.id !== id)
+    return fail("Ya existe una sub-tarea con ese nombre en ese tipo de tarea.");
+
+  // ---------- EDICIÓN (el árbol hoy no la ofrece, pero la vía queda saneada) ----------
+  if (id) {
+    const row = await db.taskSubTarea.findUnique({ where: { id } });
+    if (!row) return fail("La sub-tarea ya no existe.");
+    const denied = writeGuard(user, row.clubId, clubId);
+    if (denied) return fail(denied);
+    if (row.family !== family)
+      return fail("El tipo de una sub-tarea no se puede cambiar al editar.");
+    await db.taskSubTarea.update({ where: { id: row.id }, data: { name } });
+    revalidateLibrary();
+    return { ok: true, id: row.id };
   }
 
-  try {
-    const data = {
-      family,
-      name,
-      scope: input.scope ?? "club",
-    };
+  // ---------- CREACIÓN (RBAC: ANALYST ❌ · club → propio · plataforma → global) ----------
+  const denied = createGuard(user, clubId);
+  if (denied) return fail(denied);
 
-    const saved = input.id
-      ? await db.subTarea.update({
-          where: { id: input.id },
-          data,
-        })
-      : await db.subTarea.create({
-          data,
-        });
-
-    revalidateLibraryPaths();
-    return { ok: true as const, subTarea: saved };
-  } catch (error) {
-    console.error("saveSubTarea error:", error);
-    return { ok: false as const, error: "No se pudo guardar la subtarea en base de datos." };
-  }
+  const created = await db.taskSubTarea.create({
+    data: { name, family, clubId },
+  });
+  revalidateLibrary();
+  return { ok: true, id: created.id };
 }
 
-export async function deleteSubTarea(id: string) {
-  if (!id) {
-    return { ok: false as const, error: "Falta el identificador de la subtarea." };
-  }
+export async function deleteSubTarea(id: string): Promise<ActionResult> {
+  const { db, clubId, user } = await requireLibraryContext();
 
-  try {
-    await db.subTarea.delete({ where: { id } });
-    revalidateLibraryPaths();
-    return { ok: true as const };
-  } catch (error) {
-    console.error("deleteSubTarea error:", error);
-    return { ok: false as const, error: "No se pudo eliminar la subtarea." };
-  }
+  const row = await db.taskSubTarea.findUnique({ where: { id } });
+  if (!row) return fail("La sub-tarea ya no existe.");
+  const denied = writeGuard(user, row.clubId, clubId);
+  if (denied) return fail(denied);
+
+  // Solo vacías: si el contenedor desapareciera, sus tareas quedarían
+  // apuntando a una sub-tarea inexistente — mejor impedirlo y obligar a
+  // re-clasificarlas antes.
+  const conTareas = await db.task.count({ where: { subTareaId: id } });
+  if (conTareas > 0)
+    return fail(
+      `No se puede borrar: tiene ${conTareas} tarea${conTareas > 1 ? "s" : ""} dentro. Re-clasifícalas primero.`,
+    );
+
+  await db.taskSubTarea.delete({ where: { id } });
+  revalidateLibrary();
+  return { ok: true, id };
 }

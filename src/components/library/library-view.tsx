@@ -53,6 +53,8 @@ export function LibraryView({
       startAddTransition(() => router.refresh());
       return { ok: true };
     }
+    // El fallo NUNCA es silencioso (el árbol no pinta nada si res.ok=false).
+    toast({ title: "No se pudo crear la sub-tarea", description: res.error, duration: 5000 });
     return { ok: false, error: res.error };
   };
 

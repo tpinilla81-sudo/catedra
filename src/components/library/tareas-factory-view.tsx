@@ -67,6 +67,9 @@ export function TareasFactoryView({
       startAddTransition(() => router.refresh());
       return { ok: true };
     }
+    // El fallo NUNCA es silencioso: el árbol no pinta nada si res.ok=false,
+    // así que el aviso vive aquí (duplicados, validación, BD…).
+    toast({ title: "No se pudo crear la sub-tarea", description: res.error, duration: 5000 });
     return { ok: false, error: res.error };
   };
 

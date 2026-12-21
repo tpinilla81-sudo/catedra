@@ -255,3 +255,117 @@ export async function savePlayerEvaluation(
   revalidatePath("/dashboard/players");
   return { ok: true, updatedAt: saved.updatedAt.toISOString() };
 }
+
+// ============================================================================
+// EQUIPOS — multi-equipo por club (petición del míster): selector, alta hasta
+// 4 y baja de jugador. Unos jugadores son de un equipo y otros de otro; cada
+// equipo se gestiona desde la misma Plantilla con su propio + y −.
+// ============================================================================
+
+const MAX_TEAMS = 4; // límite del club (el UI lo replica en page.tsx)
+
+export type TeamMutationResult =
+  | { ok: true; id: string }
+  | { ok: false; error: string };
+
+/** Alta de equipo (máx. MAX_TEAMS por club) y salto directo a él (lastTeamId). */
+export async function createTeam(input: {
+  name: string;
+  category?: string | null;
+}): Promise<TeamMutationResult> {
+  const { db, team: current, user } = await requireTenantContext();
+
+  if (user.role === "ANALYST") {
+    return { ok: false, error: "Tu rol (Analista) es de solo lectura." };
+  }
+
+  const name = (input.name ?? "").trim().slice(0, 60);
+  if (name.length < 2) {
+    return { ok: false, error: "El nombre del equipo necesita al menos 2 caracteres." };
+  }
+  const category = (input.category ?? "").trim().slice(0, 60) || null;
+
+  // db con Tenant Guard: findMany queda limitado al club del contexto.
+  const teams = await db.team.findMany({ select: { id: true } });
+  if (teams.length >= MAX_TEAMS) {
+    return { ok: false, error: `Máximo ${MAX_TEAMS} equipos por club.` };
+  }
+
+  try {
+    // La temporada hereda del equipo activo (FK obligatoria, siempre del club).
+    const created = await db.team.create({
+      data: {
+        clubId: current.clubId,
+        seasonId: current.seasonId,
+        name,
+        category,
+      },
+      select: { id: true },
+    });
+    // Fricción cero: el nuevo equipo queda como activo para TODA la app
+    // (Today, Partidos, Directo resuelven el equipo por lastTeamId).
+    await db.user.update({
+      where: { id: user.id },
+      data: { lastTeamId: created.id },
+    });
+
+    revalidatePath("/dashboard/players");
+    revalidatePath("/dashboard/today");
+    revalidatePath("/dashboard/matches");
+    return { ok: true, id: created.id };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "";
+    if (msg.includes("Unique constraint")) {
+      return { ok: false, error: `Ya existe un equipo llamado «${name}».` };
+    }
+    return { ok: false, error: "No se pudo crear el equipo. Inténtalo de nuevo." };
+  }
+}
+
+/** Cambiar el equipo activo (persistido en lastTeamId → toda la app le sigue). */
+export async function switchTeam(teamId: string): Promise<TeamMutationResult> {
+  const { db, user } = await requireTenantContext();
+
+  // Scope automático del Tenant Guard: solo un equipo DEL PROPIO club valida.
+  const target = await db.team.findFirst({
+    where: { id: teamId },
+    select: { id: true },
+  });
+  if (!target) {
+    return { ok: false, error: "Ese equipo no pertenece a tu club." };
+  }
+
+  await db.user.update({
+    where: { id: user.id },
+    data: { lastTeamId: target.id },
+  });
+
+  revalidatePath("/dashboard/players");
+  revalidatePath("/dashboard/today");
+  revalidatePath("/dashboard/matches");
+  return { ok: true, id: target.id };
+}
+
+/** Baja de jugador del equipo activo (resta). Baja LÓGICA: isActive=false —
+ *  la historia (evaluaciones, pulsos, sesiones) nunca se destruye; volver a
+ *  importar el CSV o crearlo de nuevo lo devuelve a la plantilla. */
+export async function deactivatePlayer(playerId: string): Promise<TeamMutationResult> {
+  const { db, team, user } = await requireTenantContext();
+
+  if (user.role === "ANALYST") {
+    return { ok: false, error: "Tu rol (Analista) es de solo lectura." };
+  }
+
+  const res = await db.player.updateMany({
+    where: { id: playerId, teamId: team.id, isActive: true },
+    data: { isActive: false },
+  });
+  if (res.count === 0) {
+    return { ok: false, error: "El jugador no está en el equipo activo." };
+  }
+
+  revalidatePath("/dashboard/players");
+  revalidatePath("/dashboard/today");
+  revalidatePath("/dashboard/matches");
+  return { ok: true, id: playerId };
+}
