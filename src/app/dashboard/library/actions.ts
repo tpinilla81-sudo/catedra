@@ -60,6 +60,7 @@ export type SaveTaskInput = {
   videoUrl?: string | null;
   playersMin?: number;
   playersMax?: number;
+  teamSizes?: number[];
   durationMin?: number;
   repetitions?: string | null;
   intensity?: string;
@@ -185,6 +186,24 @@ export async function saveTask(input: SaveTaskInput): Promise<ActionResult> {
 
   const playersMin = reqInt(input.playersMin, 1, 40);
   const playersMax = optInt(input.playersMax, 1, 40);
+  // Equipos del ejercicio (míster 21-12-2026): «cada equipo con su propio
+  // − y +, hasta 4 equipos máximo» — «9v11» → [9,11], «7v7v7» → 3 equipos.
+  // Opcional: sin teamSizes la tarea sigue siendo la de siempre (2 equipos,
+  // playersMin/Max) — compatibilidad total con lo ya creado.
+  const rawTeamSizes = Array.isArray(input.teamSizes) ? input.teamSizes : [];
+  const teamSizes: number[] = [];
+  for (const n of rawTeamSizes.slice(0, 4)) {
+    const size = Math.round(Number(n));
+    if (!Number.isFinite(size) || size < 1 || size > 40)
+      return fail("El tamaño de cada equipo debe estar entre 1 y 40 jugadores.");
+    teamSizes.push(size);
+  }
+  if (teamSizes.length === 1)
+    return fail("Un ejercicio necesita al menos 2 equipos (máximo 4).");
+  // El motor y TODA la app leen playersMin/Max: derivados SIEMPRE de los
+  // equipos reales para que «7v7v7» también sea viable en la prescripción.
+  const playersMinFinal = teamSizes.length > 0 ? Math.min(...teamSizes) : playersMin;
+  const playersMaxFinal = teamSizes.length > 0 ? Math.max(...teamSizes) : playersMax;
   const durationMin = reqInt(input.durationMin, 1, 180);
   const spaceLengthM = optInt(input.spaceLengthM, 3, 140);
   const spaceWidthM = optInt(input.spaceWidthM, 3, 140);
@@ -197,9 +216,9 @@ export async function saveTask(input: SaveTaskInput): Promise<ActionResult> {
   if (title.length < 3) return fail("El título de la tarea necesita al menos 3 caracteres.");
   if (objective.length < 5) return fail("Describe el objetivo de la tarea (mínimo 5 caracteres).");
   if (phases.length === 0) return fail("Marca al menos una fase del juego que trabaja la tarea.");
-  if (playersMin === null) return fail("Indica el número mínimo de jugadores (1-40).");
+  if (playersMinFinal === null) return fail("Indica el número mínimo de jugadores (1-40).");
   if (durationMin === null) return fail("Indica la duración sugerida en minutos (1-180).");
-  if (playersMax !== null && playersMax < playersMin)
+  if (playersMaxFinal !== null && playersMaxFinal < playersMinFinal)
     return fail("El máximo de jugadores no puede ser menor que el mínimo.");
   if (!INTENSITIES.includes(intensity)) return fail("Intensidad no válida.");
   if (diagramUrl && !/^https?:\/\//i.test(diagramUrl))
@@ -261,8 +280,9 @@ export async function saveTask(input: SaveTaskInput): Promise<ActionResult> {
     spaceNote,
     fieldZoneLabel,
     videoUrl,
-    playersMin: playersMin!,
-    playersMax,
+    playersMin: playersMinFinal,
+    playersMax: playersMaxFinal,
+    teamSizes,
     durationMin: durationMin!,
     repetitions,
     intensity: intensity as never,
@@ -402,6 +422,15 @@ export async function deleteSubTarea(id: string): Promise<ActionResult> {
 
   const row = await db.taskSubTarea.findUnique({ where: { id } });
   if (!row) return fail("La sub-tarea ya no existe.");
+  // Regla del míster (21-12-2026): «poder borrar las subtareas pero SOLO las
+  // creadas por el usuario». Las sembradas de la Cátedra (clubId null — el
+  // catálogo que ordena la metodología) NO se borran desde aquí, ni siquiera
+  // para el dueño del despliegue; solo las que el míster creó en SU club.
+  // El writeGuard de abajo impide además tocar las de OTRO club.
+  if (row.clubId === null)
+    return fail(
+      "Las sub-tareas de la Cátedra no se pueden borrar — solo las que has creado tú.",
+    );
   const denied = writeGuard(user, row.clubId, clubId);
   if (denied) return fail(denied);
 

@@ -550,6 +550,7 @@ model Task {
   videoUrl           String? /// Vídeo REAL de la tarea, grabado en su zona y metros
   playersMin         Int /// Jugadores requeridos (mínimo)
   playersMax         Int? /// Jugadores requeridos (máximo, si aplica)
+  teamSizes          Int[] /// Tamaño de CADA equipo del ejercicio («9v11» → [9,11], «7v7v7» → 3 equipos, hasta 4 — cada uno con su propio − y +, míster 21-12-2026); [] → 2 equipos clásicos (playersMin/Max)
   durationMin        Int /// Tiempo total sugerido (min)
   repetitions        String? /// "3 series x 6'", "2 bloques x 8'"
   intensity          Intensity   @default(MEDIUM) /// El motor la cruza con la fatiga grupal

@@ -578,8 +578,14 @@ export function TaskEditor({
   const [spaceNote, setSpaceNote] = useState(task?.spaceNote ?? "");
   const [videoUrl] = useState(task?.videoUrl ?? "");
 
-  const [teamAPlayers, setTeamAPlayers] = useState(task?.playersMin ?? 10);
-  const [teamBPlayers, setTeamBPlayers] = useState(task?.playersMax ?? 10);
+  // Equipos del ejercicio (míster 21-12-2026): CADA equipo con su propio −
+  // y +, y «+ Equipo» hasta 4 máximo («9v11», «7v7v7», «6v6v6v6»). Tareas
+  // legadas sin teamSizes → los dos equipos clásicos de siempre.
+  const [teamSizes, setTeamSizes] = useState<number[]>(() => {
+    const saved = (task?.teamSizes ?? []).filter((n) => Number.isFinite(n) && n >= 1);
+    if (saved.length >= 2) return saved.slice(0, 4);
+    return [task?.playersMin ?? 10, task?.playersMax ?? task?.playersMin ?? 10];
+  });
   const [jokers, setJokers] = useState<number | "libre">("libre");
   const [durationMin, setDurationMin] = useState(task?.durationMin ?? 20);
   const [repetitions, setRepetitions] = useState(task?.repetitions ?? "");
@@ -710,8 +716,8 @@ export function TaskEditor({
         equipmentCounts,
         spaceLengthM,
         spaceWidthM,
-        teamAPlayers,
-        teamBPlayers,
+        teamAPlayers: teamSizes[0],
+        teamBPlayers: teamSizes[1] ?? teamSizes[0],
         jokers,
       }),
     [
@@ -722,8 +728,7 @@ export function TaskEditor({
       equipmentCounts,
       spaceLengthM,
       spaceWidthM,
-      teamAPlayers,
-      teamBPlayers,
+      teamSizes,
       jokers,
     ],
   );
@@ -1034,7 +1039,12 @@ export function TaskEditor({
   };
 
   const syncPlayersToBoard = () => {
-    const fresh = buildInitialBoardActors(equipmentCounts, teamAPlayers, teamBPlayers, jokers);
+    const fresh = buildInitialBoardActors(
+      equipmentCounts,
+      teamSizes[0],
+      teamSizes[1] ?? teamSizes[0],
+      jokers,
+    );
     setBoardFrames((prev) => [
       { ...prev[0], step: 0, actors: fresh },
       {
@@ -1269,8 +1279,9 @@ export function TaskEditor({
       spaceWidthM: spaceWidthM ? Number(spaceWidthM) : null,
       spaceNote: spaceNote.trim() || null,
       videoUrl: videoUrl.trim() || null,
-      playersMin: teamAPlayers,
-      playersMax: teamBPlayers,
+      playersMin: Math.min(...teamSizes),
+      playersMax: Math.max(...teamSizes),
+      teamSizes,
       durationMin,
       repetitions: repetitions.trim() || null,
       intensity,
@@ -1592,24 +1603,73 @@ export function TaskEditor({
                     <span className="block text-[10px] font-black uppercase tracking-widest text-[#1c2b36]">
                       Jugadores
                     </span>
-                    <div className="flex items-center justify-between gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setTeamAPlayers((v) => Math.max(1, v - 1))}
-                        className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"
+                    {/* Míster 21-12-2026: CADA equipo con su PROPIO − y +
+                        (antes un solo −/＋ movía un equipo cada uno), y hasta
+                        4 equipos con «+ Equipo». */}
+                    {teamSizes.map((size, idx) => (
+                      <div
+                        key={`equipo-${idx}`}
+                        className="flex items-center justify-between gap-1"
                       >
-                        <Minus className="w-3 h-3" aria-hidden />
-                      </button>
-                      <span className="text-[11px] font-black">
-                        {teamAPlayers}v{teamBPlayers}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setTeamBPlayers((v) => Math.min(22, v + 1))}
-                        className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"
-                      >
-                        <Plus className="w-3 h-3" aria-hidden />
-                      </button>
+                        <span className="text-[10px] font-bold text-[#3d5844]">
+                          Eq. {idx + 1}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            aria-label={`Quitar jugador al equipo ${idx + 1}`}
+                            onClick={() =>
+                              setTeamSizes((prev) =>
+                                prev.map((v, i) => (i === idx ? Math.max(1, v - 1) : v)),
+                              )
+                            }
+                            className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"
+                          >
+                            <Minus className="w-3 h-3" aria-hidden />
+                          </button>
+                          <span className="text-[11px] font-black w-4 text-center">
+                            {size}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={`Añadir jugador al equipo ${idx + 1}`}
+                            onClick={() =>
+                              setTeamSizes((prev) =>
+                                prev.map((v, i) => (i === idx ? Math.min(22, v + 1) : v)),
+                              )
+                            }
+                            className="h-6 w-6 rounded border border-[#d6d0b8] bg-[#f7f4e8] flex items-center justify-center"
+                          >
+                            <Plus className="w-3 h-3" aria-hidden />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    <div className="flex items-center gap-1">
+                      {teamSizes.length < 4 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTeamSizes((prev) => [
+                              ...prev,
+                              Math.min(22, Math.max(1, prev[prev.length - 1] ?? 7)),
+                            ])
+                          }
+                          className="flex-1 rounded border border-dashed border-[#2a4630]/60 bg-[#f7f4e8] px-1.5 py-1 text-[10px] font-black text-[#2a4630]"
+                        >
+                          + Equipo ({teamSizes.length}/4)
+                        </button>
+                      )}
+                      {teamSizes.length > 2 && (
+                        <button
+                          type="button"
+                          aria-label="Quitar el último equipo"
+                          onClick={() => setTeamSizes((prev) => prev.slice(0, -1))}
+                          className="rounded border border-[#d6d0b8] bg-white px-1.5 py-1 text-[10px] font-black text-[#6c8070]"
+                        >
+                          − Equipo
+                        </button>
+                      )}
                     </div>
                     <button
                       type="button"

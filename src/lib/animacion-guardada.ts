@@ -32,6 +32,72 @@ export const ANIM_LIMITES = {
 const TRAZOS = ["pase", "tiro", "conduccion"] as const;
 const EQUIPOS: Eq[] = ["propia", "rival"];
 
+// ---------------------------------------------------------------------------
+// Formato 2 · LA PIZARRA DEL EDITOR (míster): BoardAnimationPayload
+// («board-frames-v1», src/lib/board-animation.ts) — 2 fotogramas con fichas
+// (propias, rivales, comodines, herramientas), dibujos y flechas. El editor
+// SIEMPRE manda este formato al guardar una tarea; se valida en profundidad
+// y se devuelve TAL CUAL: los lectores (PizarraAnimada y
+// extractFramesFromAnimation) distinguen el formato con
+// isBoardAnimationPayload() y lo renderizan nativamente.
+// ---------------------------------------------------------------------------
+const KINDS_TABLERO = ["propio", "rival", "comodin", "herramienta"] as const;
+
+function numCoord(v: unknown, min: number, max: number): boolean {
+  return typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+}
+
+function parseAnimacionTablero(o: Record<string, unknown>): Animacion | null {
+  // Presupuesto de bytes idéntico al formato clásico (defensa en profundidad)
+  if (JSON.stringify(o).length > ANIM_LIMITES.bytesMax) return null;
+  if (!Array.isArray(o.frames) || o.frames.length !== 2) return null;
+
+  for (const fr of o.frames) {
+    if (typeof fr !== "object" || fr === null) return null;
+    const f = fr as Record<string, unknown>;
+
+    // Fichas del fotograma: ids únicos, coordenadas acotadas, kind conocido
+    if (!Array.isArray(f.actors) || f.actors.length === 0 || f.actors.length > 60)
+      return null;
+    const ids = new Set<string>();
+    for (const a of f.actors) {
+      if (typeof a !== "object" || a === null) return null;
+      const ficha = a as Record<string, unknown>;
+      const id = typeof ficha.id === "string" ? ficha.id.trim() : "";
+      if (!id || id.length > 32 || ids.has(id)) return null;
+      ids.add(id);
+      if (!numCoord(ficha.x, -5, 105) || !numCoord(ficha.y, -5, 105)) return null;
+      if (
+        typeof ficha.kind !== "string" ||
+        !KINDS_TABLERO.includes(ficha.kind as (typeof KINDS_TABLERO)[number])
+      )
+        return null;
+    }
+
+    // Dibujos y flechas: coordenadas acotadas, ids únicos por lista
+    for (const key of ["shapes", "arrows"] as const) {
+      if (f[key] === undefined) continue;
+      if (!Array.isArray(f[key]) || f[key].length > 80) return null;
+      const idsLista = new Set<string>();
+      for (const s of f[key]) {
+        if (typeof s !== "object" || s === null) return null;
+        const d = s as Record<string, unknown>;
+        const id = typeof d.id === "string" ? d.id.trim() : "";
+        if (!id || id.length > 32 || idsLista.has(id)) return null;
+        idsLista.add(id);
+        const campos = key === "shapes" ? ["x", "y", "w", "h"] : ["x1", "y1", "x2", "y2"];
+        for (const k of campos) {
+          if (d[k] !== undefined && !numCoord(d[k], -5, 105)) return null;
+        }
+      }
+    }
+  }
+
+  // El tipo Animacion es el contrato de Task.animationData; el payload del
+  // tablero viaja dentro de él de forma opaca y los lectores lo discriminan.
+  return o as unknown as Animacion;
+}
+
 const num = (v: unknown): number | null =>
   typeof v === "number" && Number.isFinite(v) ? v : null;
 
@@ -139,6 +205,9 @@ export function parseAnimacionGuardada(raw: unknown): Animacion | null {
   }
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
   const o = raw as Record<string, unknown>;
+
+  // Formato del EDITOR de pizarra (míster): board-frames-v1 → ver arriba
+  if (o.source === "board-frames-v1") return parseAnimacionTablero(o);
 
   if (!Array.isArray(o.fotogramas) || o.fotogramas.length === 0) return null;
   if (o.fotogramas.length > ANIM_LIMITES.fotogramas) return null;

@@ -275,6 +275,7 @@ export function TasksTree({
     buildInitialSubTareas(subTareas),
   );
   const [creatingSubTareaFor, setCreatingSubTareaFor] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [newSubTareaName, setNewSubTareaName] = useState("");
   const [savingSubTarea, setSavingSubTarea] = useState(false);
   const [editorState, setEditorState] = useState<EditorState>({ mode: "closed" });
@@ -461,8 +462,11 @@ export function TasksTree({
             ) : (
               sectionSubTareas.map((sub) => {
                 const subTasks = tasksBySubTarea.get(sub.id) ?? [];
-                const isCustomSub =
-                  sub.id.startsWith("sub-") && !subTareas.some((s) => s.id === sub.id);
+                // Míster 21-12-2026: borrar sub-tareas SOLO las creadas por él
+                // (clubId = su club). Las sembradas de la Cátedra (clubId null)
+                // y los defaults de la taxonomía (sin clubId) NO se dejan
+                // borrar — y el action lo refuerza también en el servidor.
+                const esPropia = Boolean(sub.clubId);
 
                 return (
                   <div key={sub.id} className="px-4 py-3 space-y-2">
@@ -484,14 +488,25 @@ export function TasksTree({
                           </button>
                         )}
 
-                        {canCreate && onDeleteSubTarea && isCustomSub && (
+                        {canCreate && onDeleteSubTarea && esPropia && (
                           <button
                             type="button"
-                            onClick={() => void handleDeleteSubTarea(sub.id)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#e3dec8] bg-white px-2 py-1 text-[11px] font-semibold text-[#6c8070] hover:text-red-700"
+                            onClick={() => {
+                              if (confirmDeleteId === sub.id) {
+                                setConfirmDeleteId(null);
+                                void handleDeleteSubTarea(sub.id);
+                              } else {
+                                setConfirmDeleteId(sub.id);
+                              }
+                            }}
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold ${
+                              confirmDeleteId === sub.id
+                                ? "border-red-600 bg-red-50 text-red-700"
+                                : "border-[#e3dec8] bg-white text-[#6c8070] hover:text-red-700"
+                            }`}
                           >
                             <Trash2 className="w-3 h-3" aria-hidden />
-                            Eliminar
+                            {confirmDeleteId === sub.id ? "¿Borrar? Seguro" : "Eliminar"}
                           </button>
                         )}
                       </div>

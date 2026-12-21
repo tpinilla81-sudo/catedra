@@ -124,6 +124,7 @@ export default async function TareasPage() {
     videoUrl: t.videoUrl,
     playersMin: t.playersMin,
     playersMax: t.playersMax,
+    teamSizes: t.teamSizes ?? [],
     durationMin: t.durationMin,
     repetitions: t.repetitions,
     intensity: t.intensity,

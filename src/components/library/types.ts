@@ -57,6 +57,8 @@ export type TaskCard = {
   videoUrl: string | null;
   playersMin: number;
   playersMax: number | null;
+  /** Tamaño de CADA equipo («9v11» → [9,11], hasta 4 equipos); [] → legacy 2 equipos */
+  teamSizes: number[];
   durationMin: number;
   repetitions: string | null;
   intensity: string;

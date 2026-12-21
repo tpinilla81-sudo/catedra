@@ -218,6 +218,28 @@ export function normalizeTaskPayload(
     }
     data.playersMax = playersMax;
   }
+  // Equipos del ejercicio (míster 21-12-2026): cada equipo con su propio
+  // − y +, hasta 4 — «9v11» → [9,11], «7v7v7» → 3 equipos. Si llega, los
+  // playersMin/Max se derivan de los equipos reales (motor coherente).
+  if (has("teamSizes")) {
+    const raw = Array.isArray(body.teamSizes) ? body.teamSizes : [];
+    const sizes: number[] = [];
+    for (const n of raw.slice(0, 4)) {
+      const size = Math.round(Number(n));
+      if (!Number.isFinite(size) || size < 1 || size > 40) {
+        return { error: json400("El tamaño de cada equipo debe estar entre 1 y 40 jugadores.") };
+      }
+      sizes.push(size);
+    }
+    if (sizes.length === 1) {
+      return { error: json400("Un ejercicio necesita al menos 2 equipos (máximo 4).") };
+    }
+    if (sizes.length > 0) {
+      data.teamSizes = sizes;
+      data.playersMin = Math.min(...sizes);
+      data.playersMax = Math.max(...sizes);
+    }
+  }
   if (!partial || has("durationMin")) {
     const durationMin = body.durationMin === undefined ? 20 : reqInt(body.durationMin, 1, 180);
     if (durationMin === null) {
@@ -471,6 +493,7 @@ export function taskJSON(row: TaskWithRecipes) {
     videoUrl: row.videoUrl,
     playersMin: row.playersMin,
     playersMax: row.playersMax,
+    teamSizes: row.teamSizes ?? [],
     durationMin: row.durationMin,
     repetitions: row.repetitions,
     intensity: row.intensity,
