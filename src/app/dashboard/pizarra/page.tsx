@@ -171,13 +171,16 @@ export default async function PizarraPage() {
                 Pizarra libre · preparación (nada se sella aquí)
               </h2>
               <p className="text-xs text-[#6c8070] leading-snug">
-                Campo libre para preparar y explicar: VUELCA el once confirmado de cualquier
-                partido (alineación sincronizada), saca las fichas de la plantilla real, los
-                rivales y el balón y arrástralos con el dedo o el ratón (el balón soltado junto
-                a un jugador queda a su pie); dibuja flechas sobre el césped y usa «Restablecer
-                Posiciones» para volver al 4-3-3 estándar (cada propio a su demarcación). Modo
-                explicación táctica: aquí no se registra ningún evento ni telemetría — para
-                sellar hechos contra el vídeo y el reloj, abre la pizarra en directo del partido.
+                El mismo tapiz que la pizarra de tarea, aquí en modo libre: fichas por color
+                (arrástralas, escala y rota con sus tiradores), formas (Círculo, Cuadrado, Rect.),
+                flechas y rectas con su estilo (continua, discontinua, doble flecha…) y grosor
+                (Hilo a Muy gruesa), MATERIAL completo de vestuario con contadores e
+                «Incorporar al tapiz», dos fases (Fase 1 / Fase 2) y «Ver animación». VUELCA el
+                once confirmado de cualquier partido con «Volcar once ⚡» (dorsales y apellidos
+                reales en su demarcación) o reconstruye el 11v11 estándar con «Sincronizar
+                fichas». Modo explicación táctica: aquí no se registra ningún evento ni
+                telemetría — para sellar hechos contra el vídeo y el reloj, abre la pizarra en
+                directo del partido.
               </p>
               <div className="rounded-2xl border border-cream-border bg-white/70 p-3">
                 <PrepWhiteboard
