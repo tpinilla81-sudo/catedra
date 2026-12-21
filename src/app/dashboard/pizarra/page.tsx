@@ -11,10 +11,14 @@
 // Petición del míster 22-12-2026 (4ª vuelta): «poder guardar pizarras para
 // utilizarlas en edición otras veces con el nombre del partido, que lo lee
 // de la app de partidos». La página consulta SOLO los partidos del equipo
-// (los mismos que pinta la app de Partidos) con su pizarra guardada, y los
-// pasa al tablero: al guardar, el míster elige el partido y la pizarra se
-// archiva con SU nombre; al abrir, elige una guardada y la recupera editable.
-// ============================================================================
+// (los mismos que pinta la app de Partidos) y los pasa al tablero: al
+// guardar, el míster elige el partido y la pizarra se archiva con SU nombre;
+// al abrir, elige una guardada y la recupera editable.
+//
+// Petición del míster 22-12-2026 (5ª vuelta): «que se puedan guardar VARIAS
+// pizarras por partido» — cada partido llega al tablero con la LISTA de sus
+// pizarras guardadas (id + fecha de la última vez que se guardó cada una).
+// ====================================================================================
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { Presentation } from "lucide-react";
@@ -40,7 +44,10 @@ export default async function PizarraPage() {
       isHome: true,
       kickoffAt: true,
       competition: true,
-      pizarraGuardada: { select: { id: true, updatedAt: true } },
+      pizarrasGuardadas: {
+        select: { id: true, nombre: true, updatedAt: true },
+        orderBy: { updatedAt: "desc" },
+      },
     },
   });
   const ahora = new Date();
@@ -56,10 +63,12 @@ export default async function PizarraPage() {
     nombre: `${m.isHome ? "vs" : "@"} ${m.opponent}`,
     fecha: format(m.kickoffAt, "EEE d MMM · HH:mm'h'", { locale: es }),
     competencia: m.competition ?? null,
-    guardadaId: m.pizarraGuardada?.id ?? null,
-    guardadaEl: m.pizarraGuardada
-      ? format(m.pizarraGuardada.updatedAt, "d MMM · HH:mm", { locale: es })
-      : null,
+    guardadas: m.pizarrasGuardadas.map((g) => ({
+      id: g.id,
+      nombre: g.nombre,
+      el: format(g.updatedAt, "d MMM · HH:mm", { locale: es }),
+      iso: g.updatedAt.toISOString(),
+    })),
   }));
 
   return (

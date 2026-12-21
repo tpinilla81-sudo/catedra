@@ -5,6 +5,8 @@
 // componentes de servidor y de cliente (sin dependencias de Prisma).
 // ============================================================================
 
+import { PLANIFICACION_METODOLOGICA } from "@/lib/task-taxonomy";
+
 import {
   Cloud,
   Crosshair,
@@ -44,7 +46,7 @@ export const POSITION_LABEL: Record<string, string> = {
   CF: "Delantero centro",
 };
 
-export const ALL_POSITIONS = Object.keys(POSITION_LABEL);
+export const ALL_POSITIONS = Object.keys(POSITION_LABEL) as PositionCode[];
 
 /** Filtros rápidos por demarcación principal (1 toque) */
 export const POSITION_GROUPS: Array<{
@@ -487,3 +489,196 @@ export const ORIGIN_META: Record<
     icon: Users,
   },
 };
+
+// ============================================================================
+// FASES ORGANIZATIVAS + DEMARCACIONES + CATÁLOGO DE SUBTAREAS
+// (pegamento para la importación de tareas desde PDF y filtros de tareas:
+//  vocabulario canónico derivado de la taxonomía real de la app)
+// ============================================================================
+
+/** Claves canónicas de fase (las del editor de tareas + las de importación) */
+export type PhaseKey =
+  | "ACTIVATION"
+  | "OFFENSIVE"
+  | "DEFENSIVE_TRANSITION"
+  | "DEFENSIVE"
+  | "OFFENSIVE_TRANSITION"
+  | "RONDOS"
+  | "SSG"
+  | "CONDITIONED_GAMES"
+  | "SET_PIECE";
+
+/** Fases organizativas para filtros y selects de importación */
+export const PHASE_ORGANIZATIONS: Array<{ phaseKey: PhaseKey; label: string }> = [
+  { phaseKey: "ACTIVATION", label: "Activación" },
+  { phaseKey: "OFFENSIVE", label: "Fase Ofensiva" },
+  { phaseKey: "OFFENSIVE_TRANSITION", label: "Transición Ofensiva" },
+  { phaseKey: "DEFENSIVE", label: "Fase Defensiva" },
+  { phaseKey: "DEFENSIVE_TRANSITION", label: "Transición Defensiva" },
+  { phaseKey: "RONDOS", label: "Rondos" },
+  { phaseKey: "SSG", label: "Espacios Reducidos (SSG)" },
+  { phaseKey: "CONDITIONED_GAMES", label: "Partidos Condicionados" },
+  { phaseKey: "SET_PIECE", label: "Balón Parado (ABP)" },
+];
+
+const claveNormalizada = (v: string): string =>
+  (v ?? "")
+    .trim()
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\s-]+/g, "_");
+
+const FASES_ALIASES: Record<string, PhaseKey> = {
+  ACTIVATION: "ACTIVATION",
+  ACTIVACION: "ACTIVATION",
+  OFFENSIVE: "OFFENSIVE",
+  FASE_OFENSIVA: "OFFENSIVE",
+  OFENSIVA: "OFFENSIVE",
+  DEFENSIVE: "DEFENSIVE",
+  FASE_DEFENSIVA: "DEFENSIVE",
+  DEFENSIVA: "DEFENSIVE",
+  OFFENSIVE_TRANSITION: "OFFENSIVE_TRANSITION",
+  TRANSICION_OFENSIVA: "OFFENSIVE_TRANSITION",
+  OFF_TRANSITION: "OFFENSIVE_TRANSITION",
+  DEFENSIVE_TRANSITION: "DEFENSIVE_TRANSITION",
+  TRANSICION_DEFENSIVA: "DEFENSIVE_TRANSITION",
+  DEF_TRANSITION: "DEFENSIVE_TRANSITION",
+  RONDOS: "RONDOS",
+  RONDO: "RONDOS",
+  SSG: "SSG",
+  ESPACIOS_REDUCIDOS: "SSG",
+  CONDITIONED_GAMES: "CONDITIONED_GAMES",
+  PARTIDOS_CONDICIONADOS: "CONDITIONED_GAMES",
+  SET_PIECE: "SET_PIECE",
+  BALON_PARADO: "SET_PIECE",
+  ABP: "SET_PIECE",
+};
+
+/** Cualquier variante (acentos, guiones, castellano) → clave canónica de fase.
+ *  Desconocida → OFFENSIVE (la fase por defecto del editor). */
+export function normalizePhaseKey(raw: string): PhaseKey {
+  return FASES_ALIASES[claveNormalizada(raw)] ?? "OFFENSIVE";
+}
+
+/** La organización (fase) completa para una clave, o null si no existe */
+export function getPhaseOrganization(raw: string): {
+  phaseKey: PhaseKey;
+  label: string;
+} | null {
+  const key = normalizePhaseKey(raw);
+  return PHASE_ORGANIZATIONS.find((org) => org.phaseKey === key) ?? null;
+}
+
+/** Códigos canónicos de demarcación (las claves de POSITION_LABEL/POSITION_SHORT) */
+export type PositionCode =
+  | "GK"
+  | "CB"
+  | "LB"
+  | "RB"
+  | "LWB"
+  | "RWB"
+  | "PD"
+  | "PO"
+  | "CM"
+  | "AM"
+  | "LM"
+  | "RM"
+  | "LW"
+  | "RW"
+  | "SS"
+  | "CF";
+
+const POSICIONES_ALIASES: Record<string, PositionCode> = {
+  GK: "GK",
+  POR: "GK",
+  PORTERO: "GK",
+  CB: "CB",
+  DFC: "CB",
+  CENTRAL: "CB",
+  LB: "LB",
+  LTI: "LB",
+  LI: "LB",
+  RB: "RB",
+  LTD: "RB",
+  LD: "RB",
+  LWB: "LWB",
+  CI: "LWB",
+  CAR_I: "LWB",
+  RWB: "RWB",
+  CD: "RWB",
+  CAR_D: "RWB",
+  PD: "PD",
+  MCD: "PD",
+  PO: "PO",
+  CM: "CM",
+  MC: "CM",
+  AM: "AM",
+  MCO: "AM",
+  LM: "LM",
+  MI: "LM",
+  RM: "RM",
+  MD: "RM",
+  LW: "LW",
+  EI: "LW",
+  RW: "RW",
+  ED: "RW",
+  SS: "SS",
+  SD: "SS",
+  CF: "CF",
+  DC: "CF",
+};
+
+/** Cualquier variante de demarcación (castellano, inglés, abreviada) → código
+ *  canónico; desconocida → null (la importación la ignora con aviso). */
+export function normalizePositionCode(raw: string): PositionCode | null {
+  return POSICIONES_ALIASES[claveNormalizada(raw)] ?? null;
+}
+
+export type SubtareaPlana = {
+  id: string;
+  groupKey: string;
+  groupLabel: string;
+  name: string;
+};
+
+/** Catálogo PLANO de subtareas de una fase, derivado de la taxonomía real
+ *  (PLANIFICACION_METODOLOGICA): { id, groupKey/groupLabel (el grupo padre), name }. */
+export function getFlatSubtasksForPhase(raw: string): SubtareaPlana[] {
+  const nodoIdPorFase: Record<PhaseKey, string> = {
+    ACTIVATION: "activacion",
+    OFFENSIVE: "fase-ofensiva",
+    DEFENSIVE_TRANSITION: "transicion-defensiva",
+    DEFENSIVE: "fase-defensiva",
+    OFFENSIVE_TRANSITION: "transicion-ofensiva",
+    RONDOS: "rondos",
+    SSG: "ssg",
+    CONDITIONED_GAMES: "partidos-condicionados",
+    SET_PIECE: "abp",
+  };
+  const nodo = PLANIFICACION_METODOLOGICA.find(
+    (n) => n.id === nodoIdPorFase[normalizePhaseKey(raw)],
+  );
+  if (!nodo?.children) return [];
+  const flat: SubtareaPlana[] = [];
+  for (const grupo of nodo.children) {
+    if (grupo.children?.length) {
+      for (const st of grupo.children) {
+        flat.push({
+          id: st.id,
+          groupKey: grupo.id,
+          groupLabel: grupo.label,
+          name: st.label,
+        });
+      }
+    } else {
+      flat.push({
+        id: grupo.id,
+        groupKey: nodo.id,
+        groupLabel: nodo.label,
+        name: grupo.label,
+      });
+    }
+  }
+  return flat;
+}

@@ -13,6 +13,12 @@
 // 4ª: «poder guardar pizarras para utilizarlas en edición otras veces con
 // el nombre del partido, que lo lee de la app de partidos» (ver
 // qa-pizarra-guardadas.ts, que verifica a fondo el guardado).
+// 5ª: «los botones de guardar...etc no se ven correctamente y están dentro
+// del campo. Que se vean bien, hacer quizás el marco más grande para que
+// estén fuera pero lo justo. Que se puedan guardar varias pizarras por
+// partido. En el móvil iPhone cuando se pone a pantalla completa hay mucho
+// trozo negro al rededor. Se ve pequeña, que se vea todo lo grande de la
+// pantalla cuando se pasa a horizontal».
 // ----------------------------------------------------------------------------
 // Verifica: ① la página /dashboard/pizarra no tiene ni sesiones en directo ni
 // texto descriptivo ni selector de alineación ni volcar once ni fases ni
@@ -74,7 +80,7 @@ CHECK("sin Fases (Fase 1 / Fase 2 / Ocultar)", !/Fase|activeStep|setActiveStep/i
 CHECK("sin estilos ni grosores de flechas", !/ARROW|arrowStyle|grosores/i.test(pageCode));
 CHECK("sin formas geométricas", !/Círculo|Cuadrado|Rectángulo|BoardShape/i.test(pageCode));
 CHECK("sin bloque MATERIAL", !/MATERIAL|TRAINING_TOOLS|buildToolActors/i.test(pageCode));
-CHECK("la ÚNICA consulta es la lista de partidos (app de partidos) con su pizarra guardada", /db\.match\.findMany/.test(page) && /pizarraGuardada/.test(page) && !/player\.findMany|liveMatchEvaluation|\.task\.findMany|microcycle/i.test(pageCode));
+CHECK("la ÚNICA consulta es la lista de partidos (app de partidos) con TODAS sus pizarras guardadas", /db\.match\.findMany/.test(page) && /pizarrasGuardadas/.test(page) && !/player\.findMany|liveMatchEvaluation|\.task\.findMany|microcycle/i.test(pageCode));
 CHECK("monta <PizarraFisica> pasándole los partidos", /<PizarraFisica\s+partidos=\{partidos\}\s*\/>/.test(pageCode));
 CHECK("cabecera compacta (badge Herramienta activa)", /Herramienta activa/.test(pageCode));
 
@@ -85,8 +91,19 @@ CHECK("marco de aluminio (gradiente metálico)", fisica.includes("ALUMINIO") && 
 CHECK("solo campo COMPLETO — sin opción de medio campo", !/medio campo|half/i.test(fisicaCode));
 CHECK("proporción del tapiz 100/62 (una sola)", /aspect-\[100\/62\]/.test(fisica) && (fisica.match(/aspect-\[/g) ?? []).length === 1);
 CHECK("fondo verde mate con alternativa a blanco", /FONDO_VERDE/.test(fisica) && /FONDO_BLANCO/.test(fisica) && /setSuperficie/.test(fisica));
-CHECK("botón discreto de superficie (Contrast) en esquina", /data-esquina/.test(fisica) && /Contrast/.test(fisica));
+CHECK("botón de superficie (Contrast) en el RIEL del marco, fuera del campo", /data-esquina/.test(fisica) && /Contrast/.test(fisica) && !/left-2\.5 top-2\.5/.test(fisicaCode));
 CHECK("bandeja inferior fija dentro del marco", /BANDEJA/.test(fisica) && /Bandeja inferior fija/.test(fisica));
+
+// Riel superior (5ª vuelta): los botones viven en el aluminio, fuera del campo
+console.log("   — riel superior del marco (botones fuera del campo) —");
+CHECK("riel superior ANTES del tapiz (botones fuera del campo)", (() => {
+  const riel = fisica.indexOf("Riel superior del marco");
+  const tapiz = fisica.indexOf("ref={tapizRef}");
+  return riel >= 0 && tapiz > riel;
+})());
+CHECK("los 5 botones usan el estilo del riel (superficie, guardar, abrir, pantalla, reinicio)", (fisicaCode.match(/className=\{claseRiel\}/g) ?? []).length === 5);
+CHECK("el campo ya NO tiene botones de esquina absolutos encima", !/right-2\.5 top-2\.5/.test(fisicaCode) && !/left-2\.5 top-2\.5/.test(fisicaCode));
+CHECK("iconos del riel de 16 px (visibles, «que se vean bien»)", /<Save className="h-4 w-4" \/>/.test(fisica) && /<FolderOpen className="h-4 w-4" \/>/.test(fisica));
 
 // Imanes: inspección REAL del módulo (import ejecutable con bun)
 console.log("   — inventario de imanes (import real del módulo) —");
@@ -179,18 +196,23 @@ CHECK("dos chips (roja/azul) arman el color al activar la herramienta", /\(\["ri
 CHECK("fichas alcanzables al toque SOLO en el modo fichas", /modo === "mano" \|\| \(modo === "fichas" && m\.tipo === "jugador"\)/.test(fisica));
 CHECK("el reinicio devuelve la pizarra completa (25 imanes)", /setImanes\(IMANES_INICIALES\)/.test(fisica));
 
-// ─────────── ③·4 PANTALLA COMPLETA (3ª vuelta) ───────────
-console.log("\n③·4 — Botón de toda pantalla");
+// ─────────── ③·4 PANTALLA COMPLETA (3ª vuelta + 5ª vuelta) ───────────
+console.log("\n③·4 — Botón de toda pantalla (y llena la pantalla entera)");
 CHECK("usa la API nativa de pantalla completa", /requestFullscreen/.test(fisica) && /exitFullscreen/.test(fisica));
 CHECK("con reserva para Safari (webkit) y móviles sin API", /webkitRequestFullscreen/.test(fisica) && /webkitExitFullscreen/.test(fisica));
 CHECK("se re-sincroniza si se sale con ESC (fullscreenchange)", /fullscreenchange/.test(fisica) && (fisicaCode.match(/setTodaPantalla\(false\)/g) ?? []).length >= 2);
-CHECK("botón discreto en la esquina del marco (Maximize/Minimize)", /Maximize2/.test(fisicaCode) && /Minimize2/.test(fisicaCode) && /onClick=\{alternarPantallaCompleta\}/.test(fisicaCode));
+CHECK("botón en el riel del marco (Maximize/Minimize)", /Maximize2/.test(fisicaCode) && /Minimize2/.test(fisicaCode) && /onClick=\{alternarPantallaCompleta\}/.test(fisicaCode));
 CHECK("el botón es data-esquina (no arranca gestos del tapiz)", (() => {
   const btn = fisicaCode.indexOf("onClick={alternarPantallaCompleta}");
   return btn > -1 && fisicaCode.slice(Math.max(0, btn - 300), btn).includes("data-esquina");
 })());
-CHECK("6 botones data-esquina (✕ de trazo, superficie, GUARDAR, ABRIR, pantalla y reinicio)", (fisicaCode.match(/data-esquina(?!\])/g) ?? []).length === 6);
-CHECK("a toda pantalla el tablero se expande a todo el viewport, grande y centrado", /fixed inset-0 z-\[90\] flex/.test(fisica) && /m-auto/.test(fisica) && /calc\(\(100dvh - 150px\) \* 1\.6129\)/.test(fisica));
+CHECK("6 botones data-esquina (✕ de trazo + 5 del riel)", (fisicaCode.match(/data-esquina(?!\])/g) ?? []).length === 6);
+CHECK("a toda pantalla OCUPA todo el viewport (fijo, columna, sin scroll)", /fixed inset-0 z-\[90\] flex flex-col select-none overflow-hidden/.test(fisica));
+CHECK("sin tablero de proporción fija centrado (se acabó el tablero pequeño con negro alrededor)", !/calc\(\(100dvh - 150px\) \* 1\.6129\)/.test(fisica) && !/m-auto/.test(fisicaCode));
+CHECK("respeta las safe areas del iPhone (env(safe-area-inset-*))", (fisica.match(/env\(safe-area-inset-/g) ?? []).length === 4);
+CHECK("el marco es columna flexible que LLENA el viewport", /flex min-h-0 w-full flex-1 flex-col/.test(fisica));
+CHECK("el CAMPO se estira hasta llenar el hueco (h-full, sin aspect fijo a toda pantalla)", /todaPantalla \? "relative h-full w-full" : "relative aspect-\[100\/62\] w-full"/.test(fisica));
+CHECK("el hueco del campo es flexible (min-h-0 flex-1) y la bandeja conserva su tamaño (flex-none)", /min-h-0 flex-1 overflow-hidden/.test(fisica) && /flex flex-none flex-wrap/.test(fisica));
 
 // ───────────────────── ④ MODOS E INTERACCIÓN ─────────────────────
 console.log("\n④ Modos — mano por defecto, herramientas que bloquean el arrastre");

@@ -51,14 +51,30 @@
 //   · Soporte táctil total: touch-action none + Pointer Events.
 //   · GUARDAR Y ABRIR PIZARRAS (4ª vuelta): «poder guardar pizarras para
 //     utilizarlas en edición otras veces con el nombre del partido, que lo
-//     lee de la app de partidos». Dos iconos discretos en la esquina del
-//     marco abren sendas tarjetas: GUARDAR elige el partido y la pizarra
-//     se archiva con SU nombre (leído de la app de partidos; volver a
-//     guardar sobre el mismo partido la REEMPLAZA, con confirmación de
-//     dos toques); ABRIR lista las pizarras guardadas para recuperarlas
+//     lee de la app de partidos». Dos iconos discretos del marco abren
+//     sendas tarjetas: GUARDAR elige el partido y la pizarra se archiva con
+//     SU nombre; ABRIR lista las pizarras guardadas para recuperarlas
 //     EDITABLES — fichas, tinta, flechas y círculos exactamente como
 //     quedaron — o tirarlas a la basura (también con confirmación).
 //     Cada acción se confirma con un aviso discreto que no roba toques.
+//   · LOS BOTONES VIVEN FUERA DEL CAMPO (5ª vuelta): «los botones de guardar
+//     etc. no se ven bien y están dentro del campo — que se vean bien, hacer
+//     el marco más grande para que estén fuera pero lo justo». El marco de
+//     aluminio estrena un RIEL SUPERIOR (como la bandeja de lápices de una
+//     pizarra real): superficie a la izquierda; guardar, abrir, toda pantalla
+//     y reinicio a la derecha — el campo queda LIMPIO, sin nada encima.
+//   · VARIAS PIZARRAS POR PARTIDO (5ª vuelta): «que se puedan guardar varias
+//     pizarras por partido». En la tarjeta de guardar, cada partido muestra
+//     sus pizarras ya guardadas como CHIPS (tocar uno dos veces REEMPLAZA
+//     esa pizarra) y el chip principal GUARDA UNA NUEVA — el servidor numera
+//     («vs Levante UD · 2», «· 3»…). La tarjeta de abrir lista TODAS, lo más
+//     reciente primero.
+//   · TODA PANTALLA QUE LLENA LA PANTALLA (5ª vuelta): «en el móvil iPhone
+//     hay mucho trozo negro alrededor, se ve pequeña — que se vea todo lo
+//     grande de la pantalla cuando se pasa a horizontal». Fuera el tablero
+//     de proporción fija centrado: ahora el tablero OCUPA TODO el viewport
+//     (safe areas del iPhone incluidas) y el CAMPO se estira hasta llenarlo;
+//     en horizontal el campo llena la pantalla de lado a lado.
 // ============================================================================
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -197,16 +213,22 @@ const PENTAGONOS_BORDE: Array<[number, number, number]> = Array.from(
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
-// Un partido de la app de partidos, con su pizarra guardada si la tiene.
-// El nombre de cada pizarra guardada ES el de su partido (lo lee la página
-// de la app de partidos y llega aquí listo).
+// Un partido de la app de partidos, con TODAS sus pizarras guardadas (5ª
+// vuelta: «varias pizarras por partido»). El nombre de cada pizarra ES el de
+// su partido — la página lo lee de la app de partidos y el servidor NUMERA
+// las siguientes del mismo partido («vs Levante UD · 2»).
+export type PizarraDePartido = {
+  id: string;
+  nombre: string; // el nombre ARCHIVADO (partido, o partido numerado)
+  el: string; // «21 dic · 20:48» — última vez que se guardó
+  iso: string; // ISO de esa fecha, para ordenar «Abrir» (reciente primero)
+};
 export type PartidoPizarra = {
   id: string;
   nombre: string; // «vs Levante UD»
   fecha: string; // «lun 29 dic · 18:00h»
   competencia: string | null;
-  guardadaId: string | null;
-  guardadaEl: string | null; // «20 dic · 18:14»
+  guardadas: PizarraDePartido[];
 };
 
 // ---------- superficies ----------
@@ -565,12 +587,13 @@ export function PizarraFisica({
   }, [superficie, imanes, figuras]);
 
   const guardarEn = useCallback(
-    async (partido: PartidoPizarra) => {
+    async (partido: PartidoPizarra, reemplazarId?: string) => {
       setGuardandoId(partido.id);
       try {
         const res = await guardarPizarra({
           matchId: partido.id,
           estado: construirEstado(),
+          reemplazarId,
         });
         if (res.ok) {
           cerrarPanel();
@@ -824,40 +847,122 @@ export function PizarraFisica({
 
   const lineaCampo = superficie === "verde" ? "rgba(255,255,255,0.78)" : "rgba(35,35,35,0.5)";
 
+  // Botones del riel superior: sobre el aluminio, oscuros y claros (5ª
+  // vuelta) — h-7, icono de 16 px, sin fondo salvo el hover.
+  const claseRiel =
+    "flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 transition hover:bg-black/10 active:bg-black/20";
+
   return (
     <div
       ref={envoltorioRef}
       className={
         todaPantalla
-          ? "fixed inset-0 z-[90] flex select-none overflow-y-auto p-2.5"
+          ? "fixed inset-0 z-[90] flex flex-col select-none overflow-hidden"
           : "mx-auto w-full select-none"
       }
       style={
         todaPantalla
-          ? { background: "#191d23" }
-          : { width: "min(100%, calc((100dvh - 260px) * 1.6129))" }
+          ? {
+              // Pared oscura SOLO en los milímetros de margen y safe area:
+              // el tablero llena el viewport (iPhone horizontal incluido).
+              background: "#191d23",
+              padding:
+                "calc(5px + env(safe-area-inset-top)) calc(5px + env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) calc(5px + env(safe-area-inset-left))",
+            }
+          : { width: "min(100%, calc((100dvh - 310px) * 1.6129))" }
       }
     >
-      {/* Marco de aluminio fino (a toda pantalla: centrado y más grande) */}
+      {/* Marco de aluminio fino — a toda pantalla LLENA el viewport (columna:
+          riel + campo flexible + bandeja) y el campo se estira hasta ocuparlo
+          todo: nada de tablero pequeño con negro alrededor. */}
       <div
-        className={`rounded-[26px] p-[11px] ${todaPantalla ? "m-auto" : ""}`}
+        className={
+          todaPantalla
+            ? "flex min-h-0 w-full flex-1 flex-col rounded-[20px] p-[10px]"
+            : "rounded-[26px] p-[11px]"
+        }
         style={{
           background: ALUMINIO,
           boxShadow:
             "0 24px 48px -20px rgba(15,23,42,0.55), 0 4px 10px rgba(15,23,42,0.18)",
-          ...(todaPantalla
-            ? { width: "min(100%, calc((100dvh - 150px) * 1.6129))" }
-            : {}),
         }}
       >
-        {/* Tapiz: SOLO campo completo */}
+        {/* Riel superior del marco (5ª vuelta): los botones viven FUERA del
+            campo, en el aluminio, «pero lo justo» — como la regleta de una
+            pizarra real. El campo queda LIMPIO, sin ningún botón encima. */}
+        <div className="mb-2 flex flex-none items-center justify-between gap-2 px-1">
+          <button
+            data-esquina
+            type="button"
+            onClick={() => setSuperficie((s) => (s === "verde" ? "blanca" : "verde"))}
+            title={
+              superficie === "verde"
+                ? "Cambiar a pizarra blanca"
+                : "Cambiar a pizarra verde"
+            }
+            className={claseRiel}
+          >
+            <Contrast className="h-4 w-4" />
+          </button>
+
+          <div className="flex items-center gap-1">
+            <button
+              data-esquina
+              type="button"
+              onClick={() => setPanel("guardar")}
+              title="Guardar pizarra — elige el partido; el nombre sale de la app de partidos"
+              className={claseRiel}
+            >
+              <Save className="h-4 w-4" />
+            </button>
+            <button
+              data-esquina
+              type="button"
+              onClick={() => setPanel("abrir")}
+              title="Abrir una pizarra guardada para seguir editándola"
+              className={claseRiel}
+            >
+              <FolderOpen className="h-4 w-4" />
+            </button>
+            <button
+              data-esquina
+              type="button"
+              onClick={alternarPantallaCompleta}
+              title={todaPantalla ? "Salir de pantalla completa" : "Pizarra a toda pantalla"}
+              className={claseRiel}
+            >
+              {todaPantalla ? (
+                <Minimize2 className="h-4 w-4" />
+              ) : (
+                <Maximize2 className="h-4 w-4" />
+              )}
+            </button>
+            <button
+              data-esquina
+              type="button"
+              onClick={resetTotal}
+              title="Reiniciar: formación inicial, sin tinta ni trazos"
+              className={claseRiel}
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Tapiz: SOLO campo completo — a toda pantalla, estirado hasta llenar
+            el hueco entre el riel y la bandeja (las líneas del campo ya se
+            pintan con preserveAspectRatio none, así que estiran como tinta). */}
         <div
-          className="overflow-hidden rounded-[10px]"
+          className={
+            todaPantalla
+              ? "min-h-0 flex-1 overflow-hidden rounded-[10px]"
+              : "overflow-hidden rounded-[10px]"
+          }
           style={{ boxShadow: "0 1px 0 rgba(255,255,255,0.6)" }}
         >
           <div
             ref={tapizRef}
-            className="relative aspect-[100/62] w-full"
+            className={todaPantalla ? "relative h-full w-full" : "relative aspect-[100/62] w-full"}
             style={{
               background: superficie === "verde" ? FONDO_VERDE : FONDO_BLANCO,
               boxShadow:
@@ -1029,74 +1134,13 @@ export function PizarraFisica({
                 </div>
               );
             })}
-
-            {/* Esquina superior derecha: guardar, abrir, toda pantalla y reinicio */}
-            <div className="absolute right-2.5 top-2.5 z-30 flex items-center gap-1.5">
-              <button
-                data-esquina
-                type="button"
-                onClick={() => setPanel("guardar")}
-                title="Guardar pizarra — elige el partido; el nombre sale de la app de partidos"
-                className="rounded-full p-1.5 text-white/90 transition hover:bg-black/45"
-                style={{ background: "rgba(0,0,0,0.24)", backdropFilter: "blur(2px)" }}
-              >
-                <Save className="h-3.5 w-3.5" />
-              </button>
-              <button
-                data-esquina
-                type="button"
-                onClick={() => setPanel("abrir")}
-                title="Abrir una pizarra guardada para seguir editándola"
-                className="rounded-full p-1.5 text-white/90 transition hover:bg-black/45"
-                style={{ background: "rgba(0,0,0,0.24)", backdropFilter: "blur(2px)" }}
-              >
-                <FolderOpen className="h-3.5 w-3.5" />
-              </button>
-              <button
-                data-esquina
-                type="button"
-                onClick={alternarPantallaCompleta}
-                title={todaPantalla ? "Salir de pantalla completa" : "Pizarra a toda pantalla"}
-                className="rounded-full p-1.5 text-white/90 transition hover:bg-black/45"
-                style={{ background: "rgba(0,0,0,0.24)", backdropFilter: "blur(2px)" }}
-              >
-                {todaPantalla ? (
-                  <Minimize2 className="h-3.5 w-3.5" />
-                ) : (
-                  <Maximize2 className="h-3.5 w-3.5" />
-                )}
-              </button>
-              <button
-                data-esquina
-                type="button"
-                onClick={resetTotal}
-                title="Reiniciar: formación inicial, sin tinta ni trazos"
-                className="rounded-full p-1.5 text-white/90 transition hover:bg-black/45"
-                style={{ background: "rgba(0,0,0,0.24)", backdropFilter: "blur(2px)" }}
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-              </button>
-            </div>
-            <button
-              data-esquina
-              type="button"
-              onClick={() => setSuperficie((s) => (s === "verde" ? "blanca" : "verde"))}
-              title={
-                superficie === "verde"
-                  ? "Cambiar a pizarra blanca"
-                  : "Cambiar a pizarra verde"
-              }
-              className="absolute left-2.5 top-2.5 z-30 rounded-full p-1.5 text-white/90 transition hover:bg-black/45"
-              style={{ background: "rgba(0,0,0,0.24)", backdropFilter: "blur(2px)" }}
-            >
-              <Contrast className="h-3.5 w-3.5" />
-            </button>
           </div>
         </div>
 
-        {/* Bandeja inferior fija de herramientas */}
+        {/* Bandeja inferior fija de herramientas (flex-none: a toda pantalla
+            el campo flexible manda y la bandeja conserva su tamaño justo) */}
         <div
-          className="mt-[10px] flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[12px] px-3 py-2"
+          className="mt-[10px] flex flex-none flex-wrap items-center gap-x-2 gap-y-1 rounded-[12px] px-3 py-2"
           style={{
             background: BANDEJA,
             boxShadow:
@@ -1310,8 +1354,9 @@ export function PizarraFisica({
               {panel === "guardar" ? (
                 <>
                   <p className="px-1 pb-2 text-[11px] text-[#6c8070]">
-                    La pizarra se archiva con el nombre del partido. Si ya tenía
-                    una, el segundo toque la REEMPLAZA.
+                    La pizarra se archiva con el nombre del partido. Un partido
+                    puede acumular VARIAS: «Guardar nueva» añade otra, y cada
+                    pizarra ya guardada se REEMPLAZA con dos toques sobre su chip.
                   </p>
                   {partidos.length === 0 && (
                     <p className="rounded-xl border border-dashed border-slate-300 px-3 py-5 text-center text-xs text-slate-500">
@@ -1320,74 +1365,84 @@ export function PizarraFisica({
                     </p>
                   )}
                   {partidos.map((p) => {
-                    const yaGuardada = p.guardadaId != null;
-                    const confirmar = yaGuardada && reemplazoId === p.id;
                     const enCurso = guardandoId === p.id;
                     return (
-                      <button
+                      <div
                         key={p.id}
-                        type="button"
-                        disabled={guardandoId != null}
-                        onClick={() =>
-                          yaGuardada && !confirmar ? setReemplazoId(p.id) : void guardarEn(p)
-                        }
-                        title={
-                          yaGuardada
-                            ? confirmar
-                              ? "Segundo toque: REEMPLAZA la pizarra guardada de este partido"
-                              : "Este partido ya tiene pizarra — toca para reemplazarla"
-                            : `Guardar la pizarra como «${p.nombre}»`
-                        }
-                        className={`mb-1.5 flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition ${
-                          confirmar
-                            ? "border-amber-400 bg-amber-50"
-                            : "border-slate-200 bg-white hover:border-brand-600/50 hover:bg-brand-600/5"
-                        } ${enCurso ? "opacity-60" : ""}`}
+                        className={`mb-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 transition ${
+                          enCurso ? "opacity-60" : ""
+                        }`}
                       >
-                        <span className="min-w-0">
-                          <span className="block truncate text-[13px] font-bold text-peel">
-                            {p.nombre}
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="min-w-0">
+                            <span className="block truncate text-[13px] font-bold text-peel">
+                              {p.nombre}
+                            </span>
+                            <span className="block truncate text-[10px] text-[#6c8070]">
+                              {p.fecha}
+                              {p.competencia ? ` · ${p.competencia}` : ""}
+                            </span>
                           </span>
-                          <span className="block truncate text-[10px] text-[#6c8070]">
-                            {p.fecha}
-                            {p.competencia ? ` · ${p.competencia}` : ""}
-                          </span>
-                        </span>
-                        <span
-                          className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-black uppercase tracking-wide ${
-                            enCurso
-                              ? "border-slate-300 bg-slate-100 text-slate-500"
-                              : confirmar
-                                ? "animate-pulse border-amber-400 bg-amber-100 text-amber-700"
-                                : yaGuardada
-                                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700"
-                                  : "border-brand-600/50 bg-brand-600/10 text-brand-600"
-                          }`}
-                        >
-                          {enCurso
-                            ? "Guardando…"
-                            : confirmar
-                              ? "¿Reemplazar?"
-                              : yaGuardada
-                                ? `Guardada · ${p.guardadaEl ?? ""}`
-                                : "Guardar aquí"}
-                        </span>
-                      </button>
+                          <button
+                            type="button"
+                            disabled={guardandoId != null}
+                            onClick={() => void guardarEn(p)}
+                            title={`Guardar una pizarra NUEVA como «${p.nombre}»`}
+                            className={`shrink-0 rounded-full border px-2.5 py-1 text-[9px] font-black uppercase tracking-wide transition ${
+                              enCurso
+                                ? "border-slate-300 bg-slate-100 text-slate-500"
+                                : "border-brand-600/50 bg-brand-600/10 text-brand-600 hover:bg-brand-600/20"
+                            }`}
+                          >
+                            {enCurso ? "Guardando…" : "Guardar nueva"}
+                          </button>
+                        </div>
+                        {p.guardadas.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2">
+                            {p.guardadas.map((g) => {
+                              const confirmar = reemplazoId === g.id;
+                              return (
+                                <button
+                                  key={g.id}
+                                  type="button"
+                                  disabled={guardandoId != null}
+                                  onClick={() =>
+                                    confirmar ? void guardarEn(p, g.id) : setReemplazoId(g.id)
+                                  }
+                                  title={
+                                    confirmar
+                                      ? "Segundo toque: REEMPLAZA esta pizarra guardada"
+                                      : `Este partido ya tiene esta pizarra — dos toques la reemplazan`
+                                  }
+                                  className={`rounded-full border px-2 py-1 text-[9px] font-black uppercase tracking-wide transition ${
+                                    confirmar
+                                      ? "animate-pulse border-amber-400 bg-amber-100 text-amber-700"
+                                      : "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20"
+                                  }`}
+                                >
+                                  {confirmar ? "¿Reemplazar?" : `Reemplazar «${g.el}»`}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
                     );
                   })}
                 </>
               ) : (
                 <>
-                  {partidos.filter((p) => p.guardadaId).length === 0 && (
+                  {partidos.every((p) => p.guardadas.length === 0) && (
                     <p className="rounded-xl border border-dashed border-slate-300 px-3 py-5 text-center text-xs text-slate-500">
                       Aún no hay pizarras guardadas. Dibuja tu plan y guárdalo
                       con el icono de guardar.
                     </p>
                   )}
                   {partidos
-                    .filter((p) => p.guardadaId)
-                    .map((p) => {
-                      const id = p.guardadaId!;
+                    .flatMap((p) => p.guardadas.map((g) => ({ partido: p, guardada: g })))
+                    .sort((a, b) => b.guardada.iso.localeCompare(a.guardada.iso))
+                    .map(({ partido: p, guardada: g }) => {
+                      const id = g.id;
                       const enCurso = abriendoId === id;
                       const borrando = borradoId === id;
                       return (
@@ -1400,21 +1455,21 @@ export function PizarraFisica({
                           <button
                             type="button"
                             disabled={abriendoId != null}
-                            onClick={() => void abrir(id, p.nombre)}
-                            title={`Abrir «${p.nombre}» para seguir editándola`}
+                            onClick={() => void abrir(id, g.nombre)}
+                            title={`Abrir «${g.nombre}» para seguir editándola`}
                             className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left transition hover:border-brand-600/50 hover:bg-brand-600/5"
                           >
                             <span className="block truncate text-[13px] font-bold text-peel">
-                              {p.nombre}
+                              {g.nombre}
                             </span>
                             <span className="block truncate text-[10px] text-[#6c8070]">
-                              Guardada · {p.guardadaEl ?? ""}
+                              Guardada · {g.el}
                             </span>
                           </button>
                           <button
                             type="button"
                             onClick={() =>
-                              borrando ? void quitar(id, p.nombre) : setBorradoId(id)
+                              borrando ? void quitar(id, g.nombre) : setBorradoId(id)
                             }
                             title={
                               borrando

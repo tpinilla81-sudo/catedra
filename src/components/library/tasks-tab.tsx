@@ -1,293 +1,257 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Copy, Edit3, Film, X } from "lucide-react";
+import { ORIGIN_META } from "@/lib/taxonomy";
+import { taskTipoMeta } from "@/lib/task-taxonomy";
+import { fieldZoneLabel } from "@/lib/field-zone";
+import { seleccionarAnimacion } from "@/lib/animaciones-ejercicio";
+import { PizarraAnimada } from "@/components/library/pizarra-animada";
+import { TaskLeftPanel } from "@/components/library/task-left-panel";
+import { TasksTree, type TreeCreatePreset } from "@/components/library/tasks-tree";
+import { saveTask } from "@/app/dashboard/library/actions";
+import type { LibraryData, TaskCard } from "@/components/library/types";
 import {
-  PHASE_ORGANIZATIONS,
-  POSITION_SHORT,
-  getPhaseOrganization,
-  normalizePhaseKey,
-  type PositionCode,
-} from "@/lib/taxonomy";
-import type { ExtractedTaskDraft } from "@/lib/task-pdf-import";
-import { PdfTaskImportModal } from "@/components/tasks/pdf-task-import-modal";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 
-export interface LibraryTaskItem {
-  id: string;
-  title: string;
-  objective?: string | null;
-  description?: string | null;
-  phase?: string | null;
-  subtaskId?: string | null;
-  durationMin?: number | null;
-  playersCount?: number | null;
-  spaceDimensions?: string | null;
-  positions?: string[] | null;
-  sourceFileName?: string | null;
-  sourcePage?: number | null;
-  createdAt?: string;
-}
+export function TaskDetailSheet({
+  task,
+  canWrite,
+  platform = false,
+  onClose,
+  onEdit,
+}: {
+  task: TaskCard | null;
+  canWrite: boolean;
+  platform?: boolean;
+  onClose: () => void;
+  onEdit: (task: TaskCard) => void;
+}) {
+  const { toast } = useToast();
+  const router = useRouter();
+  const [copying, startCopyTransition] = useTransition();
 
-interface TasksTabProps {
-  initialTasks?: LibraryTaskItem[];
-  onEditTask?: (task: LibraryTaskItem) => void;
-}
-
-interface CommitResponse {
-  ok?: boolean;
-  error?: string;
-  createdCount?: number;
-  skippedCount?: number;
-  skippedDuplicates?: Array<{ title: string; reason: string }>;
-}
-
-export function TasksTab({ initialTasks = [], onEditTask }: TasksTabProps) {
-  const [tasks, setTasks] = useState<LibraryTaskItem[]>(initialTasks);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [importNotice, setImportNotice] = useState<string | null>(null);
-  const [phaseFilter, setPhaseFilter] = useState<string>("ALL");
-  const [search, setSearch] = useState("");
-  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-
-  const fetchTasks = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/tasks", { cache: "no-store" });
-      if (!res.ok) {
-        if (res.status === 404) return;
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error || "No se pudo cargar la biblioteca de tareas");
-      }
-      const data = (await res.json()) as {
-        tasks?: LibraryTaskItem[];
-        items?: LibraryTaskItem[];
-      };
-      const nextList = data.tasks ?? data.items;
-      if (Array.isArray(nextList)) {
-        setTasks(nextList);
-      }
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Error cargando las tareas",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (initialTasks.length === 0) {
-      void fetchTasks();
-    }
-  }, [fetchTasks, initialTasks.length]);
-
-  const filteredTasks = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return tasks.filter((task) => {
-      const normalizedPhase = normalizePhaseKey(task.phase || "OFFENSIVE");
-      if (phaseFilter !== "ALL" && normalizedPhase !== phaseFilter) {
-        return false;
-      }
-      if (!query) return true;
-      const haystack = [
-        task.title,
-        task.objective ?? "",
-        task.description ?? "",
-        task.sourceFileName ?? "",
-      ]
-        .join(" ")
-        .toLowerCase();
-      return haystack.includes(query);
-    });
-  }, [tasks, phaseFilter, search]);
-
-  const handleConfirmPdfSave = useCallback(
-    async (payload: {
-      fileName: string;
-      fileHash: string;
-      tasks: ExtractedTaskDraft[];
-    }) => {
-      setError(null);
-      setImportNotice(null);
-
-      const res = await fetch("/api/tasks/import-pdf/commit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      const data = (await res.json()) as CommitResponse;
-      if (!res.ok || !data.ok) {
-        throw new Error(
-          data.error || "No se pudieron guardar las tareas importadas",
-        );
-      }
-
-      const createdCount = data.createdCount ?? 0;
-      const skippedCount = data.skippedCount ?? 0;
-      const skippedSummary =
-        data.skippedDuplicates && data.skippedDuplicates.length > 0
-          ? ` (${data.skippedDuplicates.map((d) => d.title).join(", ")})`
-          : "";
-
-      setImportNotice(
-        `Importación completada desde "${payload.fileName}": ${createdCount} guardada(s), ${skippedCount} omitida(s) por duplicado${skippedSummary}.`,
-      );
-
-      await fetchTasks();
-    },
-    [fetchTasks],
+  const anim = useMemo(
+    () => (task ? task.animationData ?? seleccionarAnimacion(task) : null),
+    [task],
   );
 
+  if (!task) return null;
+
+  const isCathedralTask = task.clubId === null;
+  const origin = isCathedralTask ? ORIGIN_META.cathedral : ORIGIN_META.club;
+  const tipoMeta = taskTipoMeta(task.family);
+
+  const handleCopyToClub = () => {
+    if (!canWrite) return;
+
+    const payload = {
+      title: `${task.title} (Copia)`,
+      objective: task.objective,
+      workComments: task.workComments ?? "",
+      phases: task.phases,
+      family: task.family,
+      subTareaId: task.subTareaId ?? null,
+      nivel3Ids: task.nivel3Ids ?? [],
+      spaceLengthM: task.spaceLengthM ?? null,
+      spaceWidthM: task.spaceWidthM ?? null,
+      spaceNote: task.spaceNote ?? null,
+      videoUrl: task.videoUrl ?? null,
+      playersMin: task.playersMin,
+      playersMax: task.playersMax ?? null,
+      durationMin: task.durationMin,
+      repetitions: task.repetitions ?? null,
+      intensity: task.intensity,
+      definicionTrabajo: task.definicionTrabajo ?? "",
+      etapasFormacion: task.etapasFormacion ?? [],
+      rulesOfProvocation: task.rulesOfProvocation ?? [],
+      coachingPoints: task.coachingPoints ?? [],
+      equipment: task.equipment ?? [],
+      materials: task.materials ?? [],
+      fieldZoneLabel: task.fieldZoneLabel ?? null,
+      diagramUrl: task.diagramUrl ?? null,
+      animationData: task.animationData ?? anim ?? null,
+      recipes: (task.recipes ?? []).map((r) => ({
+        subPrincipleId: r.subPrincipleId,
+        relevance: r.relevance,
+        usageNote: r.usageNote ?? "",
+      })),
+      scope: "club",
+    };
+
+    startCopyTransition(async () => {
+      const res = await saveTask(payload as never);
+      if (res.ok) {
+        toast({
+          title: isCathedralTask ? "Copiada a Mi club" : "Tarea duplicada",
+          description: payload.title,
+          duration: 2400,
+        });
+        router.refresh();
+        onClose();
+      } else {
+        toast({
+          title: "No se pudo copiar",
+          description: res.error ?? "Inténtalo de nuevo.",
+          duration: 4000,
+        });
+      }
+    });
+  };
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-        <div>
-          <h3 className="text-base font-semibold text-slate-100">
-            Biblioteca de tareas
-          </h3>
-          <p className="text-xs text-slate-400">
-            {filteredTasks.length} de {tasks.length} tareas visibles
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar tarea o PDF..."
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
-          />
-
-          <select
-            value={phaseFilter}
-            onChange={(e) => setPhaseFilter(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
-          >
-            <option value="ALL">Todas las fases</option>
-            {PHASE_ORGANIZATIONS.map((org) => (
-              <option key={org.phaseKey} value={org.phaseKey}>
-                {org.label}
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="button"
-            onClick={() => setIsImportModalOpen(true)}
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
-          >
-            Importar PDF
-          </button>
-        </div>
-      </div>
-
-      {importNotice && (
-        <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-200">
-          {importNotice}
-        </div>
-      )}
-
-      {error && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-950/40 px-4 py-3 text-sm text-rose-200">
-          {error}
-        </div>
-      )}
-
-      {loading && tasks.length === 0 ? (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-8 text-center text-sm text-slate-400">
-          Cargando biblioteca de tareas...
-        </div>
-      ) : filteredTasks.length === 0 ? (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-8 text-center text-sm text-slate-400">
-          No hay tareas que coincidan con el filtro actual. Pulsa{" "}
-          <strong>Importar PDF</strong> para añadir tus fichas existentes.
-        </div>
-      ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {filteredTasks.map((task) => {
-            const phaseOrg = getPhaseOrganization(task.phase || "OFFENSIVE");
-            const positions = Array.isArray(task.positions)
-              ? task.positions
-              : [];
-
-            return (
-              <div
-                key={task.id}
-                className="flex flex-col justify-between rounded-xl border border-slate-800 bg-slate-900/60 p-4"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <h4 className="text-sm font-semibold text-slate-100">
-                      {task.title}
-                    </h4>
-                    <span className="shrink-0 rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[11px] text-sky-300">
-                      {phaseOrg?.label ?? normalizePhaseKey(task.phase || "OFFENSIVE")}
-                    </span>
-                  </div>
-
-                  {task.objective && (
-                    <p className="line-clamp-2 text-xs text-slate-300">
-                      {task.objective}
-                    </p>
-                  )}
-
-                  <div className="flex flex-wrap gap-2 text-[11px] text-slate-400">
-                    {task.durationMin ? <span>{task.durationMin} min</span> : null}
-                    {task.playersCount ? (
-                      <span>{task.playersCount} jug.</span>
-                    ) : null}
-                    {task.spaceDimensions ? (
-                      <span>{task.spaceDimensions}</span>
-                    ) : null}
-                    {task.sourceFileName ? (
-                      <span className="truncate max-w-[180px]">
-                        PDF: {task.sourceFileName}
-                        {task.sourcePage ? ` (p.${task.sourcePage})` : ""}
-                      </span>
-                    ) : null}
-                  </div>
-
-                  {positions.length > 0 && (
-                    <div className="flex flex-wrap gap-1 pt-1">
-                      {positions.map((rawCode) => {
-                        const code = rawCode as PositionCode;
-                        return (
-                          <span
-                            key={`${task.id}-${rawCode}`}
-                            className="rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[10px] text-slate-300"
-                          >
-                            {POSITION_SHORT[code] ?? rawCode}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {onEditTask && (
-                  <div className="mt-4 flex justify-end border-t border-slate-800/80 pt-3">
-                    <button
-                      type="button"
-                      onClick={() => onEditTask(task)}
-                      className="rounded-md border border-slate-700 px-3 py-1 text-xs text-slate-200 hover:bg-slate-800"
-                    >
-                      Editar en TaskEditor
-                    </button>
-                  </div>
+    <Sheet open={Boolean(task)} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent
+        side="bottom"
+        className="bg-[#fcfaf3] border-[#e3dec8] rounded-t-3xl max-h-[92vh] overflow-y-auto px-4 sm:px-6 pb-8 pt-4"
+      >
+        <SheetHeader className="text-left pb-3 border-b border-[#e3dec8]">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                <span
+                  className={`rounded-lg border px-2 py-0.5 text-[10px] font-black ${origin.chip}`}
+                  title={origin.hint}
+                >
+                  {origin.label}
+                </span>
+                {tipoMeta && (
+                  <span className="rounded-lg border border-[#dcd6be] bg-white px-2 py-0.5 text-[10px] font-bold text-[#2a4630]">
+                    {tipoMeta.emoji} {tipoMeta.name}
+                  </span>
                 )}
               </div>
-            );
-          })}
-        </div>
-      )}
+              <SheetTitle className="text-lg sm:text-xl font-black text-peel leading-snug">
+                {task.title}
+              </SheetTitle>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar ficha"
+              className="rounded-xl border border-[#e3dec8] bg-white p-2 text-[#5d7263] hover:text-peel"
+            >
+              <X className="w-4 h-4" aria-hidden />
+            </button>
+          </div>
+          <SheetDescription className="sr-only">Ficha de tarea metodológica</SheetDescription>
+        </SheetHeader>
 
-      <PdfTaskImportModal
-        open={isImportModalOpen}
-        onClose={() => setIsImportModalOpen(false)}
-        onConfirmSave={handleConfirmPdfSave}
+        <div className="mt-4 space-y-4 max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div className="lg:col-span-5">
+              <TaskLeftPanel task={task} />
+            </div>
+
+            <div className="lg:col-span-7">
+              {anim && (
+                <div className="rounded-2xl border border-[#e3dec8] bg-white p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-black uppercase tracking-widest text-[#4b6050] inline-flex items-center gap-1.5">
+                      <Film className="w-3.5 h-3.5 text-brand-600" aria-hidden />
+                      Pizarra y escenificación
+                    </p>
+                    {task.fieldZoneLabel && (
+                      <span className="rounded-md bg-cream px-2 py-0.5 text-[10px] font-bold text-[#3d5844]">
+                        {fieldZoneLabel(task.fieldZoneLabel)}
+                      </span>
+                    )}
+                  </div>
+                  <PizarraAnimada
+                    animacion={anim}
+                    variante="detalle"
+                    equipment={task.equipment}
+                    taskId={task.id}
+                    zoneLabel={task.fieldZoneLabel}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {isCathedralTask && !platform && (
+            <p className="text-xs font-semibold text-[#6c8070]">
+              Las tareas de Cátedra son de referencia y no se pueden eliminar. Puedes copiarlas a Mi club para editarlas o adaptarlas.
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#e3dec8]">
+            {canWrite && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={copying}
+                onClick={handleCopyToClub}
+                className="rounded-2xl border-brand-600/50 bg-brand-600/10 text-brand-700 hover:bg-brand-600/20 font-bold"
+              >
+                <Copy className="w-4 h-4 mr-1.5" aria-hidden />
+                {isCathedralTask ? "Copiar a Mi club" : "Duplicar tarea"}
+              </Button>
+            )}
+
+            {canWrite && (!isCathedralTask || platform) && (
+              <Button
+                type="button"
+                onClick={() => onEdit(task)}
+                className="rounded-2xl bg-brand-600 hover:bg-brand text-white font-black"
+              >
+                <Edit3 className="w-4 h-4 mr-1.5" aria-hidden />
+                Editar tarea
+              </Button>
+            )}
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              className="rounded-2xl border-[#dcd6be] bg-white text-[#2a4630] font-bold"
+            >
+              Cerrar
+            </Button>
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+export function TasksTab({
+  data,
+  canWrite = false,
+  platform = false,
+  onOpenTask,
+  onNewTask,
+  onCreateTask,
+  onAddSubTarea,
+  onDeleteSubTarea,
+}: {
+  data: LibraryData;
+  canWrite?: boolean;
+  platform?: boolean;
+  onOpenTask: (task: TaskCard) => void;
+  onNewTask?: () => void;
+  onCreateTask?: (preset?: TreeCreatePreset) => void;
+  onAddSubTarea?: (tipoId: string, name: string) => Promise<{ ok: boolean; error?: string }>;
+  onDeleteSubTarea?: (id: string) => Promise<{ ok: boolean; error?: string }>;
+}) {
+  return (
+    <div className="space-y-3">
+      <TasksTree
+        tasks={data.tasks}
+        subTareas={data.subTareas}
+        canCreate={canWrite}
+        onOpenTask={onOpenTask}
+        onCreateTask={onCreateTask ?? (onNewTask ? () => onNewTask() : undefined)}
+        onAddSubTarea={onAddSubTarea}
+        onDeleteSubTarea={onDeleteSubTarea}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
@@ -21,6 +21,15 @@ export const metadata: Metadata = {
   icons: {
     icon: "/logo.svg",
   },
+};
+
+// viewport-fit=cover: la pizarra a TODA PANTALLA (iPhone en horizontal incluido)
+// puede pintar hasta la esquina — las zonas seguras (notch, barra de casa) se
+// respetan con env(safe-area-inset-*) dentro del propio tablero.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({

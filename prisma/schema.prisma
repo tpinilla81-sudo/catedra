@@ -163,22 +163,22 @@ model Club {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  users           User[]
-  seasons         Season[]
-  teams           Team[]
-  players         Player[]
-  pulses          TeamPulse[]
-  matches         Match[]
-  subPrinciples   SubPrinciple[] /// Subprincipios propios del club (además de los globales)
-  tasks           Task[] /// Tareas propias del club (además de la biblioteca global)
-  subTareas       TaskSubTarea[] /// Sub-tareas propias del club (además de las globales)
-  microcycles     Microcycle[]
-  engineRuns      EngineRun[]
-  opponentReports OpponentReport[] /// Scouting de rival (P4.1)
-  matchSessions   MatchSession[] /// Sesiones en directo (Pilar 3)
-  telemetryEvents MatchTelemetryEvent[] /// Telemetría en directo (Pilar 3)
-  videoBookmarks  VideoBookmark[] /// Marcadores de vídeo (Pilar 3)
-  statActions     StatAction[] /// Pizarra de estadística: registro de acciones
+  users             User[]
+  seasons           Season[]
+  teams             Team[]
+  players           Player[]
+  pulses            TeamPulse[]
+  matches           Match[]
+  subPrinciples     SubPrinciple[] /// Subprincipios propios del club (además de los globales)
+  tasks             Task[] /// Tareas propias del club (además de la biblioteca global)
+  subTareas         TaskSubTarea[] /// Sub-tareas propias del club (además de las globales)
+  microcycles       Microcycle[]
+  engineRuns        EngineRun[]
+  opponentReports   OpponentReport[] /// Scouting de rival (P4.1)
+  matchSessions     MatchSession[] /// Sesiones en directo (Pilar 3)
+  telemetryEvents   MatchTelemetryEvent[] /// Telemetría en directo (Pilar 3)
+  videoBookmarks    VideoBookmark[] /// Marcadores de vídeo (Pilar 3)
+  statActions       StatAction[] /// Pizarra de estadística: registro de acciones
   pizarrasGuardadas PizarraGuardada[] /// Pizarras tácticas guardadas por partido
 }
 
@@ -195,12 +195,12 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  club           Club?         @relation(fields: [clubId], references: [id], onDelete: Cascade)
-  lastTeam       Team?         @relation("UserLastTeam", fields: [lastTeamId], references: [id], onDelete: SetNull)
-  createdTasks   Task[]        @relation("TaskAuthor")
-  createdReports MatchReport[] @relation("ReportAuthor")
-  acceptedCycles Microcycle[]  @relation("MicrocycleAccepter")
-  capturedPulses TeamPulse[]   @relation("PulseCapturer")
+  club              Club?              @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  lastTeam          Team?              @relation("UserLastTeam", fields: [lastTeamId], references: [id], onDelete: SetNull)
+  createdTasks      Task[]             @relation("TaskAuthor")
+  createdReports    MatchReport[]      @relation("ReportAuthor")
+  acceptedCycles    Microcycle[]       @relation("MicrocycleAccepter")
+  capturedPulses    TeamPulse[]        @relation("PulseCapturer")
   playerEvaluations PlayerEvaluation[] @relation("PlayerEvaluationAuthor")
 
   @@index([clubId])
@@ -237,20 +237,20 @@ model Team {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  club            Club             @relation(fields: [clubId], references: [id], onDelete: Cascade)
-  season          Season           @relation(fields: [seasonId], references: [id], onDelete: Cascade)
-  players         Player[]
-  pulses          TeamPulse[]
-  matches         Match[]
-  microcycles     Microcycle[]
-  engineRuns      EngineRun[]
-  opponentReports OpponentReport[] /// Scouting de rival (P4.1)
-  matchSessions   MatchSession[] /// Sesiones en directo (Pilar 3)
-  telemetryEvents MatchTelemetryEvent[] /// Telemetría en directo (Pilar 3)
-  videoBookmarks  VideoBookmark[] /// Marcadores de vídeo (Pilar 3)
-  statActions     StatAction[] /// Pizarra de estadística: registro de acciones
+  club              Club                  @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  season            Season                @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  players           Player[]
+  pulses            TeamPulse[]
+  matches           Match[]
+  microcycles       Microcycle[]
+  engineRuns        EngineRun[]
+  opponentReports   OpponentReport[] /// Scouting de rival (P4.1)
+  matchSessions     MatchSession[] /// Sesiones en directo (Pilar 3)
+  telemetryEvents   MatchTelemetryEvent[] /// Telemetría en directo (Pilar 3)
+  videoBookmarks    VideoBookmark[] /// Marcadores de vídeo (Pilar 3)
+  statActions       StatAction[] /// Pizarra de estadística: registro de acciones
   pizarrasGuardadas PizarraGuardada[] /// Pizarras tácticas guardadas por partido
-  openByUsers     User[]           @relation("UserLastTeam")
+  openByUsers       User[]                @relation("UserLastTeam")
 
   @@unique([seasonId, name])
   @@index([clubId])
@@ -278,22 +278,22 @@ model Player {
   /// ---- PERFIL PRE-PARTIDO (Pilar 2 · las 5 métricas esenciales) ----
   /// Lo que el míster mira antes de alinear: frescura muscular, riesgo
   /// médico, carga académica y el atributo que desequilibra el plan.
-  fatigueRPE         Int?    /// Carga física / fatiga reciente (RPE 1-10)
-  medicalNotes       String? /// Precauciones médicas / lesiones activas
-  academicStress     String? /// Estrés académico / disponibilidad por estudios
-  tacticalStrength   String  @default("") /// Fortaleza táctica principal del jugador
+  fatigueRPE       Int? /// Carga física / fatiga reciente (RPE 1-10)
+  medicalNotes     String? /// Precauciones médicas / lesiones activas
+  academicStress   String? /// Estrés académico / disponibilidad por estudios
+  tacticalStrength String  @default("") /// Fortaleza táctica principal del jugador
 
-  isActive           Boolean      @default(true) /// Baja lógica: nunca se borra historia
-  createdAt          DateTime     @default(now())
-  updatedAt          DateTime     @updatedAt
+  isActive  Boolean  @default(true) /// Baja lógica: nunca se borra historia
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  club              Club                  @relation(fields: [clubId], references: [id], onDelete: Cascade)
-  team              Team                  @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  events            TacticalEvent[] /// Eventos tácticos marcados en la pizarra
-  matchNotes        PlayerMatchNote[] /// Notas individuales post-partido
-  attendanceRecords AttendanceRecord[] /// Asistencia y carga por sesión (fútbol base)
-  liveEvaluations   LiveMatchEvaluation[] /// Evaluaciones en directo desde la pizarra
-  telemetryEvents   MatchTelemetryEvent[] /// Telemetría en directo (Pilar 3)
+  club                   Club                  @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  team                   Team                  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  events                 TacticalEvent[] /// Eventos tácticos marcados en la pizarra
+  matchNotes             PlayerMatchNote[] /// Notas individuales post-partido
+  attendanceRecords      AttendanceRecord[] /// Asistencia y carga por sesión (fútbol base)
+  liveEvaluations        LiveMatchEvaluation[] /// Evaluaciones en directo desde la pizarra
+  telemetryEvents        MatchTelemetryEvent[] /// Telemetría en directo (Pilar 3)
   performanceEvaluations PlayerEvaluation[] /// Fichas de rendimiento completas (mock 'PlayerProfileEvaluationView')
 
   @@unique([teamId, shirtNumber])
@@ -314,7 +314,7 @@ model PlayerEvaluation {
   clubId      String
   teamId      String
   playerId    String
-  data        Json     /// 6 bloques × 8 métricas: [{ key, title, metrics: [{ label, score 1-10, custom }] }]
+  data        Json /// 6 bloques × 8 métricas: [{ key, title, metrics: [{ label, score 1-10, custom }] }]
   createdById String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -377,7 +377,7 @@ model Match {
   liveSession       MatchSession? /// Sesión en directo (cronómetro + vídeo, 1:1)
   telemetryEvents   MatchTelemetryEvent[] /// Telemetría en directo (Pilar 3)
   statActions       StatAction[] /// Pizarra de estadística: registro de acciones
-  pizarraGuardada   PizarraGuardada? /// Pizarra táctica guardada de este partido (1:1)
+  pizarrasGuardadas PizarraGuardada[] /// Pizarras tácticas guardadas de este partido (varias por partido)
 
   @@index([teamId, kickoffAt])
   @@index([clubId, status])
@@ -548,8 +548,8 @@ model Task {
   spaceWidthM        Int? /// Dimensiones del espacio: ancho (m)
   spaceNote          String? /// "Con dos zonas laterales libres"
   fieldZoneLabel     String? /// Zona del campo donde se hace (taxonomía FIELD_ZONES)
-  fieldZoneX         Int?    /// Pin exacto en el mini-campo del editor (0-100, opcional)
-  fieldZoneY         Int?    /// Pin exacto en el mini-campo del editor (0-100, opcional)
+  fieldZoneX         Int? /// Pin exacto en el mini-campo del editor (0-100, opcional)
+  fieldZoneY         Int? /// Pin exacto en el mini-campo del editor (0-100, opcional)
   videoUrl           String? /// Vídeo REAL de la tarea, grabado en su zona y metros
   playersMin         Int /// Jugadores requeridos (mínimo)
   playersMax         Int? /// Jugadores requeridos (máximo, si aplica)
@@ -772,10 +772,10 @@ model AttendanceRecord {
 
 /// Evaluación en directo de un jugador en un partido (1 por jugador/partido).
 model LiveMatchEvaluation {
-  id        String     @id @default(cuid())
+  id        String  @id @default(cuid())
   matchId   String
   playerId  String
-  isStarter Boolean    @default(false) /// Alineación de partida
+  isStarter Boolean @default(false) /// Alineación de partida
 
   /// ---- FICHA RÁPIDA EN DIRECTO (Pilar 3 · 1 toque, modal flotante) ----
   /// Estado "ahora mismo" del jugador: un valor por eje, sustituible al
@@ -863,21 +863,21 @@ enum TacticalFlag {
 /// Reloj autoritativo: segundos acumulados (pausas) + instante de arranque.
 /// elapsedSeconds = clockBaseSeconds + (status LIVE ? ahora − clockStartedAt : 0)
 model MatchSession {
-  id                  String             @id @default(cuid())
-  clubId              String
-  teamId              String
-  matchId             String             @unique
-  status              MatchSessionStatus @default(LIVE)
-  clockBaseSeconds    Float              @default(0) /// Segundos acumulados en pausas/descanso
-  clockStartedAt      DateTime?          /// null = reloj parado; instante del arranque/resume
-  videoUrl            String?            /// Vídeo de la grabación (mp4 directo o enlace externo)
-  videoOffsetSeconds  Float              @default(0) /// vídeo(s) = partido(s) + offset (sincro 1 vez)
-  createdAt           DateTime           @default(now())
-  updatedAt           DateTime           @updatedAt
+  id                 String             @id @default(cuid())
+  clubId             String
+  teamId             String
+  matchId            String             @unique
+  status             MatchSessionStatus @default(LIVE)
+  clockBaseSeconds   Float              @default(0) /// Segundos acumulados en pausas/descanso
+  clockStartedAt     DateTime? /// null = reloj parado; instante del arranque/resume
+  videoUrl           String? /// Vídeo de la grabación (mp4 directo o enlace externo)
+  videoOffsetSeconds Float              @default(0) /// vídeo(s) = partido(s) + offset (sincro 1 vez)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
 
-  club    Club                  @relation(fields: [clubId], references: [id], onDelete: Cascade)
-  team    Team                  @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  match   Match                 @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  club            Club                  @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  team            Team                  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  match           Match                 @relation(fields: [matchId], references: [id], onDelete: Cascade)
   telemetryEvents MatchTelemetryEvent[] /// Eventos loggeados durante la sesión
 
   @@index([clubId, teamId])
@@ -905,12 +905,12 @@ model MatchTelemetryEvent {
   coordinatesY2  Float? /// Pizarra espacial: FIN del vector causa→efecto, 0-100
   createdAt      DateTime      @default(now())
 
-  club         Club                 @relation(fields: [clubId], references: [id], onDelete: Cascade)
-  team         Team                 @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  match        Match                @relation(fields: [matchId], references: [id], onDelete: Cascade)
-  matchSession MatchSession         @relation(fields: [matchSessionId], references: [id], onDelete: Cascade)
-  player       Player?              @relation(fields: [playerId], references: [id], onDelete: SetNull)
-  bookmark     VideoBookmark?       /// Instante de vídeo enlazado (1:1)
+  club         Club           @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  team         Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  match        Match          @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  matchSession MatchSession   @relation(fields: [matchSessionId], references: [id], onDelete: Cascade)
+  player       Player?        @relation(fields: [playerId], references: [id], onDelete: SetNull)
+  bookmark     VideoBookmark? /// Instante de vídeo enlazado (1:1)
 
   @@index([matchId, playerId]) /// Historia por jugador → clip-review
   @@index([matchId, minute]) /// Línea temporal del partido
@@ -982,19 +982,21 @@ model StatAction {
 // partidos». Al guardar, la pizarra (imanes + tinta + trazos con regla +
 // superficie) se archiva con el nombre del partido elegido de la app de
 // partidos; más adelante se vuelve a abrir y sigue siendo editable.
-//   · 1:1 con el partido (matchId @unique): guardar de nuevo SOBREESCRIBE
-//     la pizarra de ese partido — el nombre SIEMPRE es el del partido.
+//   · VARIAS pizarras POR PARTIDO (5ª vuelta, mismo día): un partido puede
+//     acumular más de una — la primera lleva el nombre del partido y las
+//     siguientes se numeran («vs Levante UD · 2», «· 3»…); al guardar se
+//     puede además REEMPLAZAR una concreta (chip de dos toques).
 //   · estado Json: { version, superficie, imanes, trazos, figuras } — la
 //     foto física completa del tablero en el momento de guardar.
-//   · Al borrar el partido (o el equipo o el club) se va con él en cascada.
+//   · Al borrar el partido (o el equipo o el club) se van con él en cascada.
 // ============================================================================
 model PizarraGuardada {
   id        String   @id @default(cuid())
   clubId    String
   teamId    String
-  matchId   String   @unique /// 1 pizarra por partido — guardar de nuevo = actualizar
-  nombre    String   /// nombre del partido, leído de la app de partidos ("vs Levante UD")
-  estado    Json     /// estado físico completo: { version, superficie, imanes, trazos, figuras }
+  matchId   String /// partido de la app de partidos — VARIAS pizarras por partido (míster 22-12-2026)
+  nombre    String /// nombre del partido leído de la app ("vs Levante UD"); si el partido acumula, se numera ("vs Levante UD · 2")
+  estado    Json /// estado físico completo: { version, superficie, imanes, trazos, figuras }
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1003,4 +1005,5 @@ model PizarraGuardada {
   match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
 
   @@index([clubId, teamId, updatedAt]) /// el listado «Abrir pizarra» del tablero
+  @@index([matchId]) /// las pizarras de UN partido (chips de reemplazo al guardar)
 }

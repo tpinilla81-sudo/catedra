@@ -5,12 +5,15 @@
 // ----------------------------------------------------------------------------
 // Petición del míster 22-12-2026: «poder guardar pizarras para utilizarlas
 // en edición otras veces con el nombre del partido, que lo lee de la app de
-// partidos».
+// partidos». Y su 5ª vuelta del mismo día: «que se puedan guardar VARIAS
+// pizarras por partido».
 //
 //   guardarPizarra → archiva el estado FÍSICO completo del tablero (imanes +
 //                    tinta + trazos con regla + superficie) con el nombre del
-//                    partido elegido de la app de partidos. 1:1 con el
-//                    partido: guardar de nuevo SOBREESCRIBE (actualizada).
+//                    partido elegido de la app de partidos. Un partido puede
+//                    ACUMULAR varias: la nueva se NUMERA en el servidor
+//                    («vs Levante UD · 2», «· 3»…) y, si el míster eligió un
+//                    chip concreto (reemplazarId), SOBREESCRIBE ESA pizarra.
 //   abrirPizarra   → devuelve el estado guardado para repintarlo en el
 //                    tablero y seguir editándolo.
 //   quitarPizarra  → tira la pizarra guardada a la basura.
@@ -166,6 +169,8 @@ const nombrePartido = (m: { isHome: boolean; opponent: string }) =>
 export async function guardarPizarra(input: {
   matchId: string;
   estado: unknown;
+  /** id de UNA pizarra guardada de este partido a REEMPLAZAR (opcional). */
+  reemplazarId?: string;
 }): Promise<GuardarPizarraResult> {
   const { db, team, clubId } = await requireTenantContext();
 
@@ -187,26 +192,44 @@ export async function guardarPizarra(input: {
     return { ok: false, error: "Ese partido no está en tu app de partidos." };
   }
 
-  const nombre = nombrePartido(match);
-  const existente = await db.pizarraGuardada.findFirst({
-    where: { matchId: match.id },
-    select: { id: true },
-  });
+  const base = nombrePartido(match);
 
-  if (existente) {
-    // 1:1 con el partido: guardar de nuevo SOBREESCRIBE la pizarra.
-    await db.pizarraGuardada.update({
-      where: { id: existente.id },
-      data: { nombre, estado, teamId: team.id },
-    });
-  } else {
-    await db.pizarraGuardada.create({
-      data: { clubId, teamId: team.id, matchId: match.id, nombre, estado },
-    });
+  // REEMPLAZO de una pizarra concreta del partido (chip de dos toques): debe
+  // existir, ser de ESTE equipo y pertenecer a ESE partido.
+  const reemplazar = idOk(input.reemplazarId)
+    ? await db.pizarraGuardada.findFirst({
+        where: { id: input.reemplazarId, teamId: team.id, matchId: match.id },
+        select: { id: true, nombre: true },
+      })
+    : null;
+  if (input.reemplazarId && !reemplazar) {
+    return { ok: false, error: "Esa pizarra guardada ya no existe." };
   }
 
+  if (reemplazar) {
+    // Reemplazo EXACTO: la pizarra elegida se sobreescribe conservando SU
+    // nombre archivado (el aviso dice «Pizarra actualizada · vs Levante UD · 2»).
+    await db.pizarraGuardada.update({
+      where: { id: reemplazar.id },
+      data: { estado, teamId: team.id },
+    });
+    revalidatePath("/dashboard/pizarra");
+    return { ok: true, nombre: reemplazar.nombre, actualizada: true };
+  }
+
+  // PIZARRA NUEVA del partido: la primera lleva el nombre del partido tal
+  // cual; las siguientes se NUMERAN aquí en el servidor para que la lista
+  // «Abrir» las distinga («vs Levante UD · 2», «· 3»…).
+  const yaTiene = await db.pizarraGuardada.count({
+    where: { matchId: match.id },
+  });
+  const nombre = yaTiene > 0 ? `${base} · ${yaTiene + 1}` : base;
+  await db.pizarraGuardada.create({
+    data: { clubId, teamId: team.id, matchId: match.id, nombre, estado },
+  });
+
   revalidatePath("/dashboard/pizarra");
-  return { ok: true, nombre, actualizada: Boolean(existente) };
+  return { ok: true, nombre, actualizada: false };
 }
 
 export async function abrirPizarra(id: string): Promise<AbrirPizarraResult> {
