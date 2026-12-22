@@ -139,7 +139,7 @@ ok(/void abrir\(id,\s*g\.nombre\)/.test(fisicaCode), "abrir una guardada desde l
 ok(/flatMap\(\(p\) => p\.guardadas\.map/.test(fisicaCode) && /b\.guardada\.iso\.localeCompare\(a\.guardada\.iso\)/.test(fisicaCode), "la lista «Abrir» junta TODAS las pizarras, lo más reciente primero");
 ok(/partidos\.every\(\(p\) => p\.guardadas\.length === 0\)/.test(fisicaCode), "estado vacío cuando ningún partido tiene pizarras");
 ok(/puede acumular VARIAS/.test(fisica), "la tarjeta explica que un partido puede acumular varias");
-ok(/setImanes\(e\.imanes\)/.test(fisicaCode) && /trazosRef\.current = e\.trazos/.test(fisicaCode) && /setFiguras\(e\.figuras\)/.test(fisicaCode) && /setSuperficie\(e\.superficie\)/.test(fisicaCode), "restauración COMPLETA: imanes + tinta + trazos + figuras + superficie");
+ok(/setImanes\(resolverImanes\(null, null, e\.imanes\)\)/.test(fisicaCode) && /trazosRef\.current = e\.trazos/.test(fisicaCode) && /setFiguras\(e\.figuras\)/.test(fisicaCode) && /setSuperficie\(e\.superficie\)/.test(fisicaCode), "restauración COMPLETA: imanes (acomodados sin solapes por la física) + tinta + trazos + figuras + superficie");
 ok(/repintar\(\)/.test(fisicaCode), "la tinta se repinta al abrir (canvas al día)");
 ok(/setModo\("mano"\)/.test(fisicaCode.split("const abrir")[1]?.split("const quitar")[0] ?? ""), "al abrir vuelve al modo Mano (editable al toque)");
 ok(/construirEstado/.test(fisicaCode) && /version:\s*1,\s*\n\s*superficie,\s*\n\s*imanes,\s*\n\s*trazos:\s*trazosRef\.current,\s*\n\s*figuras,/.test(fisicaCode), "el estado guardado es la foto física completa (version + superficie + imanes + tinta + trazos)");

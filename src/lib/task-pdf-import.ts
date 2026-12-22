@@ -124,7 +124,7 @@ export function buildTaskPdfExtractionPrompt(fileName: string): string {
     "3. Usa códigos de demarcación como POR, LTD, LTI, DFC, CAR_D, CAR_I, MCD, PD, PO, MC, MCO, MD, MI, ED, EI, DC.",
     "4. No inventes números si no aparecen; usa null.",
     "5. animacion (OPCIONAL): si el PDF dibuja el ejercicio sobre un campo o viñeta, extrae la secuencia de momentos para la animación. Coordenadas en porcentajes 0-100 (x = ancho, y = alto, y=0 arriba, ataque hacia la derecha x=100). Un fotograma por momento/viñeta del dibujo (máximo 8, la disposición inicial PRIMERA). eq: «propia» para el equipo del entrenador y «rival» para los oponentes; num = dorsal solo si es legible. balon = posición del balón en ese momento y con = id de la ficha que lo porta. flechas = pases/conducciones/tiros visibles entre fichas, con el momento (1-based) en el que ocurren, máximo 12. Si el dibujo es confuso o no hay viñetas, animacion: null — jamás la inventes.",
-    "6. Si el PDF sigue la plantilla CF Método (cabecera TÍTULO/OBJETIVO/DURACIÓN/JUGADORES/ESPACIO/FASE + viñeta de campo + líneas MOMENTO n), cada diapositiva/página es UNA tarea y cada MOMENTO n es un fotograma de animacion, en orden.",
+    "6. Si el PDF sigue la plantilla CF Método (cabecera TÍTULO/OBJETIVO/DURACIÓN/JUGADORES/ESPACIO/FASE + viñeta de campo + líneas MOMENTO n), cada diapositiva/página es UNA tarea y cada MOMENTO n es un fotograma de animacion, en orden. Las páginas SIN esa cabecera —portada, instrucciones o el banco de desplegables y herramientas de la plantilla— NO son tareas: ignóralas.",
     `Catálogo oficial: ${taxonomyCatalog}`,
   ].join("\n");
 }

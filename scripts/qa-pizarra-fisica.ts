@@ -19,6 +19,12 @@
 // partido. En el móvil iPhone cuando se pone a pantalla completa hay mucho
 // trozo negro al rededor. Se ve pequeña, que se vea todo lo grande de la
 // pantalla cuando se pasa a horizontal».
+// 6ª (23-12-2026): «la pizarra tactica que las fichas no se puedan
+// superponer, que sea real, que puedan como golpear y desplazar las otras,
+// igualmente el balon». → bloque ⑥·5: el motor puro src/lib/pizarra-fisica.ts
+// se importa y se EJECUTA con escenarios reales (empuje, cadena, atasco
+// contra el borde, balón apartado, colocación, acomodar al abrir,
+// determinismo y barrido completo del tablero).
 // ----------------------------------------------------------------------------
 // Verifica: ① la página /dashboard/pizarra no tiene ni sesiones en directo ni
 // texto descriptivo ni selector de alineación ni volcar once ni fases ni
@@ -57,11 +63,13 @@ function CHECK(nombre: string, cond: boolean, detalle = "") {
 
 const PAGE = "src/app/dashboard/pizarra/page.tsx";
 const FISICA = "src/components/dashboard/pizarra-fisica.tsx";
+const MOTOR = "src/lib/pizarra-fisica.ts";
 const VIEJA = "src/components/match/prep-whiteboard.tsx";
 const QA_VIEJO = "scripts/qa-pizarra-minima.ts";
 
 const page = readFileSync(PAGE, "utf8");
 const fisica = readFileSync(FISICA, "utf8");
+const motor = readFileSync(MOTOR, "utf8");
 
 // Código SIN comentarios: las peticiones del míster se citan en los
 // comentarios; lo que se verifica es el CÓDIGO, no la documentación.
@@ -190,7 +198,7 @@ CHECK("la herramienta Fichas va al FINAL de la bandeja (tras los trazos)", (() =
 })());
 CHECK("con la herramienta activa, tocar una ficha la QUITA (solo jugador)", /if \(iman && iman\.tipo === "jugador"\)\s*\{\s*setImanes\(\(prev\) => prev\.filter\(\(it\) => it\.id !== id\)\);/.test(fisicaCode));
 CHECK("portero y balón protegidos (no se quitan ni se pone ficha encima)", /sobreProtegido/.test(fisicaCode) && /if \(it\.tipo === "jugador"\) return false;/.test(fisicaCode));
-CHECK("tocar espacio libre PONE una ficha nueva del color armado", /tipo: "jugador",\s*equipo: colorFichas/.test(fisicaCode) && /setImanes\(\(prev\) => \[\.\.\.prev, nueva\]\)/.test(fisicaCode));
+CHECK("tocar espacio libre PONE una ficha nueva del color armado", /tipo: "jugador",\s*equipo: colorFichas/.test(fisicaCode) && /\[\.\.\.prev, nueva\]/.test(fisicaCode));
 CHECK("la ficha nueva nace con id propio y dentro del borde (clamp)", /id: `ficha-/.test(fisicaCode) && /Math\.min\(rect\.width - rf, Math\.max\(rf,/.test(fisica) && /Math\.min\(rect\.height - rf, Math\.max\(rf,/.test(fisica));
 CHECK("dos chips (roja/azul) arman el color al activar la herramienta", /\(\["rival", "propio"\] as EquipoIman\[\]\)\.map/.test(fisica) && /setColorFichas/.test(fisica) && /COLOR_EQUIPO\[eq\]/.test(fisica) && /modo === "fichas" && \(/.test(fisica));
 CHECK("fichas alcanzables al toque SOLO en el modo fichas", /modo === "mano" \|\| \(modo === "fichas" && m\.tipo === "jugador"\)/.test(fisica));
@@ -213,6 +221,126 @@ CHECK("respeta las safe areas del iPhone (env(safe-area-inset-*))", (fisica.matc
 CHECK("el marco es columna flexible que LLENA el viewport", /flex min-h-0 w-full flex-1 flex-col/.test(fisica));
 CHECK("el CAMPO se estira hasta llenar el hueco (h-full, sin aspect fijo a toda pantalla)", /todaPantalla \? "relative h-full w-full" : "relative aspect-\[100\/62\] w-full"/.test(fisica));
 CHECK("el hueco del campo es flexible (min-h-0 flex-1) y la bandeja conserva su tamaño (flex-none)", /min-h-0 flex-1 overflow-hidden/.test(fisica) && /flex flex-none flex-wrap/.test(fisica));
+
+// ─────────── ⑥·5 FÍSICA REAL (6ª vuelta) ───────────
+console.log("\n⑥·5 — Física real: fichas que golpean y desplazan, sin solapes nunca");
+CHECK("motor puro src/lib/pizarra-fisica.ts", existsSync(MOTOR));
+CHECK("el motor cita la petición del míster (6ª vuelta)", /no se puedan superponer/.test(motor) && /golpear y/.test(motor));
+CHECK("el motor exporta resolverChoques + conversiones", motor.includes("export function resolverChoques") && motor.includes("export const aCampoY") && motor.includes("export const aPctAlto") && motor.includes("export function clampBorde"));
+CHECK("el componente importa el motor", fisica.includes("@/lib/pizarra-fisica") && fisica.includes("resolverChoques"));
+CHECK("el ARRASTRE llama a la física (la ficha agarrada golpea, las demás se apartan)", /setImanes\(\(prev\) => resolverImanes\(iman\.id, \{ x, y \}, prev\)\)/.test(fisicaCode));
+CHECK("la COLOCACIÓN de ficha aparta a las vecinas (dos imanes no ocupan el mismo sitio)", /resolverImanes\(nueva\.id, \{ x: nueva\.x, y: nueva\.y \}, \[\.\.\.prev, nueva\]\)/.test(fisicaCode));
+CHECK("ABRIR una pizarra guardada acomoda los imanes sin solapes", /setImanes\(resolverImanes\(null, null, e\.imanes\)\)/.test(fisicaCode));
+CHECK("el límite físico del borde sigue en el arrastre (clamp px)", /Math\.min\(rect\.width - r, Math\.max\(r,/.test(fisica) && /Math\.min\(rect\.height - r, Math\.max\(r,/.test(fisica));
+
+// — Escenarios FUNCIONALES reales: el motor se ejecuta —
+try {
+  const motorMod = await import("../src/lib/pizarra-fisica");
+  const { resolverChoques: resolver, seSolapan: chocan, clampBorde: recorta, aCampoY: aCampo, aPctAlto: aPct } = motorMod;
+  const RF = 2.6; // radio ficha (TAM_JUGADOR/2)
+  const RB = 1.5; // radio balón (TAM_BALON/2)
+  const pieza = (id: string, fx: number, fy: number, r = RF) => ({ id, r, fx, fy });
+  const limpio = (res: Array<{ id: string; r: number; fx: number; fy: number }>) => {
+    for (let i = 0; i < res.length; i++) {
+      for (let j = i + 1; j < res.length; j++) {
+        if (chocan(res[i], res[j])) return `solapan ${res[i].id} y ${res[j].id}`;
+      }
+      const p = res[i];
+      if (p.fx < p.r - 0.01 || p.fx > 100 - p.r + 0.01 || p.fy < p.r - 0.01 || p.fy > 62 - p.r + 0.01)
+        return `${p.id} fuera del tapiz (${p.fx.toFixed(2)}, ${p.fy.toFixed(2)})`;
+    }
+    return null;
+  };
+
+  console.log("   — empuje real (escenarios) —");
+  // 1) Empuje simple: la arrastrada queda donde el dedo y la golpeada se aparta.
+  const r1 = resolver("c", { fx: 50, fy: 31 }, [pieza("a", 50, 31), pieza("b", 56, 31), pieza("c", 44, 31)]);
+  const c1 = r1.find((p) => p.id === "c")!;
+  const a1 = r1.find((p) => p.id === "a")!;
+  CHECK("empuje: la arrastrada sigue al dedo y la golpeada se aparta", Math.abs(c1.fx - 50) < 0.01 && a1.fx > 52 && limpio(r1) === null, limpio(r1) ?? "");
+
+  // 2) Cadena: una ficha empuja a la siguiente y esta a la siguiente.
+  const r2 = resolver("d", { fx: 20, fy: 31 }, [pieza("a", 20, 31), pieza("b", 25.2, 31), pieza("c", 30.4, 31), pieza("d", 12, 31)]);
+  const a2 = r2.find((p) => p.id === "a")!;
+  const b2 = r2.find((p) => p.id === "b")!;
+  const c2 = r2.find((p) => p.id === "c")!;
+  CHECK("cadena: el empuje se propaga de ficha en ficha", a2.fx > 22.5 && b2.fx > 28.5 && c2.fx > 33 && limpio(r2) === null, limpio(r2) ?? "");
+
+  // 3) Atasco contra el borde: la apoyada en la pared no atraviesa, la agarrada cede.
+  const r3 = resolver("c", { fx: 5, fy: 31 }, [pieza("a", 2.6, 31), pieza("c", 5, 31)]);
+  const a3 = r3.find((p) => p.id === "a")!;
+  const c3 = r3.find((p) => p.id === "c")!;
+  CHECK("atasco contra el borde: la apoyada resiste y la agarrada cede", Math.abs(a3.fx - 2.6) < 0.01 && c3.fx > 5 && limpio(r3) === null, limpio(r3) ?? "");
+
+  // 4) El BALÓN también se desplaza cuando una ficha lo golpea.
+  const r4 = resolver("f", { fx: 50, fy: 31 }, [pieza("balon", 50, 31, RB), pieza("f", 45, 31)]);
+  const b4 = r4.find((p) => p.id === "balon")!;
+  const f4 = r4.find((p) => p.id === "f")!;
+  CHECK("el balón es golpeado y se desplaza (como imán pequeño)", Math.abs(f4.fx - 50) < 0.01 && b4.fx > 51 && limpio(r4) === null, limpio(r4) ?? "");
+
+  // 5) Y al revés: arrastrar el BALÓN contra una ficha la aparta a ella.
+  const r5 = resolver("balon", { fx: 50, fy: 31 }, [pieza("muro", 53.5, 31), pieza("balon", 40, 31, RB)]);
+  const m5 = r5.find((p) => p.id === "muro")!;
+  const b5 = r5.find((p) => p.id === "balon")!;
+  CHECK("arrastrar el balón contra una ficha aparta a la ficha", Math.abs(b5.fx - 50) < 0.01 && m5.fx > 53.5 && limpio(r5) === null, limpio(r5) ?? "");
+
+  // 6) Colocar una ficha nueva aparta a las vecinas (no se superpone a nadie).
+  const r6 = resolver("nueva", { fx: 30.5, fy: 31 }, [pieza("v1", 30, 31), pieza("v2", 36, 31), pieza("nueva", 30.5, 31)]);
+  const v1 = r6.find((p) => p.id === "v1")!;
+  const v2 = r6.find((p) => p.id === "v2")!;
+  CHECK("colocar una ficha aparta a las vecinas", v1.fx < 28.5 && v2.fx > 33.5 && limpio(r6) === null, limpio(r6) ?? "");
+
+  // 7) Acomodar (abrir pizarra guardada con solapes viejos): se limpian solos.
+  const r7 = resolver(null, null, [pieza("x", 20, 20), pieza("y", 21, 20), pieza("z", 80, 50)]);
+  const z7 = r7.find((p) => p.id === "z")!;
+  CHECK("al abrir, las fichas solapadas se acomodan y la lejana no se mueve", Math.abs(z7.fx - 80) < 0.01 && Math.abs(z7.fy - 50) < 0.01 && limpio(r7) === null, limpio(r7) ?? "");
+
+  // 8) Determinismo puro: misma entrada, misma salida exacta.
+  const semilla = () => [pieza("a", 30, 31), pieza("b", 50, 31, RB), pieza("c", 50, 31), pieza("d", 44, 31)];
+  const j1 = JSON.stringify(resolver("d", { fx: 50, fy: 31 }, semilla()));
+  const j2 = JSON.stringify(resolver("d", { fx: 50, fy: 31 }, semilla()));
+  CHECK("determinista: misma entrada → misma salida (sin azar)", j1 === j2);
+
+  // 9) Barrido COMPLETO del tablero: arrastrar una ficha por una rejilla de
+  //    destinos sobre un tablero atestado (9 fichas extra apretadas) — en
+  //    NINGÚN destino queda un solape ni alguien fuera.
+  const extra = Array.from({ length: 9 }, (_, i) => pieza(`x${i}`, 20 + (i % 3) * 6, 10 + Math.floor(i / 3) * 8));
+  const tablero = [...extra];
+  let fallo: string | null = null;
+  for (let gx = 8; gx <= 92; gx += 14) {
+    for (let gy = 5; gy <= 57; gy += 13) {
+      const res = resolver("visitante", { fx: gx, fy: gy }, [...tablero, pieza("visitante", gx, gy)]);
+      fallo = fallo ?? limpio(res);
+    }
+  }
+  CHECK("barrido completo del tablero (56 destinos sobre tablero atesto): cero solapes y todo dentro", fallo === null, fallo ?? "");
+
+  // 10) Formación inicial 4-3-3: ya nace sin solapes y acomodar NO la mueve.
+  try {
+    const mod = await import("../src/components/dashboard/pizarra-fisica");
+    const imanes = mod.IMANES_INICIALES;
+    const enCampo = imanes.map((m) => ({
+      id: m.id,
+      r: (m.tipo === "balon" ? 3.0 : 5.2) / 2,
+      fx: m.x,
+      fy: aCampo(m.y),
+    }));
+    CHECK("la formación inicial 4-3-3 ya nace sin solapes", limpio(enCampo) === null, limpio(enCampo) ?? "");
+    const acomodada = mod.resolverImanes(null, null, imanes);
+    const intacta = acomodada.every((m, i) => Math.abs(m.x - imanes[i].x) < 1e-6 && Math.abs(m.y - imanes[i].y) < 1e-6);
+    CHECK("acomodar la formación inicial NO mueve ni un imán (idempotente)", intacta && acomodada.length === imanes.length);
+    // El pegamento de conversiones del componente: redondeo exacto ida y vuelta.
+    const yPct = 73.5;
+    const vuelta = aPct(aCampo(yPct));
+    CHECK("conversiones % alto ↔ unidades campo exactas", Math.abs(vuelta - yPct) < 1e-9 && Math.abs(aCampo(50) - 31) < 1e-9);
+    const rec = recorta(-5, 70, 2.6);
+    CHECK("clampBorde deja la pieza siempre dentro", rec.fx === 2.6 && Math.abs(rec.fy - (62 - 2.6)) < 1e-9);
+  } catch (e) {
+    CHECK("import ejecutable del componente con física (resolverImanes)", false, String(e));
+  }
+} catch (e) {
+  CHECK("import ejecutable del motor de física", false, String(e));
+}
 
 // ───────────────────── ④ MODOS E INTERACCIÓN ─────────────────────
 console.log("\n④ Modos — mano por defecto, herramientas que bloquean el arrastre");

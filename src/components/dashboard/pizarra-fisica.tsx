@@ -75,6 +75,18 @@
 //     de proporción fija centrado: ahora el tablero OCUPA TODO el viewport
 //     (safe areas del iPhone incluidas) y el CAMPO se estira hasta llenarlo;
 //     en horizontal el campo llena la pantalla de lado a lado.
+//   · FÍSICA REAL, IMANES QUE NO SE SUPERPONEN (6ª vuelta): «la pizarra
+//     táctica: que las fichas no se puedan superponer, que sea real, que
+//     puedan como golpear y desplazar las otras, igualmente el balón».
+//     Como en la pizarra metálica de verdad, cada imán es un cuerpo rígido:
+//     al arrastrar una ficha, la que recibe el golpe SE DESPLAZA fuera del
+//     camino (y encadena el empuje a la siguiente); el BALÓN también se
+//     aparta cuando lo golpean; si la cadena choca contra el borde, la
+//     ficha agarrada cede lo mínimo; colocar una ficha nueva aparta a las
+//     vecinas; y al ABRIR una pizarra guardada los imanes se acomodan sin
+//     solapes. El motor es puro y determinista: src/lib/pizarra-fisica.ts
+//     (resolverChoques), verificado con escenarios reales en
+//     scripts/qa-pizarra-fisica.ts.
 // ============================================================================
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -95,6 +107,7 @@ import {
   quitarPizarra,
   type EstadoPizarra,
 } from "@/app/dashboard/pizarra/actions";
+import { aCampoY, aPctAlto, resolverChoques } from "@/lib/pizarra-fisica";
 
 // ---------- tipos ----------
 type TipoTrazo = "flecha" | "flecha-discontinua" | "recta" | "circulo";
@@ -189,6 +202,26 @@ export const IMANES_INICIALES: Iman[] = [
 
 function tamañoDe(iman: Iman): number {
   return iman.tipo === "balon" ? TAM_BALON : TAM_JUGADOR;
+}
+
+// Física real (6ª vuelta): resuelve TODOS los choques del tablero y devuelve
+// los imanes con sus posiciones corregidas — dos imanes jamás quedan
+// superpuestos y ninguno sale del borde. La arrastrada (si la hay) sigue al
+// dedo y empuja; las demás se apartan como imanes de verdad.
+export function resolverImanes(
+  idArrastrada: string | null,
+  destinoPct: { x: number; y: number } | null,
+  prev: Iman[],
+): Iman[] {
+  const resuelto = resolverChoques(
+    idArrastrada,
+    destinoPct ? { fx: destinoPct.x, fy: aCampoY(destinoPct.y) } : null,
+    prev.map((it) => ({ id: it.id, r: tamañoDe(it) / 2, fx: it.x, fy: aCampoY(it.y) })),
+  );
+  return prev.map((it) => {
+    const p = resuelto.find((q) => q.id === it.id);
+    return p ? { ...it, x: p.fx, y: aPctAlto(p.fy) } : it;
+  });
 }
 
 // Pentágono como puntos SVG (para el balón con su patrón clásico).
@@ -625,7 +658,10 @@ export function PizarraFisica({
           return;
         }
         const e = res.estado;
-        setImanes(e.imanes);
+        // Física real (6ª vuelta): una pizarra guardada puede traer solapes
+        // de antes de la física — al abrirla, los imanes se acomodan y
+        // quedan limpios, sin que ninguno se superponga.
+        setImanes(resolverImanes(null, null, e.imanes));
         trazosRef.current = e.trazos.map((t) => ({
           color: t.color,
           ancho: t.ancho,
@@ -731,7 +767,9 @@ export function PizarraFisica({
         x: (px / rect.width) * 100,
         y: (py / rect.height) * 100,
       };
-      setImanes((prev) => [...prev, nueva]);
+      // Física real (6ª vuelta): dos imanes no pueden ocupar el mismo sitio.
+      // La ficha nueva nace donde toca el dedo y APARTA a las vecinas.
+      setImanes((prev) => resolverImanes(nueva.id, { x: nueva.x, y: nueva.y }, [...prev, nueva]));
       return;
     } else if (esTrazo(modo)) {
       // Herramienta de trazo: nace un objeto individual (flecha/recta/círculo).
@@ -788,7 +826,10 @@ export function PizarraFisica({
       const py = Math.min(rect.height - r, Math.max(r, e.clientY - g.dy! - rect.top));
       const x = (px / rect.width) * 100;
       const y = (py / rect.height) * 100;
-      setImanes((prev) => prev.map((it) => (it.id === iman.id ? { ...it, x, y } : it)));
+      // Física real (6ª vuelta): la ficha agarrada va donde el dedo y
+      // GOLPEA a las que encuentra, que se desplazan fuera del camino (el
+      // balón también); si la cadena choca con el borde, la agarrada cede.
+      setImanes((prev) => resolverImanes(iman.id, { x, y }, prev));
     } else if (g.tipo === "figura" && g.figura) {
       // Trazo con regla: el punto final sigue al puntero (vista en vivo).
       const rect = g.rect!;

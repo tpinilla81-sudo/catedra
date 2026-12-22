@@ -691,14 +691,22 @@ function slideXml(n) {
   }
 }
 if (unzipOk) {
-  check("4 diapositivas: 1 ejemplo + 3 plantilla en blanco", (() => {
+  check("5 diapositivas: 1 ejemplo + 1 banco de desplegables/herramientas + 3 plantilla en blanco", (() => {
     const listing = execSync(`unzip -l "${PLANTILLA}"`, { encoding: "utf8" });
-    return [1, 2, 3, 4].every((n) => listing.includes(`ppt/slides/slide${n}.xml`)) && !listing.includes("ppt/slides/slide5.xml");
+    return [1, 2, 3, 4, 5].every((n) => listing.includes(`ppt/slides/slide${n}.xml`)) && !listing.includes("ppt/slides/slide6.xml");
   })());
   const ejemplo = slideXml(1);
-  const blanco = slideXml(2);
+  const banco = slideXml(2);
+  const blanco = slideXml(3);
   check("el ejemplo está MARCADO para borrar antes de exportar", ejemplo.includes("BORRA ESTA DIAPOSITIVA"));
   check("el ejemplo trae la cabecera rellenada (TÍTULO/FASE)", ejemplo.includes("TÍTULO") && ejemplo.includes("FASE") && ejemplo.includes("Salida de balón 4+3 bajo presión media"));
+  check("el BANCO (desplegables + herramientas, míster 23-12-2026) está marcado para borrar y NO es una tarea", banco.includes("BORRA ESTA DIAPOSITIVA") && banco.includes("DESPLEGABLES Y HERRAMIENTAS") && !banco.includes("MOMENTO"));
+  check("DESPLEGABLES para no escribir: las 9 clases de FASE como chips", ["Activación", "Fase Ofensiva", "Transición Ofensiva", "Fase Defensiva", "Transición Defensiva", "Rondos", "SSG (juegos reducidos)", "Partidos Condicionados", "Balón Parado (ABP)"].every((k) => banco.includes(k)));
+  check("DESPLEGABLES: chips de TIEMPO, JUGADORES y ESPACIO con los valores típicos", banco.includes("TIEMPO / DURACIÓN (MIN)") && banco.includes("JUGADORES") && banco.includes("ESPACIO") && ["1v1", "11v11", "15 × 10", "68 × 40"].every((k) => banco.includes(k)));
+  check("BOTONES para añadir: el MISMO material que la barra de herramientas de la app (fichas azul/roja, porteros con anillo, balón, cono, valla, portería)", ["FICHAS AZULES", "FICHAS ROJAS", "portero propio", "portero rival", "cono", "valla", "portería"].every((k) => banco.includes(k)));
+  check("HERRAMIENTAS de trazo de la pizarra: continua (pase), discontinua (conducción), recta y círculo de zona", ["continua = pase", "discontinua = conducción", "recta (sin punta)", "círculo de zona"].every((k) => banco.includes(k)));
+  check("instrucciones de «botones» para añadir (Ctrl+D / Copiar → Pegar)", banco.includes("CÓMO AÑADIR") && banco.includes("Ctrl+D"));
+  check("la colocación SIN superponer fichas se pide también en la plantilla (espejo de la física de la app)", banco.includes("NO se superponen"));
   check("las 6 etiquetas de la regla 6 están en la plantilla en blanco", ["TÍTULO", "OBJETIVO", "DURACIÓN", "JUGADORES", "ESPACIO", "FASE"].every((k) => blanco.includes(k)));
   check("líneas MOMENTO n presentes (regla 6: cada MOMENTO es un fotograma)", [1, 2, 3].every((n) => blanco.includes(`MOMENTO ${n}`)));
   check("viñeta de campo en la plantilla (formas sobre el tapiz)", blanco.includes("prstGeom") || blanco.includes("ellipse"));
@@ -712,7 +720,7 @@ if (unzipOk) {
     return ["15803d", "1d4ed8", "ef2323", "f97316"].every((c) => xml.includes(c));
   })());
   check("el ejemplo usa la tarea de la propia app (placeholder del editor «Salida de balón 4+3»)", ejemplo.includes("Salida de balón 4+3 bajo presión media") && ejemplo.includes("Progresar superando la presión media"));
-  check("el editor anuncia que la plantilla es IGUAL que la app (mismos campos + pizarra MOMENTO 1/2)", editorSrc.includes("IGUAL que la app") && editorSrc.includes("MOMENTO 1 y MOMENTO 2"));
+  check("el editor anuncia que la plantilla es IGUAL que la app (mismos campos + desplegables + paleta de la pizarra + MOMENTO 1/2)", editorSrc.includes("IGUAL que la app") && editorSrc.includes("DESPLEGABLES para no escribir") && editorSrc.includes("paleta de la") && editorSrc.includes("MOMENTO 1 y MOMENTO 2"));
   check("instrucciones completas en las NOTAS (el PDF por defecto no las exporta)", (() => {
     try {
       const notas = execSync(`unzip -p "${PLANTILLA}" ppt/notesSlides/notesSlide2.xml`, { encoding: "utf8" });
@@ -729,6 +737,7 @@ check("botón visible «Descargar plantilla (.pptx)» con icono", editorSrc.incl
 check("instrucciones de exportación a PDF en el diálogo (Guardar como)", editorSrc.includes("Archivo → Guardar como → PDF"));
 check("el diálogo explica que la IA generará la tarea CON SU ANIMACIÓN", editorSrc.includes("la IA generará la tarea con su animación"));
 check("el prompt ya espera el formato de la plantilla (regla 6, plantilla CF Método)", libSrc.includes("plantilla CF Método"));
+check("la regla 6 ignora el banco de desplegables/herramientas y portadas (NO son tareas)", libSrc.includes("banco de desplegables") && libSrc.includes("NO son tareas"));
 
 // ---------------------------------------------------------------------------
 console.log("\n⑩ POSTGRESQL REAL (opcional, --pg) — round-trip del relleno vía saveTask");

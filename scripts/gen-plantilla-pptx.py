@@ -1,16 +1,29 @@
 #!/usr/bin/env python3
 """PLANTILLA POWERPOINT CF MÉTODO — ESPEJO EXACTO DE LA APP (míster 22-12-2026:
-«la plantilla a bajar para rellenar y subir tiene que ser igual que la app»).
+«la plantilla a bajar para rellenar y subir tiene que ser igual que la app»;
+míster 23-12-2026: «que la plantilla que se descarga en tareas sea exactamente
+como la app, con desplegables para no escribir, botones para añadir lo que se
+tenga que añadir, herramientas para completar las pizarras»).
 
-Genera public/plantilla-tareas-cf-metodo.pptx: cada diapositiva replica la
-pantalla NUEVA TAREA del editor — formulario a la IZQUIERDA con las MISMAS
-etiquetas que la app (TÍTULO DE LA TAREA · FASE con las 9 clases del
-desplegable · OBJETIVO · DESCRIPCIÓN / DEFINICIÓN DEL TRABAJO · REGLAS DE
-PROVOCACIÓN · PUNTUACIÓN / EVALUACIÓN DEL ENTRENADOR · ESPACIO · TIEMPO /
-DURACIÓN · JUGADORES) y a la DERECHA la pizarra verde (césped #15803d con las
-líneas blancas del campo, fichas azul #1d4ed8 / roja #ef2323 y balón #f97316,
-los colores reales del tapiz) partida en MOMENTO 1 = Fase 1 (posición inicial) y
-MOMENTO 2 = Fase 2 (posición final + flechas de pase).
+Genera public/plantilla-tareas-cf-metodo.pptx — 5 diapositivas:
+  1 · EJEMPLO rellenado (se borra antes de exportar).
+  2 · BANCO DE DESPLEGABLES Y HERRAMIENTAS (se borra antes de exportar):
+      los «desplegables para no escribir» (FASE con las 9 clases del desplegable
+      de la app, TIEMPO, JUGADORES y ESPACIO como chips que se arrastran al
+      campo) y los «botones para añadir» (el mismo material que la barra de
+      herramientas de la pizarra de la app: fichas azules 1-11 y rojas 1-11,
+      porteros con su anillo, balón, cono, valla, portería y las 4 herramientas
+      de trazo: flecha continua, discontinua, recta y círculo de zona rojo
+      translúcido). Cada diapositiva de tarea replica la pantalla NUEVA TAREA
+      del editor — formulario a la IZQUIERDA con las MISMAS etiquetas que la app
+      (TÍTULO DE LA TAREA · FASE · OBJETIVO · DESCRIPCIÓN / DEFINICIÓN DEL
+      TRABAJO · REGLAS DE PROVOCACIÓN · PUNTUACIÓN / EVALUACIÓN DEL ENTRENADOR ·
+      ESPACIO · TIEMPO / DURACIÓN · JUGADORES) y a la DERECHA la pizarra verde
+      (césped #15803d con las líneas blancas del campo, fichas azul #1d4ed8 /
+      roja #ef2323 y balón #f97316, los colores reales del tapiz) partida en
+      MOMENTO 1 = Fase 1 (posición inicial) y MOMENTO 2 = Fase 2 (posición final
+      + flechas de pase).
+  3-5 · PLANTILLA EN BLANCO lista para rellenar y duplicar.
 
 El formato sigue siendo EXACTAMENTE el que la regla 6 del prompt de extracción
 (src/lib/task-pdf-import.ts) ya espera: cabecera TÍTULO/OBJETIVO/DURACIÓN/
@@ -153,7 +166,25 @@ def ficha(slide, cx, cy, num, eq="propia", d=0.30):
     sp.fill.fore_color.rgb = rgb(color)
     sp.line.color.rgb = rgb("0F172A")
     sp.line.width = Pt(1.25)
-    add_shape_text(sp, str(num), size=8, bold=True, color="FFFFFF")
+    if num:
+        add_shape_text(sp, str(num), size=8, bold=True, color="FFFFFF")
+    _clean(sp)
+    return sp
+
+
+def relleno_translucido(sp, hex6, pct):
+    """Relleno sólido con transparencia (pct = opacidad en %), como el círculo
+    de zona de la pizarra (interior rojo translúcido FIJO, sin contorno)."""
+    sp.fill.solid()
+    sp.fill.fore_color.rgb = rgb(hex6)
+    try:
+        spPr = sp.fill._xPr
+        solid = spPr.find(qn("a:solidFill"))
+        clr = solid.find(qn("a:srgbClr"))
+        alpha = clr.makeelement(qn("a:alpha"), {"val": str(int(pct * 1000))})
+        clr.append(alpha)
+    except Exception:
+        sp.fill.fore_color.rgb = rgb("F2A9A5")  # reserva: rojo claro si el XML no acepta alpha
     _clean(sp)
     return sp
 
@@ -166,6 +197,27 @@ def balon(slide, cx, cy, d=0.20):
     sp.line.width = Pt(1.0)
     _clean(sp)
     return sp
+
+
+def portero(slide, cx, cy, eq="propio", d=0.30):
+    """Portero como en el tapiz: anillo BLANCO el propio, NEGRO el rival,
+    con el disco del color del equipo dentro (y borde oscuro para que el
+    anillo blanco se vea sobre el fondo crema del banco)."""
+    anillo = "FFFFFF" if eq == "propio" else "141311"
+    disco = AZUL if eq == "propio" else ROJO
+    ext = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(cx - d / 2), Inches(cy - d / 2), Inches(d), Inches(d))
+    ext.fill.solid()
+    ext.fill.fore_color.rgb = rgb(anillo)
+    ext.line.color.rgb = rgb("0F172A")
+    ext.line.width = Pt(1.0)
+    _clean(ext)
+    di = d - 0.10
+    inte = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(cx - di / 2), Inches(cy - di / 2), Inches(di), Inches(di))
+    inte.fill.solid()
+    inte.fill.fore_color.rgb = rgb(disco)
+    inte.line.fill.background()
+    _clean(inte)
+    return ext
 
 
 def cono(slide, cx, cy, w=0.22, h=0.20):
@@ -245,12 +297,14 @@ NOTAS = """PLANTILLA CF MÉTODO — CÓMO USARLA (esta nota NO se exporta al PDF
 
 1. UNA tarea por diapositiva: duplica una diapositiva en blanco (botón derecho sobre ella → Duplicar) para cada tarea que quieras subir.
 2. Rellena la IZQUIERDA con los mismos campos que la app: Título de la tarea, Fase (marca UNA casilla), Objetivo, Descripción / Definición del trabajo, Reglas de provocación, Puntuación / Evaluación del entrenador y Espacio (Largo × Ancho), Tiempo y Jugadores.
-3. Dibuja en la DERECHA como en la pizarra de la app: MOMENTO 1 = posición inicial (Fase 1) y MOMENTO 2 = posición final (Fase 2). Fichas AZULES = tu equipo (pon el número si quieres), fichas ROJAS = rival, balón NARANJA junto al jugador que lo porta, y FLECHAS para los pases (una flecha va de la ficha de un jugador a la ficha de OTRO jugador; el movimiento de cada jugador lo anima la app sola entre MOMENTO 1 y MOMENTO 2; flecha discontinua = conducción). Ataque siempre hacia la DERECHA.
-4. ¿Necesitas más momentos? Copia un campo verde arriba y renómbralo MOMENTO 3, MOMENTO 4… (máximo 8 por tarea).
-5. Borra la diapositiva de ejemplo (y las que no uses): deja SOLO tus tareas.
-6. Exporta a PDF: Archivo → Guardar como → PDF.
-7. En la app: NUEVA TAREA → Generar desde PDF → sube ese PDF. La IA leerá cada diapositiva como UNA tarea y generará la tarea CON SU ANIMACIÓN en la pizarra del editor.
-8. No cambies las etiquetas de los campos (TÍTULO, OBJETIVO, FASE, ESPACIO, TIEMPO, JUGADORES, MOMENTO n): son las que la IA reconoce."""
+3. DESPLEGABLES PARA NO ESCRIBIR (diapositiva 2): FASE, TIEMPO, JUGADORES y ESPACIO tienen sus chips listos — toca el chip, Ctrl+D (o Copiar → Pegar) y arrástralo al campo de tu diapositiva. También puedes escribir a mano: las ETIQUETAS son las que la IA reconoce, el valor puede ser el que quieras.
+4. BOTONES PARA AÑADIR (diapositiva 2): el banco trae las fichas azules 1-11 y rojas 1-11, los porteros con su anillo, el balón, conos, vallas, porterías y las flechas (continua = pase, discontinua = conducción, recta, círculo de zona rojo translúcido) — el MISMO material que la barra de herramientas de la pizarra de la app. Toca, Ctrl+D y arrastra al campo verde.
+5. Dibuja la pizarra de la DERECHA como en la app: MOMENTO 1 = posición inicial (Fase 1) y MOMENTO 2 = posición final (Fase 2). Fichas AZULES = tu equipo, fichas ROJAS = rival, balón NARANJA junto al jugador que lo porta, y FLECHAS para los pases (una flecha va de la ficha de un jugador a la ficha de OTRO jugador; el movimiento de cada jugador lo anima la app sola entre MOMENTO 1 y MOMENTO 2). Ataque siempre hacia la DERECHA. Como en la pizarra real de la app, NO superpongas las fichas: déjalas separadas para que la IA lea bien las posiciones.
+6. ¿Necesitas más momentos? Copia un campo verde arriba y renómbralo MOMENTO 3, MOMENTO 4… (máximo 8 por tarea).
+7. Borra la diapositiva de ejemplo Y la diapositiva 2 del banco (desplegables/herramientas): deja SOLO tus tareas.
+8. Exporta a PDF: Archivo → Guardar como → PDF.
+9. En la app: NUEVA TAREA → Generar desde PDF → sube ese PDF. La IA leerá cada diapositiva como UNA tarea y generará la tarea CON SU ANIMACIÓN en la pizarra del editor.
+10. No cambies las etiquetas de los campos (TÍTULO, OBJETIVO, FASE, ESPACIO, TIEMPO, JUGADORES, MOMENTO n): son las que la IA reconoce."""
 
 
 def set_notes(slide, text):
@@ -369,6 +423,125 @@ def columna_pizarra(slide, y0, h_campo, con_hint_y=None):
     leyenda(slide, px, hy + 0.26, pw, 0.70)
 
 
+# ---------------------------------------------------------------------------
+# DIAPPOSITIVA BANCO (míster 23-12-2026: «desplegables para no escribir,
+# botones para añadir lo que se tenga que añadir, herramientas para completar
+# las pizarras») — los chips se arrastran (o Ctrl+D) a la diapositiva de la
+# tarea; esta diapositiva NO se exporta (va marcada para borrar).
+# ---------------------------------------------------------------------------
+CLASES = ["Activación", "Fase Ofensiva", "Transición Ofensiva",
+          "Fase Defensiva", "Transición Defensiva", "Rondos",
+          "SSG (juegos reducidos)", "Partidos Condicionados", "Balón Parado (ABP)"]
+TIEMPOS = ["5", "10", "15", "20", "25", "30", "40", "45", "60", "70", "90"]
+JUGADORES_CHIPS = ["1v1", "2v2", "3v3", "4v4", "5v5", "6v6", "7v7", "8v8", "9v9", "10v10", "11v11"]
+ESPACIOS = ["15 × 10", "20 × 15", "25 × 20", "30 × 25", "35 × 25", "40 × 30", "50 × 35", "68 × 40"]
+
+
+def chip_valor(slide, x, y, w, h, texto):
+    """Chip de valor (número / tamaño): botón blanco con borde navy — se arrastra al campo."""
+    sp = add_rect(slide, x, y, w, h, fill="FFFFFF", line=NAVY, lw=1.0, radius=0.5)
+    add_shape_text(sp, texto, size=7.5, bold=True, color=NAVY)
+    return sp
+
+
+def seccion_banco(slide, x, y, w, texto):
+    add_text(slide, x, y, w, 0.18, texto, size=7.5, bold=True, color=NAVY)
+
+
+def diapositiva_banco(prs):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_rect(s, 0, 0, 13.333, 7.5, fill=CREAM)
+    banner = add_rect(s, 0.35, 0.10, 12.63, 0.30, fill=ROJO, radius=0.3)
+    add_shape_text(banner, "BORRA ESTA DIAPOSITIVA ANTES DE EXPORTAR A PDF — aquí solo viven los desplegables y las herramientas", size=9.5, bold=True, color="FFFFFF")
+    add_text(s, 0.35, 0.50, 6.8, 0.34, "DESPLEGABLES Y HERRAMIENTAS — IGUAL QUE LA APP", size=15, bold=True, color=PEEL)
+    add_text(s, 7.0, 0.56, 5.98, 0.24, "toca el chip → Ctrl+D (o Copiar → Pegar) → arrastra al campo de tu diapositiva", size=8, italic=True, color="6C8070", align=PP_ALIGN.RIGHT)
+    add_rect(s, 0.35, 0.92, 12.63, 0.014, fill=NAVY)
+
+    # ---- tarjeta IZQUIERDA: desplegables (para no escribir) ----
+    add_rect(s, 0.35, 1.02, 4.85, 6.28, fill=CREAM2, line=NAVY, lw=1.25, radius=0.045)
+    add_text(s, 0.55, 1.14, 4.45, 0.26, "① DESPLEGABLES — PARA NO ESCRIBIR", size=9.5, bold=True, color=PEEL)
+
+    seccion_banco(s, 0.55, 1.52, 4.45, "FASE — las 9 clases del desplegable de la app (toca, Ctrl+D y arrastra a FASE)")
+    for i, c in enumerate(CLASES):
+        col, fila = i % 2, i // 2
+        pill = add_rect(s, 0.55 + col * 2.30, 1.74 + fila * 0.32, 2.15, 0.28, fill=GREEN_BADGE, radius=0.5)
+        add_shape_text(pill, c, size=7.5, bold=True, color="FFFFFF")
+
+    seccion_banco(s, 0.55, 3.55, 4.45, "TIEMPO / DURACIÓN (MIN) — arrastra el chip a TIEMPO")
+    for i, t in enumerate(TIEMPOS):
+        col, fila = i % 6, i // 6
+        chip_valor(s, 0.55 + col * 0.74, 3.77 + fila * 0.30, 0.66, 0.26, t)
+
+    seccion_banco(s, 0.55, 4.47, 4.45, "JUGADORES — total (ej. 6v6): arrastra el chip a JUGADORES")
+    for i, j in enumerate(JUGADORES_CHIPS):
+        col, fila = i % 6, i // 6
+        chip_valor(s, 0.55 + col * 0.74, 4.69 + fila * 0.30, 0.66, 0.26, j)
+
+    seccion_banco(s, 0.55, 5.39, 4.45, "ESPACIO — LARGO × ANCHO (M): arrastra el chip a ESPACIO")
+    for i, e in enumerate(ESPACIOS):
+        col, fila = i % 4, i // 4
+        chip_valor(s, 0.55 + col * 1.13, 5.61 + fila * 0.30, 1.05, 0.26, e)
+
+    add_text(s, 0.55, 6.30, 4.45, 0.90, "¿Tu valor no está? Escríbelo a mano en la casilla de tu diapositiva: las ETIQUETAS de los campos son lo que la IA reconoce — el valor puede ser el que quieras.", size=7, italic=True, color="6C8070")
+
+    # ---- tarjeta DERECHA: herramientas (el mismo material que la app) ----
+    add_rect(s, 5.45, 1.02, 7.53, 6.28, fill=CREAM2, line=NAVY, lw=1.25, radius=0.045)
+    add_text(s, 5.65, 1.14, 7.13, 0.26, "② HERRAMIENTAS DE LA PIZARRA — EL MISMO MATERIAL QUE LA APP", size=9.5, bold=True, color=PEEL)
+
+    seccion_banco(s, 5.65, 1.52, 7.13, "FICHAS AZULES — TU EQUIPO · el portero propio lleva anillo BLANCO")
+    for i in range(11):
+        ficha(s, 5.85 + i * 0.36, 1.80, i + 1, eq="propia", d=0.30)
+    portero(s, 9.85, 1.80, eq="propio", d=0.30)
+
+    seccion_banco(s, 5.65, 2.14, 7.13, "FICHAS ROJAS — RIVAL · el portero rival lleva anillo NEGRO")
+    for i in range(11):
+        ficha(s, 5.85 + i * 0.36, 2.42, i + 1, eq="rival", d=0.30)
+    portero(s, 9.85, 2.42, eq="rival", d=0.30)
+
+    seccion_banco(s, 5.65, 2.76, 7.13, "BALÓN Y MATERIAL — como la barra de herramientas de la app")
+    balon(s, 5.95, 3.04, d=0.24)
+    add_text(s, 5.62, 3.20, 0.66, 0.16, "balón", size=6.5, color=NAVY, align=PP_ALIGN.CENTER)
+    cono(s, 6.95, 3.04)
+    add_text(s, 6.62, 3.20, 0.66, 0.16, "cono", size=6.5, color=NAVY, align=PP_ALIGN.CENTER)
+    valla(s, 7.95, 3.04)
+    add_text(s, 7.62, 3.20, 0.66, 0.16, "valla", size=6.5, color=NAVY, align=PP_ALIGN.CENTER)
+    porteria(s, 8.95, 3.04, h=0.34)
+    add_text(s, 8.62, 3.20, 0.66, 0.16, "portería", size=6.5, color=NAVY, align=PP_ALIGN.CENTER)
+
+    seccion_banco(s, 5.65, 3.52, 7.13, "FLECHAS Y ZONA — las 4 herramientas de trazo de la pizarra de la app")
+    add_arrow(s, 5.95, 3.82, 6.85, 3.82, color=NAVY, w_pt=2.0)
+    add_text(s, 5.62, 3.96, 1.56, 0.16, "continua = pase", size=6.5, color=NAVY, align=PP_ALIGN.CENTER)
+    add_arrow(s, 7.72, 3.82, 8.62, 3.82, color=NAVY, w_pt=2.0, dash=MSO_LINE.DASH)
+    add_text(s, 7.39, 3.96, 1.56, 0.16, "discontinua = conducción", size=6.5, color=NAVY, align=PP_ALIGN.CENTER)
+    add_arrow(s, 9.49, 3.82, 10.39, 3.82, color=NAVY, w_pt=2.0, head=False)
+    add_text(s, 9.16, 3.96, 1.56, 0.16, "recta (sin punta)", size=6.5, color=NAVY, align=PP_ALIGN.CENTER)
+    zona = slide_zona(s, 11.35, 3.82)
+    add_text(s, 10.93, 3.96, 1.56, 0.16, "círculo de zona (rojo translúcido)", size=6.5, color=NAVY, align=PP_ALIGN.CENTER)
+
+    # ---- cómo añadir (los «botones» de la app) ----
+    add_rect(s, 5.65, 4.34, 7.13, 1.52, fill="FFFFFF", line=BORDE_CARD, lw=1.0, radius=0.08)
+    add_text(s, 5.80, 4.44, 6.85, 0.20, "CÓMO AÑADIR ELEMENTOS — LOS «BOTONES» DE LA APP", size=8, bold=True, color=BRAND600)
+    add_text(s, 5.80, 4.68, 6.85, 1.14,
+             "1. Toca el elemento y pulsa Ctrl+D para DUPLICARLO (o clic derecho → Copiar → Pegar).\n"
+             "2. Arrastra la copia ENCIMA del campo verde de tu diapositiva: fichas, porteros, balón, material y flechas se colocan como en la app.\n"
+             "3. Las flechas se giran y estiran con los puntos de PowerPoint; el dorsal de una ficha se cambia con doble clic.\n"
+             "4. Como en la pizarra real de la app, las fichas NO se superponen: colócalas ya separadas para que la IA lea bien cada posición.",
+             size=7.5, color=NAVY)
+
+    add_text(s, 5.65, 6.06, 7.13, 1.10,
+             "RECUERDA — ESTA DIAPOSITIVA NO ES UNA TAREA Y NO SE EXPORTA: bórrala antes de Archivo → Guardar como → PDF.\n"
+             "Las ETIQUETAS de los campos (TÍTULO, FASE, OBJETIVO, ESPACIO, TIEMPO, JUGADORES) son las que la IA reconoce: no las cambies.",
+             size=7.5, bold=True, color=ROJO)
+    set_notes(s, NOTAS)
+    return s
+
+
+def slide_zona(slide, cx, cy):
+    """Círculo de zona: SIN contorno e interior rojo translúcido (3ª vuelta de la pizarra)."""
+    sp = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(cx - 0.21), Inches(cy - 0.15), Inches(0.42), Inches(0.30))
+    return relleno_translucido(sp, "C9362B", 30)
+
+
 def leyenda(slide, x, y, w, h):
     """Barra de leyenda con los MISMOS colores y material que la barra de herramientas de la app."""
     add_rect(slide, x, y, w, h, fill=CREAM2, line=BORDE_CARD, lw=1.0, radius=0.10)
@@ -477,13 +650,16 @@ def build(salida, sin_banner=False, solo_ejemplo=False):
     set_notes(s1, NOTAS)
 
     if not solo_ejemplo:
-        # --- diapositivas 2-4: plantilla EN BLANCO (igual layout, sin ejemplo) ---
+        # --- diapositiva 2: BANCO de desplegables y herramientas (no se exporta) ---
+        diapositiva_banco(prs)
+        # --- diapositivas 3-5: plantilla EN BLANCO (igual layout, sin ejemplo) ---
         for _ in range(3):
             sb = nueva_slide()
             add_rect(sb, 0, 0, 13.333, 7.5, fill=CREAM)
             cabecera(sb, "____________")
             columna_formulario(sb, 0.78, 6.32)
             columna_pizarra(sb, 0.78, 2.38)
+            add_text(sb, 0.35, 7.16, 12.63, 0.2, "· FASE, TIEMPO, JUGADORES y ESPACIO también se rellenan ARRASTRANDO los chips de la diapositiva «DESPLEGABLES Y HERRAMIENTAS» (bórrala antes de exportar) · las fichas, balón y flechas se copian del mismo banco", size=7, italic=True, color="6C8070")
             set_notes(sb, NOTAS)
 
     prs.save(salida)

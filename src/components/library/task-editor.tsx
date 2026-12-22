@@ -2395,20 +2395,29 @@ export function TaskEditor({
             {/* PLANTILLA POWERPOINT (míster 22-12-2026: «las tareas ahora están
                 en un power point que habría que convertir a pdf... incorporar
                 una plantilla para descargar, rellenarlo rápido con el power
-                point para luego subir») — el formato de la plantilla es
-                EXACTAMENTE el que el prompt de extracción espera (regla 6:
-                cabecera TÍTULO/…/FASE + viñeta de campo + líneas MOMENTO n),
-                así que lo rellenado en ella entra limpio por el flujo de
-                abajo. Las instrucciones completas van en las NOTAS de cada
-                diapositiva (el PDF de PowerPoint no exporta notas). */}
+                point para luego subir» · 23-12-2026: «que la plantilla que se
+                descarga en tareas sea exactamente como la app, con desplegables
+                para no escribir, botones para añadir lo que se tenga que
+                añadir, herramientas para completar las pizarras») — la
+                plantilla trae AHORA una diapositiva BANCO con los desplegables
+                de la app (FASE, TIEMPO, JUGADORES, ESPACIO como chips) y el
+                mismo material de la pizarra (fichas, porteros, balón, flechas,
+                conos, vallas, porterías), y el formato de las diapositivas de
+                tarea es EXACTAMENTE el que el prompt de extracción espera
+                (regla 6: cabecera TÍTULO/…/FASE + viñeta de campo + líneas
+                MOMENTO n; el banco NO es una tarea y la regla 6 ya lo dice).
+                Las instrucciones completas van en las NOTAS de cada diapositiva
+                (el PDF de PowerPoint no exporta notas). */}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-sky-200 bg-sky-50 p-3">
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-black text-sky-900">¿Tus tareas están en PowerPoint?</p>
                 <p className="text-[11px] leading-snug text-sky-800">
                   Descarga la plantilla CF Método —IGUAL que la app: los mismos campos del formulario a la izquierda
-                  (TÍTULO, FASE, OBJETIVO, DESCRIPCIÓN, REGLAS, EVALUACIÓN, ESPACIO, TIEMPO y JUGADORES) y la pizarra
-                  verde con MOMENTO 1 y MOMENTO 2 a la derecha— y rellena UNA tarea por diapositiva. Luego expórtala a
-                  PDF (Archivo → Guardar como → PDF) y súbelo aquí: la IA generará la tarea con su animación.
+                  (TÍTULO, FASE, OBJETIVO, DESCRIPCIÓN, REGLAS, EVALUACIÓN, ESPACIO, TIEMPO y JUGADORES) con sus
+                  DESPLEGABLES para no escribir (chips de FASE, TIEMPO, JUGADORES y ESPACIO), la misma paleta de la
+                  pizarra (fichas azules y rojas, porteros, balón, conos, vallas, porterías y flechas) y la pizarra
+                  verde con MOMENTO 1 y MOMENTO 2 a la derecha. Rellena UNA tarea por diapositiva, expórtala a PDF
+                  (Archivo → Guardar como → PDF) y súbelo aquí: la IA generará la tarea con su animación.
                 </p>
               </div>
               <a
