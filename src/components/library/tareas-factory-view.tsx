@@ -33,6 +33,10 @@ export function TareasFactoryView({
   platform?: boolean;
 }) {
   const canWrite = platform ? canWriteCatedra(role) : canWriteClubContent(role);
+  // Generar desde PDF (míster 22-12-2026): «más adelante solo será para algunos
+  // usuarios» — HOY: quien escribe y NO es ANALYST (COACH_ADMIN y
+  // PLATFORM_ADMIN). Cuando toque restringirlo más, es UNA línea aquí.
+  const canImportPdf = canWrite && role !== "ANALYST";
   // La ficha y el editor guardan el ID, no la instantánea del clic: tras cada
   // refresh del LiveSync (otro usuario —el míster en su pantalla— cambió algo)
   // la vista deriva la tarea del dato FRESCO del servidor y el editor se
@@ -183,6 +187,7 @@ export function TareasFactoryView({
           subTareas={data.subTareas}
           subprinciples={data.subprinciples}
           platform={platform}
+          canImportPdf={canImportPdf}
           onClose={() => setTaskEditor(null)}
         />
       )}

@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "r
 import { useRouter } from "next/navigation";
 import {
   Circle,
+  FileText,
   Loader2,
   Minus,
   MonitorPlay,
@@ -12,6 +13,7 @@ import {
   Plus,
   RectangleHorizontal,
   RotateCcw,
+  Sparkles,
   Square,
   Trash2,
   X,
@@ -20,6 +22,8 @@ import { TASK_TIPOS, canonicalFamilyId, resolveTipoId, taskTipoMeta } from "@/li
 import { FIELD_ZONE_VALUES, fieldZoneLabel } from "@/lib/field-zone";
 import { normalizeEquipment } from "@/lib/training-gear";
 import { saveTask } from "@/app/dashboard/library/actions";
+import { buildPdfFillFromDraft } from "@/lib/task-pdf-fill";
+import type { ExtractedTaskDraft } from "@/lib/task-pdf-import";
 import type { LibraryData, SubTareaNode, TaskCard } from "@/components/library/types";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -246,6 +250,7 @@ export function TaskEditor({
   subTareas,
   subprinciples,
   platform,
+  canImportPdf = false,
   onClose,
 }: {
   task: TaskCard | null;
@@ -255,6 +260,10 @@ export function TaskEditor({
   subTareas: SubTareaNode[];
   subprinciples: LibraryData["subprinciples"];
   platform: boolean;
+  /** Generación desde PDF (API Gemini): solo tareas NUEVAS y solo para los
+      roles que la vista decida (hoy COACH_ADMIN y PLATFORM_ADMIN; mañana,
+      cuando el míster lo pida, podrá afearse a cualquier lista de usuarios). */
+  canImportPdf?: boolean;
   onClose: () => void;
 }) {
   const { toast } = useToast();
@@ -396,6 +405,90 @@ export function TaskEditor({
     })) ?? [],
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // ---------------------------------------------------------------------
+  // GENERAR DESDE PDF (míster 22-12-2026): el botón vive en este editor;
+  // la API analiza el PDF y la tarea se RELLENA AQUÍ, como si se escribiera
+  // a mano pero la hace el API. La ruta de biblioteca (clase/sub-tarea) NO
+  // se toca: el editor ya está abierto en la ruta exacta del árbol y la
+  // tarea se guarda YA ORDENADA en ese sitio.
+  // ---------------------------------------------------------------------
+  const [pdfOpen, setPdfOpen] = useState(false);
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const [pdfTasks, setPdfTasks] = useState<ExtractedTaskDraft[]>([]);
+  const [pdfMeta, setPdfMeta] = useState<{ fileName: string; pageCount: number } | null>(null);
+
+  const canGeneratePdf = canImportPdf && !task;
+
+  function resetPdfPanel() {
+    setPdfFile(null);
+    setPdfError(null);
+    setPdfTasks([]);
+    setPdfMeta(null);
+  }
+
+  async function handlePdfExtract() {
+    if (!pdfFile) {
+      setPdfError("Selecciona primero un PDF.");
+      return;
+    }
+    setPdfError(null);
+    setPdfBusy(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", pdfFile);
+      const res = await fetch("/api/tasks/import-pdf", {
+        method: "POST",
+        body: formData,
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        import?: { fileName: string; pageCount: number; tasks: ExtractedTaskDraft[] };
+      } | null;
+      if (!res.ok || !data?.ok || !data.import) {
+        setPdfError(data?.error ?? "No se pudo analizar el PDF. Inténtalo de nuevo.");
+        return;
+      }
+      if (!data.import.tasks?.length) {
+        setPdfError("La IA no detectó tareas en ese PDF. Prueba con otra página u otro documento.");
+        return;
+      }
+      setPdfMeta({ fileName: data.import.fileName, pageCount: data.import.pageCount });
+      setPdfTasks(data.import.tasks);
+    } catch {
+      setPdfError("Error de red al analizar el PDF.");
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
+  function handlePdfApply(draft: ExtractedTaskDraft) {
+    const { fill, notes } = buildPdfFillFromDraft(draft, {
+      hasPresetRoute: Boolean(presetTipo || presetSubTareaId),
+    });
+    setTitle(fill.title);
+    setObjective(fill.objective);
+    setDefinicionTrabajo(fill.definicionTrabajo);
+    setDurationMin(fill.durationMin);
+    if (fill.teamSizes) setTeamSizes(fill.teamSizes);
+    if (fill.spaceLengthM !== null) setSpaceLengthM(String(fill.spaceLengthM));
+    if (fill.spaceWidthM !== null) setSpaceWidthM(String(fill.spaceWidthM));
+    if (fill.spaceNote) setSpaceNote(fill.spaceNote);
+    setCoachingPoints(fill.coachingPoints);
+    setProvocationRules(fill.rulesOfProvocation);
+    if (fill.phases) setPhases(fill.phases);
+    if (fill.familySuggestion && !presetTipo) setTipoId(fill.familySuggestion);
+    setPdfOpen(false);
+    resetPdfPanel();
+    toast({
+      title: "Tarea generada desde el PDF",
+      description: notes.length ? notes.join(" · ") : "Revisa los campos y crea la tarea.",
+      duration: 7000,
+    });
+  }
 
   void fieldZoneOptions;
   void subprinciples;
@@ -1056,6 +1149,22 @@ export function TaskEditor({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              {canGeneratePdf && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={pdfBusy}
+                  onClick={() => {
+                    resetPdfPanel();
+                    setPdfOpen(true);
+                  }}
+                  title="La IA lee un PDF de tareas y rellena este formulario por ti"
+                  className="rounded-xl border-brand-600/50 bg-brand-600/10 text-brand-700 hover:bg-brand-600/20 font-bold"
+                >
+                  <Sparkles className="w-4 h-4 mr-1.5" aria-hidden />
+                  Generar desde PDF
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="outline"
@@ -2249,6 +2358,127 @@ export function TaskEditor({
               taskId={task?.id ?? "draft"}
               zoneLabel={fieldZone}
             />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* GENERAR DESDE PDF — el PDF se elige aquí, la API lo analiza y cada
+          tarea detectada se vuelca EN EL FORMULARIO de arriba («como si fuese
+          manual, pero la hace el API», míster 22-12-2026). La clase/sub-tarea
+          no se tocan: la ruta ya la eligió el árbol al abrir este editor. */}
+      <Dialog open={pdfOpen} onOpenChange={(open) => !open && setPdfOpen(false)}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl border-[#1c2b36] bg-[#fcfaf3]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 font-black text-peel">
+              <Sparkles className="w-4 h-4 text-brand-600" aria-hidden />
+              Generar tarea desde PDF
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[#4b6050]">
+              La IA lee el PDF y rellena el formulario por ti. Se guardará en la ruta exacta donde abriste el editor
+              {presetSubTareaId ? " (sub-tarea seleccionada en el árbol)" : presetTipo ? " (clase seleccionada en el árbol)" : ""} — luego ajusta lo que quieras antes de crearla.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#dcd6be] bg-white p-3">
+              <FileText className="w-4 h-4 shrink-0 text-[#6c8070]" aria-hidden />
+              <input
+                type="file"
+                accept="application/pdf,.pdf"
+                disabled={pdfBusy}
+                onChange={(e) => {
+                  setPdfFile(e.target.files?.[0] ?? null);
+                  setPdfError(null);
+                }}
+                className="block min-w-0 flex-1 text-xs text-[#4b6050] file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white hover:file:bg-brand"
+              />
+              <Button
+                type="button"
+                disabled={!pdfFile || pdfBusy}
+                onClick={handlePdfExtract}
+                className="rounded-lg bg-brand-600 hover:bg-brand text-white text-xs font-black"
+              >
+                {pdfBusy ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" aria-hidden />
+                    Analizando…
+                  </>
+                ) : (
+                  "Analizar con la IA"
+                )}
+              </Button>
+            </div>
+
+            {pdfError && (
+              <div className="rounded-lg border border-rose-500/40 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
+                {pdfError}
+              </div>
+            )}
+
+            {pdfMeta && pdfTasks.length > 0 && (
+              <>
+                <p className="text-[11px] font-bold text-[#4b6050]">
+                  {pdfMeta.fileName} · {pdfMeta.pageCount} {pdfMeta.pageCount === 1 ? "página" : "páginas"} ·{" "}
+                  {pdfTasks.length} {pdfTasks.length === 1 ? "tarea detectada" : "tareas detectadas"} — elige la que
+                  quieras generar (podrás repetir el proceso con otro PDF):
+                </p>
+                <div className="space-y-2">
+                  {pdfTasks.map((draft, idx) => (
+                    <div
+                      key={`${draft.sourcePage}-${idx}`}
+                      className="rounded-xl border border-[#dcd6be] bg-white p-3 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="rounded-md bg-cream px-2 py-0.5 text-[10px] font-black text-[#3d5844]">
+                          Pág. {draft.sourcePage}
+                        </span>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${
+                            draft.confidence === "high"
+                              ? "border-emerald-500/40 bg-emerald-50 text-emerald-700"
+                              : draft.confidence === "low"
+                                ? "border-rose-500/40 bg-rose-50 text-rose-700"
+                                : "border-amber-500/40 bg-amber-50 text-amber-700"
+                          }`}
+                        >
+                          {draft.confidence === "high"
+                            ? "Alta confianza"
+                            : draft.confidence === "low"
+                              ? "Revisar"
+                              : "Confianza media"}
+                        </span>
+                      </div>
+                      <p className="text-sm font-black text-peel leading-snug">{draft.title}</p>
+                      <p className="text-[11px] text-[#4b6050]">
+                        {[
+                          draft.durationMin ? `${draft.durationMin} min` : null,
+                          draft.playersCount ? `${draft.playersCount} jugadores` : null,
+                          draft.spaceDimensions ?? null,
+                          draft.subtaskName ?? null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || "Sin datos numéricos detectados"}
+                      </p>
+                      {draft.warnings.length > 0 && (
+                        <p className="text-[10px] font-semibold text-amber-700">{draft.warnings.join(" · ")}</p>
+                      )}
+                      <Button
+                        type="button"
+                        onClick={() => handlePdfApply(draft)}
+                        className="w-full rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black"
+                      >
+                        Rellenar el formulario con esta tarea
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
+            <p className="text-[10px] leading-snug text-[#6c8070]">
+              La clase y la sub-tarea no cambian: la tarea se guardará en la ruta del árbol donde abriste este editor.
+              Límite: PDFs de hasta 15 MB.
+            </p>
           </div>
         </DialogContent>
       </Dialog>

@@ -48,6 +48,10 @@ export function LibraryView({
     : null;
 
   const canWrite = platform ? canWriteCatedra(role) : canWriteClubContent(role);
+  // Generar desde PDF (míster 22-12-2026): «más adelante solo será para algunos
+  // usuarios» — HOY: quien escribe y NO es ANALYST (COACH_ADMIN y
+  // PLATFORM_ADMIN). Cuando toque restringirlo más, es UNA línea aquí.
+  const canImportPdf = canWrite && role !== "ANALYST";
 
   const openEditTask = (t: TaskCard) => {
     setTaskDetailId(null);
@@ -169,6 +173,7 @@ export function LibraryView({
           subTareas={data.subTareas}
           subprinciples={data.subprinciples}
           platform={platform}
+          canImportPdf={canImportPdf}
           onClose={() => setTaskEditor(null)}
         />
       )}

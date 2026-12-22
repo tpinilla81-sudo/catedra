@@ -1,8 +1,6 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
-import { createTenantClient } from "@/lib/tenant";
+import { resolveApiContext } from "@/lib/pilar2-api";
 import {
   buildTaskPdfExtractionPrompt,
   parseGeminiTaskExtractionResponse,
@@ -34,26 +32,30 @@ function getGeminiApiKey(): string | null {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) {
-      return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-    }
+    // Patrón canónico de la app: sesión + Tenant Guard en un paso (el clubId
+    // viene SIEMPRE del JWT; la versión original leía de la sesión un campo
+    // tenantId que NO existe → la API devolvía 400 siempre y nunca pudo usarse).
+    const ctx = await resolveApiContext();
+    if (!ctx.ok) return ctx.res;
+    void ctx.db; // el guard ya validó sesión+club; la extracción no toca la BD
 
-    const tenantId = (session.user as { tenantId?: string | null }).tenantId;
-    if (!tenantId) {
+    // El botón solo lo ven COACH_ADMIN/PLATFORM_ADMIN: el guard de servidor
+    // repite la regla («el guard real SIEMPRE vive en el servidor») y mañana
+    // se estrecha aquí si el míster lo quiere aún más cerrado.
+    if (ctx.user.role === "ANALYST") {
       return NextResponse.json(
-        { error: "Tenant no resuelto en la sesión" },
-        { status: 400 },
+        { error: "Tu rol no puede generar tareas desde PDF." },
+        { status: 403 },
       );
     }
-
-    // Inicializa el cliente de tenant para mantener coherencia con el resto de rutas.
-    void createTenantClient(tenantId);
 
     const apiKey = getGeminiApiKey();
     if (!apiKey) {
       return NextResponse.json(
-        { error: "Falta GEMINI_API_KEY en la configuración del servidor" },
+        {
+          error:
+            "La generación desde PDF no está activada: falta GEMINI_API_KEY en la configuración del servidor. El administrador debe añadirla en Vercel (Settings → Environment Variables) y redeployar.",
+        },
         { status: 500 },
       );
     }
@@ -188,7 +190,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      tenantId,
+      clubId: ctx.clubId,
       import: payload,
     });
   } catch (err) {
