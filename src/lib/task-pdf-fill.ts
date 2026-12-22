@@ -12,7 +12,12 @@
 // Puro y sin dependencias de runtime → testeable con bun sin Prisma ni red.
 // ============================================================================
 
-import type { ExtractedTaskDraft } from "@/lib/task-pdf-import";
+import type {
+  AnimacionExtraida,
+  ExtractedTaskDraft,
+  FotogramaExtraido,
+} from "@/lib/task-pdf-import";
+import type { BoardActor, BoardArrow, BoardFrame } from "@/lib/board-animation";
 
 /** Fases del juego válidas en el SERVIDOR (src/lib/library-access.ts PHASES). */
 export const GAME_PHASES_VALIDAS = [
@@ -71,6 +76,8 @@ export interface PdfEditorFill {
   phases: string[] | null;
   /** Sugerencia de clase SOLO para editores abiertos sin ruta del árbol. */
   familySuggestion: string | null;
+  /** Animación del PDF convertida a la pizarra (Fase 1/Fase 2); null = no tocar. */
+  boardFrames: [BoardFrame, BoardFrame] | null;
 }
 
 export interface PdfFillResult {
@@ -117,6 +124,90 @@ export function parsePdfSpaceDimensions(raw: string | null | undefined): {
   }
 
   return { lengthM: null, widthM: null, note: `Espacio según el PDF: ${text}` };
+}
+
+/**
+ * Animación del PDF → LAS DOS FASES de la pizarra del editor (míster
+ * 22-12-2026: «la manera más automática y rápida de generar la animación»).
+ * Fase 1 = disposición inicial (momento 1), Fase 2 = momento final + las
+ * flechas de pase del guion (distintas, en orden de momento, capadas a 6):
+ * exactamente lo que el míster dibuja a mano en el tapiz. El balón entra
+ * como herramienta «balones» en cada fase. La animación queda VISTA y
+ * EDITABLE en la pizarra ANTES de guardar y viaja por el MISMO camino que
+ * la pizarra manual (compileBoardAnimation → Task.animationData) — cero
+ * cambios de guardado, cero migración. Nunca lanza.
+ */
+export const PDF_ANIM_FLECHAS_MAX = 6;
+
+function actoresDeMomento(beat: FotogramaExtraido): BoardActor[] {
+  const actores: BoardActor[] = beat.fichas.map((fch) => ({
+    id: `pdf-${fch.id}`,
+    kind: fch.eq === "rival" ? ("rival" as const) : ("propio" as const),
+    label: fch.num !== undefined ? String(fch.num) : fch.id,
+    jerseyNumber: fch.num !== undefined ? String(fch.num) : undefined,
+    color: fch.eq === "rival" ? ("rojo" as const) : ("azul" as const),
+    x: fch.x,
+    y: fch.y,
+  }));
+  if (beat.balon) {
+    actores.push({
+      id: "pdf-balon",
+      kind: "herramienta",
+      tool: "balones",
+      label: "Balón",
+      x: beat.balon.x,
+      y: beat.balon.y,
+    });
+  }
+  return actores;
+}
+
+export function buildPdfBoardFrames(
+  anim: AnimacionExtraida | null | undefined,
+): { frames: [BoardFrame, BoardFrame] | null; note: string | null } {
+  if (!anim || !Array.isArray(anim.fotogramas) || anim.fotogramas.length === 0) {
+    return { frames: null, note: null };
+  }
+
+  const inicial = anim.fotogramas[0];
+  const final = anim.fotogramas[anim.fotogramas.length - 1];
+
+  // Flechas del guion: pases DISTINTOS en orden de momento, dibujados entre
+  // las posiciones INICIALES de las fichas (es el patrón que el míster dibuja
+  // en la pizarra; el movimiento real ya lo pinta la interpolación).
+  const posInicial = new Map(inicial.fichas.map((fch) => [fch.id, fch]));
+  const vistas = new Set<string>();
+  const flechas: BoardArrow[] = [];
+  for (const fl of Array.isArray(anim.flechas) ? anim.flechas : []) {
+    if (flechas.length >= PDF_ANIM_FLECHAS_MAX) break;
+    const clave = `${fl.desde}->${fl.hasta}`;
+    const a = posInicial.get(fl.desde);
+    const b = posInicial.get(fl.hasta);
+    if (vistas.has(clave) || !a || !b) continue;
+    vistas.add(clave);
+    flechas.push({
+      id: `pdf-flecha-${flechas.length + 1}`,
+      style: fl.tipo === "conduccion" ? "dashed" : "solid",
+      strokeWidth: 0.55,
+      x1: a.x,
+      y1: a.y,
+      x2: b.x,
+      y2: b.y,
+    });
+  }
+
+  const frames: [BoardFrame, BoardFrame] = [
+    { step: 0, actors: actoresDeMomento(inicial), shapes: [], arrows: [] },
+    { step: 1, actors: actoresDeMomento(final), shapes: [], arrows: flechas },
+  ];
+
+  const momentos = anim.fotogramas.length;
+  const note =
+    momentos > 1
+      ? `Animación desde el PDF: ${momentos} momentos → pizarra Fase 1/Fase 2${flechas.length ? ` · ${flechas.length} flechas` : ""} — ajústala en el tapiz si quieres`
+      : "Animación desde el PDF: colocación inicial en la pizarra";
+
+  return { frames, note };
 }
 
 /**
@@ -167,6 +258,10 @@ export function buildPdfFillFromDraft(
     notes.push(`Demarcaciones detectadas (${draft.positions.join(", ")}) — la ficha de tarea no las guarda, tenlas a mano`);
   }
 
+  // Animación: el dibujo del PDF → las DOS fases de la pizarra del editor.
+  const pdfAnim = buildPdfBoardFrames(draft.animacion);
+  if (pdfAnim.note) notes.push(pdfAnim.note);
+
   for (const warning of draft.warnings) {
     notes.push(warning);
   }
@@ -185,6 +280,7 @@ export function buildPdfFillFromDraft(
       rulesOfProvocation: draft.rules,
       phases,
       familySuggestion,
+      boardFrames: pdfAnim.frames,
     },
     notes,
   };

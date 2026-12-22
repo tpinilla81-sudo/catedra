@@ -481,6 +481,17 @@ export function TaskEditor({
     setProvocationRules(fill.rulesOfProvocation);
     if (fill.phases) setPhases(fill.phases);
     if (fill.familySuggestion && !presetTipo) setTipoId(fill.familySuggestion);
+    // ANIMACIÓN DEL PDF (míster 22-12-2026): el dibujo extraído llega ya
+    // convertido a las DOS fases de la pizarra → la animación queda VISTA y
+    // EDITABLE en el tapiz ANTES de guardar y viaja por el MISMO camino que la
+    // pizarra manual (compileBoardAnimation → Task.animationData). Solo tareas
+    // NUEVAS: el botón «Generar desde PDF» ya exige canImportPdf && !task, así
+    // que este relleno jamás pisa la pizarra de una tarea existente.
+    if (fill.boardFrames) {
+      setBoardFrames(fill.boardFrames);
+      setActiveStep(0);
+      setSelectedId(null);
+    }
     setPdfOpen(false);
     resetPdfPanel();
     toast({
@@ -2459,6 +2470,16 @@ export function TaskEditor({
                           .filter(Boolean)
                           .join(" · ") || "Sin datos numéricos detectados"}
                       </p>
+                      {draft.animacion && (
+                        <div className="flex items-center gap-1.5 text-[10px] font-black text-sky-700">
+                          <MonitorPlay className="w-3 h-3" aria-hidden />
+                          Animación detectada · {draft.animacion.fotogramas.length}{" "}
+                          {draft.animacion.fotogramas.length === 1 ? "momento" : "momentos"}
+                          {draft.animacion.flechas.length > 0
+                            ? ` · ${draft.animacion.flechas.length} flechas`
+                            : ""}
+                        </div>
+                      )}
                       {draft.warnings.length > 0 && (
                         <p className="text-[10px] font-semibold text-amber-700">{draft.warnings.join(" · ")}</p>
                       )}

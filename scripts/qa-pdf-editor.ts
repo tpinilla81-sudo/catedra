@@ -19,7 +19,10 @@
 // mensaje ACCIONABLE si falta GEMINI_API_KEY; ⑤ el código superado por este
 // flujo (modal suelto + commit roto contra el schema) está FUERA del árbol;
 // ⑥ los flujos previos no rotos: saveTask del editor sin tocar, TasksTab/
-// TaskDetailSheet intactos. + Pruebas contra PostgreSQL REAL si se puede.
+// TaskDetailSheet intactos; ⑦ ANIMACIÓN: el dibujo del PDF se extrae como
+// momentos normalizados y llega a la pizarra como las DOS fases del tapiz
+// (round-trip unidad normalize→buildPdfBoardFrames→fill, chip en la tarjeta).
+// + Pruebas contra PostgreSQL REAL si se puede.
 // Uso: bun scripts/qa-pdf-editor.ts [--pg]
 // ============================================================================
 
@@ -51,6 +54,7 @@ const factorySrc = read("src/components/library/tareas-factory-view.tsx");
 const librarySrc = read("src/components/library/library-view.tsx");
 const apiSrc = read("src/app/api/tasks/import-pdf/route.ts");
 const libSrc = read("src/lib/task-pdf-import.ts");
+const boardSrc = read("src/lib/board-animation.ts");
 
 // ---------------------------------------------------------------------------
 console.log("\n① EL BOTÓN EN EL EDITOR (interface de tarea)");
@@ -150,6 +154,8 @@ check(
 console.log("\n③ PURO DE MAPEO PDF → EDITOR (unidad, con bun)");
 // ---------------------------------------------------------------------------
 const fillMod = await import(`${ROOT}/src/lib/task-pdf-fill.ts`);
+const boardMod = await import(`${ROOT}/src/lib/board-animation.ts`);
+const importMod = await import(`${ROOT}/src/lib/task-pdf-import.ts`);
 const {
   buildPdfFillFromDraft,
   parsePdfSpaceDimensions,
@@ -180,7 +186,7 @@ check("espacio solo largo «40m» → largo 40 + nota", (() => {
 })());
 check("espacio textual «media cancha» → nota textual sin números", (() => {
   const r = parsePdfSpaceDimensions("media cancha");
-  return r.lengthM === null && r.widthM === null && r.note?.includes("media cancha");
+  return r.lengthM === null && r.widthM === null && r.note?.includes("media cancha") === true;
 })());
 check("espacio vacío → nada", (() => {
   const r = parsePdfSpaceDimensions("");
@@ -235,7 +241,7 @@ check(
 );
 
 // buildPdfFillFromDraft
-const draftBase = {
+const draftBase: import("../src/lib/task-pdf-import").ExtractedTaskDraft = {
   sourcePage: 3,
   title: "Rondo 5v2 en rombo",
   objective: "Conservación con presión",
@@ -247,11 +253,49 @@ const draftBase = {
   groupKey: null,
   subtaskId: null,
   subtaskName: "Rondos",
-  positions: ["MCD", "MC"],
+  positions: ["PD", "CM"],
   coachingPoints: ["Ángulos de pase", "Cuerpo orientado"],
   rules: ["2 toques máximo", "Roba → sale"],
   confidence: "high" as const,
   warnings: ["Subtarea «rondos-5v2» no coincide; revísala."],
+  animacion: null,
+};
+
+// Momento de dibujo típico que devolvería Gemini para un rondo 5v2.
+const animPdf = {
+  fotogramas: [
+    {
+      fichas: [
+        { id: "1", eq: "propia", x: 10, y: 50, num: 1 },
+        { id: "2", eq: "propia", x: 30, y: 20 },
+        { id: "3", eq: "propia", x: 30, y: 80 },
+        { id: "4", eq: "propia", x: 70, y: 20 },
+        { id: "5", eq: "propia", x: 70, y: 80 },
+        { id: "r1", eq: "rival", x: 50, y: 40 },
+        { id: "r2", eq: "rival", x: 50, y: 60 },
+      ],
+      balon: { x: 10, y: 50, con: "1" },
+      etiqueta: "Disposición inicial",
+    },
+    {
+      fichas: [
+        { id: "1", eq: "propia", x: 10, y: 50, num: 1 },
+        { id: "2", eq: "propia", x: 30, y: 20 },
+        { id: "3", eq: "propia", x: 30, y: 80 },
+        { id: "4", eq: "propia", x: 70, y: 20 },
+        { id: "5", eq: "propia", x: 70, y: 80 },
+        { id: "r1", eq: "rival", x: 40, y: 40 },
+        { id: "r2", eq: "rival", x: 40, y: 60 },
+      ],
+      balon: { x: 30, y: 20, con: "2" },
+      etiqueta: "Primer pase al palo corto",
+    },
+  ],
+  flechas: [
+    { desde: "1", hasta: "2", momento: 2, tipo: "pase" },
+    { desde: "2", hasta: "4", momento: 3, tipo: "pase" },
+    { desde: "1", hasta: "2", momento: 4, tipo: "pase" }, // duplicado → se capara
+  ],
 };
 
 check("relleno básico: título/objetivo/definición/duración", (() => {
@@ -303,7 +347,7 @@ check("SIN ruta del árbol: clase sugerida rondos + nota", (() => {
 })());
 check("demarcaciones detectadas → nota (la ficha no las guarda)", (() => {
   const { notes } = buildPdfFillFromDraft(draftBase, { hasPresetRoute: true });
-  return notes.some((n: string) => n.includes("MCD, MC") && n.includes("no las guarda"));
+  return notes.some((n: string) => n.includes("PD, CM") && n.includes("no las guarda"));
 })());
 check("warnings del PDF pasan a notas del editor", (() => {
   const { notes } = buildPdfFillFromDraft(draftBase, { hasPresetRoute: true });
@@ -447,7 +491,172 @@ check(
 );
 
 // ---------------------------------------------------------------------------
-console.log("\n⑧ POSTGRESQL REAL (opcional, --pg) — round-trip del relleno vía saveTask");
+console.log("\n⑧ ANIMACIÓN EXTRAÍDA DEL PDF — normalize → pizarra → relleno (unidad)");
+// ---------------------------------------------------------------------------
+const { normalizeAnimacionExtraida, normalizeExtractedTask } = importMod;
+const { buildPdfBoardFrames, PDF_ANIM_FLECHAS_MAX } = fillMod as typeof import("../src/lib/task-pdf-fill") & {
+  buildPdfBoardFrames: typeof import("../src/lib/task-pdf-fill").buildPdfBoardFrames;
+  PDF_ANIM_FLECHAS_MAX: number;
+};
+
+// normalizeAnimacionExtraida (la puerta de entrada de lo que dicta Gemini)
+const animNorm = normalizeAnimacionExtraida(animPdf);
+check("animación válida del PDF sobrevive a la normalización", animNorm !== null && animNorm.fotogramas.length === 2);
+check("fichas normalizadas con eq/x/y y el dorsal solo si es legible", (() => {
+  const f0 = animNorm?.fotogramas[0];
+  const propia = f0?.fichas.find((f) => f.id === "1");
+  const rival = f0?.fichas.find((f) => f.id === "r1");
+  return propia?.eq === "propia" && propia?.x === 10 && propia?.y === 50 && propia?.num === 1 &&
+    rival?.eq === "rival" && rival?.num === undefined;
+})());
+check("balón con portador válido (con = id existente en el momento)", animNorm?.fotogramas[0]?.balon?.con === "1");
+check("coordenadas fuera de rango se RECORTAN a 0-100", (() => {
+  const r = normalizeAnimacionExtraida({ fotogramas: [{ fichas: [{ id: "a", eq: "propia", x: -5, y: 140 }] }] });
+  const f = r?.fotogramas[0]?.fichas[0];
+  return f?.x === 0 && f?.y === 100;
+})());
+check("ids duplicados en un momento se descartan", (() => {
+  const r = normalizeAnimacionExtraida({
+    fotogramas: [{ fichas: [{ id: "a", eq: "propia", x: 10, y: 10 }, { id: "a", eq: "rival", x: 20, y: 20 }, { id: "b", eq: "rival", x: 30, y: 30 }] }],
+  });
+  return r?.fotogramas[0]?.fichas.length === 2 && r?.fotogramas[0]?.fichas[0]?.eq === "propia";
+})());
+check("balón con portador INVENTADO pierde el con (pero conserva posición)", (() => {
+  const r = normalizeAnimacionExtraida({
+    fotogramas: [{ fichas: [{ id: "a", eq: "propia", x: 10, y: 10 }], balon: { x: 12, y: 12, con: "fantasma" } }],
+  });
+  return r?.fotogramas[0]?.balon?.x === 12 && r?.fotogramas[0]?.balon?.con === undefined;
+})());
+check("flechas solo entre fichas del momento inicial; momento acotado a [1..8]", (() => {
+  const r = normalizeAnimacionExtraida({
+    fotogramas: [{ fichas: [{ id: "a", eq: "propia", x: 10, y: 10 }, { id: "b", eq: "propia", x: 30, y: 30 }] }],
+    flechas: [
+      { desde: "a", hasta: "b", momento: 99 },
+      { desde: "a", hasta: "fantasma", momento: 1 },
+      { desde: "a", hasta: "a", momento: 1 },
+      { desde: "b", hasta: "a" },
+    ],
+  });
+  return r?.flechas.length === 2 && r?.flechas[0]?.momento === 8 && r?.flechas[1]?.momento === 1;
+})());
+check("techos: 8 momentos / 22 fichas por momento", (() => {
+  const muchos = Array.from({ length: 20 }, (_, i) => ({
+    fichas: [{ id: `f${i}`, eq: "propia", x: (i * 5) % 100, y: 50 }],
+  }));
+  const r = normalizeAnimacionExtraida({ fotogramas: muchos });
+  const muchasFichas = Array.from({ length: 40 }, (_, i) => ({ id: `p${i}`, eq: "rival", x: 5, y: (i * 2) % 100 }));
+  const r2 = normalizeAnimacionExtraida({ fotogramas: [{ fichas: muchasFichas }] });
+  return r?.fotogramas.length === 8 && r2?.fotogramas[0]?.fichas.length === 22;
+})());
+check("basura (null, sin fotogramas, fotogramas sin fichas) → null NUNCA lanza", (() => {
+  return (
+    normalizeAnimacionExtraida(null) === null &&
+    normalizeAnimacionExtraida({}) === null &&
+    normalizeAnimacionExtraida({ fotogramas: [] }) === null &&
+    normalizeAnimacionExtraida({ fotogramas: [{ fichas: [] }] }) === null &&
+    normalizeAnimacionExtraida("junk") === null
+  );
+})());
+check("el schema del prompt pide animacion OPCIONAL y prohíbe inventarla", libSrc.includes("animacion (OPCIONAL)") && libSrc.includes("jamás la inventes"));
+check("la plantilla CF Método del prompt (MOMENTO n → fotograma) está en el prompt", libSrc.includes("cada MOMENTO n es un fotograma de animacion"));
+check("normalizeExtractedTask normaliza la animación de cada tarea", (() => {
+  const t = normalizeExtractedTask({ title: "Rondo", animacion: animPdf });
+  return t.animacion?.fotogramas.length === 2;
+})());
+check("tarea sin animacion → animacion null (pizarra intacta)", normalizeExtractedTask({ title: "Sin dibujo" }).animacion === null);
+
+// buildPdfBoardFrames (el dibujo → las DOS fases del tapiz)
+const { frames, note } = buildPdfBoardFrames(animNorm);
+check("2 momentos → DOS fases de pizarra (Fase 1 inicial + Fase 2 final)", frames !== null && frames.length === 2 && frames[0].step === 0 && frames[1].step === 1);
+check("actores prefijados pdf- con kind propio/rival y color azul/rojo", (() => {
+  const a = frames?.[0].actors.find((x) => x.id === "pdf-1");
+  const r = frames?.[0].actors.find((x) => x.id === "pdf-r1");
+  return a?.kind === "propio" && a?.color === "azul" && a?.jerseyNumber === "1" &&
+    r?.kind === "rival" && r?.color === "rojo";
+})());
+check("el balón entra como herramienta «balones» en cada fase", (() => {
+  const b0 = frames?.[0].actors.find((x) => x.id === "pdf-balon");
+  const b1 = frames?.[1].actors.find((x) => x.id === "pdf-balon");
+  return b0?.kind === "herramienta" && b0?.tool === "balones" && b1?.kind === "herramienta";
+})());
+check("flechas: dedupe + techo 6, dibujadas entre posiciones INICIALES en Fase 2", (() => {
+  const arrows = frames?.[1].arrows ?? [];
+  const f1 = frames?.[0].actors.find((x) => x.id === "pdf-1");
+  const f2 = frames?.[0].actors.find((x) => x.id === "pdf-2");
+  return arrows.length === 2 && arrows[0].id === "pdf-flecha-1" &&
+    arrows[0].x1 === f1?.x && arrows[0].y1 === f1?.y && arrows[0].x2 === f2?.x &&
+    PDF_ANIM_FLECHAS_MAX === 6;
+})());
+check("conducción → flecha discontinua (dashed)", (() => {
+  const r = buildPdfBoardFrames(normalizeAnimacionExtraida({
+    fotogramas: [{ fichas: [{ id: "a", eq: "propia", x: 10, y: 10 }, { id: "b", eq: "propia", x: 30, y: 30 }] }],
+    flechas: [{ desde: "a", hasta: "b", momento: 1, tipo: "conduccion" }],
+  }));
+  return r.frames?.[1].arrows[0]?.style === "dashed";
+})());
+check("nota para el míster menciona los momentos y las flechas", note !== null && note.includes("2 momentos") && note.includes("2 flechas"));
+check("animación null → frames null y SIN nota (pizarra como está)", (() => {
+  const r = buildPdfBoardFrames(null);
+  return r.frames === null && r.note === null;
+})());
+check("un solo momento → nota de colocación inicial (sin flechas inventadas)", (() => {
+  const r = buildPdfBoardFrames(normalizeAnimacionExtraida({ fotogramas: [{ fichas: [{ id: "a", eq: "propia", x: 10, y: 10 }] }] }));
+  return r.frames !== null && r.frames[1].arrows.length === 0 && r.note?.includes("colocación inicial") === true;
+})());
+check("los frames producidos son VÁLIDOS para la pizarra (extractFramesFromAnimation los acepta)", (() => {
+  const payload = boardMod.compileBoardAnimation({
+    frames: frames!,
+    zoneLabel: "Media cancha",
+    fieldShape: "pitch",
+    equipment: ["balones"],
+    equipmentCounts: { balones: 1 },
+    spaceLengthM: "30",
+    spaceWidthM: "20",
+    teamAPlayers: 5,
+    teamBPlayers: 2,
+    jokers: 0,
+  });
+  const vuelta = boardMod.extractFramesFromAnimation(payload, frames!);
+  return payload.source === "board-frames-v1" && payload.hasContent &&
+    vuelta[0].actors.length === frames![0].actors.length &&
+    vuelta[1].arrows.length === frames![1].arrows.length;
+})());
+
+// Integración en el relleno y en el editor
+check("el relleno lleva boardFrames (animación → pizarra) y nota", (() => {
+  const { fill, notes } = buildPdfFillFromDraft({ ...draftBase, animacion: animNorm }, { hasPresetRoute: true });
+  return fill.boardFrames !== null && fill.boardFrames.length === 2 &&
+    notes.some((n: string) => n.includes("Animación desde el PDF"));
+})());
+check("sin animación en el PDF: relleno SIN boardFrames (null) y sin nota de animación", (() => {
+  const { fill, notes } = buildPdfFillFromDraft(draftBase, { hasPresetRoute: true });
+  return fill.boardFrames === null && !notes.some((n: string) => n.includes("Animación desde el PDF"));
+})());
+check("ROUND-TRIP completo: JSON de Gemini → normalize → relleno → frames de pizarra", (() => {
+  const t = normalizeExtractedTask({
+    title: "Rondo",
+    animacion: JSON.parse(JSON.stringify(animPdf)), // como viaja por la red
+  });
+  const { fill } = buildPdfFillFromDraft(t, { hasPresetRoute: true });
+  return fill.boardFrames !== null &&
+    fill.boardFrames[0].actors.length === 8 && // 7 fichas + balón
+    fill.boardFrames[1].actors.length === 8;
+})());
+check("el editor aplica fill.boardFrames a la pizarra SOLO en el relleno del PDF", (() => {
+  const inicio = editorSrc.indexOf("function handlePdfApply");
+  const cuerpo = editorSrc.slice(inicio, editorSrc.indexOf("\n  }", inicio));
+  return cuerpo.includes("if (fill.boardFrames) {") &&
+    cuerpo.includes("setBoardFrames(fill.boardFrames)") &&
+    cuerpo.includes("setActiveStep(0)") &&
+    (editorSrc.match(/setBoardFrames\(fill\.boardFrames\)/g)?.length ?? 0) === 1;
+})());
+check("la pizarra rellenada compila por el MISMO camino que la manual (compileBoardAnimation en el editor)", editorSrc.includes("compileBoardAnimation({") && editorSrc.includes("frames: boardFrames,"));
+check("el botón de PDF solo existe en tareas NUEVAS (la animación jamás pisa una pizarra guardada)", editorSrc.includes("const canGeneratePdf = canImportPdf && !task;"));
+check("chip «Animación detectada · N momentos» en las tarjetas del diálogo", editorSrc.includes("Animación detectada ·") && editorSrc.includes("<MonitorPlay") && editorSrc.includes("flechas"));
+check("el tablero almacena 0-100 en ambos ejes (el SVG convierte y×62/100 al pintar)", boardSrc.length > 0 && /\(a\.y \/ 100\) \* 62/.test(editorSrc));
+
+// ---------------------------------------------------------------------------
+console.log("\n⑨ POSTGRESQL REAL (opcional, --pg) — round-trip del relleno vía saveTask");
 // ---------------------------------------------------------------------------
 if (process.argv.includes("--pg")) {
   try {
