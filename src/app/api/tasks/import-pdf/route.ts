@@ -10,7 +10,10 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const MAX_PDF_BYTES = 15 * 1024 * 1024; // 15 MB
-const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+// gemini-2.5-flash ya NO se sirve a claves nuevas (404 «no longer available to
+// new users»); gemini-3.5-flash-lite es el vigente: acepta PDF inlineData y capa
+// gratuita. GEMINI_TASK_IMPORT_MODEL permite cambiarlo sin redeploy de código.
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 function estimatePdfPageCount(buffer: Buffer): number {
   const source = buffer.toString("latin1");
