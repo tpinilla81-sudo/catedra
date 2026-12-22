@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "r
 import { useRouter } from "next/navigation";
 import {
   Circle,
+  Download,
   FileText,
   Loader2,
   Minus,
@@ -2391,6 +2392,34 @@ export function TaskEditor({
           </DialogHeader>
 
           <div className="space-y-3">
+            {/* PLANTILLA POWERPOINT (míster 22-12-2026: «las tareas ahora están
+                en un power point que habría que convertir a pdf... incorporar
+                una plantilla para descargar, rellenarlo rápido con el power
+                point para luego subir») — el formato de la plantilla es
+                EXACTAMENTE el que el prompt de extracción espera (regla 6:
+                cabecera TÍTULO/…/FASE + viñeta de campo + líneas MOMENTO n),
+                así que lo rellenado en ella entra limpio por el flujo de
+                abajo. Las instrucciones completas van en las NOTAS de cada
+                diapositiva (el PDF de PowerPoint no exporta notas). */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-sky-200 bg-sky-50 p-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-black text-sky-900">¿Tus tareas están en PowerPoint?</p>
+                <p className="text-[11px] leading-snug text-sky-800">
+                  Descarga la plantilla CF Método y rellena UNA tarea por diapositiva (cabecera TÍTULO/…/FASE + dibujo
+                  sobre el campo verde + líneas MOMENTO n). Luego expórtala a PDF (Archivo → Guardar como → PDF) y
+                  súbelo aquí: la IA generará la tarea con su animación.
+                </p>
+              </div>
+              <a
+                href="/plantilla-tareas-cf-metodo.pptx"
+                download="plantilla-tareas-cf-metodo.pptx"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-black text-white hover:bg-sky-500"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden />
+                Descargar plantilla (.pptx)
+              </a>
+            </div>
+
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#dcd6be] bg-white p-3">
               <FileText className="w-4 h-4 shrink-0 text-[#6c8070]" aria-hidden />
               <input

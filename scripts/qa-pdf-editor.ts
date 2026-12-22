@@ -19,14 +19,19 @@
 // mensaje ACCIONABLE si falta GEMINI_API_KEY; ⑤ el código superado por este
 // flujo (modal suelto + commit roto contra el schema) está FUERA del árbol;
 // ⑥ los flujos previos no rotos: saveTask del editor sin tocar, TasksTab/
-// TaskDetailSheet intactos; ⑦ ANIMACIÓN: el dibujo del PDF se extrae como
+// TaskDetailSheet intactos; ⑧ ANIMACIÓN: el dibujo del PDF se extrae como
 // momentos normalizados y llega a la pizarra como las DOS fases del tapiz
-// (round-trip unidad normalize→buildPdfBoardFrames→fill, chip en la tarjeta).
+// (round-trip unidad normalize→buildPdfBoardFrames→fill, chip en la tarjeta);
+// ⑨ PLANTILLA PPTX: asset válido en /public (zip PK, tamaño sano), etiquetas
+// EXACTAS de la regla 6 dentro del XML de las diapositivas (TÍTULO…FASE +
+// MOMENTO n), ejemplo marcado para borrar, notas con instrucciones y bloque
+// de descarga con instrucciones de exportar a PDF en el diálogo del editor.
 // + Pruebas contra PostgreSQL REAL si se puede.
 // Uso: bun scripts/qa-pdf-editor.ts [--pg]
 // ============================================================================
 
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, statSync } from "node:fs";
+import { execSync } from "node:child_process";
 
 const ROOT = "/home/z/ct-wt";
 let ok = 0;
@@ -656,7 +661,67 @@ check("chip «Animación detectada · N momentos» en las tarjetas del diálogo"
 check("el tablero almacena 0-100 en ambos ejes (el SVG convierte y×62/100 al pintar)", boardSrc.length > 0 && /\(a\.y \/ 100\) \* 62/.test(editorSrc));
 
 // ---------------------------------------------------------------------------
-console.log("\n⑨ POSTGRESQL REAL (opcional, --pg) — round-trip del relleno vía saveTask");
+console.log("\n⑨ PLANTILLA PPTX DESCARGABLE — asset + etiquetas de la regla 6 + enlace en el editor");
+// ---------------------------------------------------------------------------
+const PLANTILLA = `${ROOT}/public/plantilla-tareas-cf-metodo.pptx`;
+check("la plantilla existe en /public (se sirve como fichero estático)", existsSync(PLANTILLA));
+check("tamaño sano de la plantilla (10 KB – 2 MB)", (() => {
+  if (!existsSync(PLANTILLA)) return false;
+  const n = statSync(PLANTILLA).size;
+  return n > 10 * 1024 && n < 2 * 1024 * 1024;
+})());
+check("es un ZIP real (magia PK\u0003\u0004: el .pptx lo es)", (() => {
+  if (!existsSync(PLANTILLA)) return false;
+  const buf = readFileSync(PLANTILLA);
+  return buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04;
+})());
+const unzipOk = (() => {
+  try {
+    execSync(`unzip -l "${PLANTILLA}"`, { stdio: "pipe" });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+function slideXml(n) {
+  try {
+    return execSync(`unzip -p "${PLANTILLA}" ppt/slides/slide${n}.xml`, { encoding: "utf8" });
+  } catch {
+    return "";
+  }
+}
+if (unzipOk) {
+  check("4 diapositivas: 1 ejemplo + 3 plantilla en blanco", (() => {
+    const listing = execSync(`unzip -l "${PLANTILLA}"`, { encoding: "utf8" });
+    return [1, 2, 3, 4].every((n) => listing.includes(`ppt/slides/slide${n}.xml`)) && !listing.includes("ppt/slides/slide5.xml");
+  })());
+  const ejemplo = slideXml(1);
+  const blanco = slideXml(2);
+  check("el ejemplo está MARCADO para borrar antes de exportar", ejemplo.includes("BORRA ESTA DIAPOSITIVA"));
+  check("el ejemplo trae la cabecera rellenada (TÍTULO/FASE)", ejemplo.includes("TÍTULO") && ejemplo.includes("FASE") && ejemplo.includes("Rondo 6v6 en rombo"));
+  check("las 6 etiquetas de la regla 6 están en la plantilla en blanco", ["TÍTULO", "OBJETIVO", "DURACIÓN", "JUGADORES", "ESPACIO", "FASE"].every((k) => blanco.includes(k)));
+  check("líneas MOMENTO n presentes (regla 6: cada MOMENTO es un fotograma)", [1, 2, 3].every((n) => blanco.includes(`MOMENTO ${n}`)));
+  check("viñeta de campo en la plantilla (formas sobre el tapiz)", blanco.includes("prstGeom") || blanco.includes("ellipse"));
+  check("leyenda de fichas y flechas (azul propio / rojo rival / balón)", blanco.includes("azul = jugador propio") && blanco.includes("rojo = rival") && blanco.includes("balón"));
+  check("instrucciones completas en las NOTAS (el PDF por defecto no las exporta)", (() => {
+    try {
+      const notas = execSync(`unzip -p "${PLANTILLA}" ppt/notesSlides/notesSlide2.xml`, { encoding: "utf8" });
+      return notas.includes("PLANTILLA CF MÉTODO") && notas.includes("Guardar como → PDF") && notas.includes("Generar desde PDF");
+    } catch {
+      return false;
+    }
+  })());
+} else {
+  check("unzip disponible para inspección profunda", false);
+}
+check("el diálogo del editor enlaza la plantilla con descarga directa", editorSrc.includes('href="/plantilla-tareas-cf-metodo.pptx"') && editorSrc.includes('download="plantilla-tareas-cf-metodo.pptx"'));
+check("botón visible «Descargar plantilla (.pptx)» con icono", editorSrc.includes("Descargar plantilla (.pptx)") && editorSrc.includes("<Download"));
+check("instrucciones de exportación a PDF en el diálogo (Guardar como)", editorSrc.includes("Archivo → Guardar como → PDF"));
+check("el diálogo explica que la IA generará la tarea CON SU ANIMACIÓN", editorSrc.includes("la IA generará la tarea con su animación"));
+check("el prompt ya espera el formato de la plantilla (regla 6, plantilla CF Método)", libSrc.includes("plantilla CF Método"));
+
+// ---------------------------------------------------------------------------
+console.log("\n⑩ POSTGRESQL REAL (opcional, --pg) — round-trip del relleno vía saveTask");
 // ---------------------------------------------------------------------------
 if (process.argv.includes("--pg")) {
   try {
