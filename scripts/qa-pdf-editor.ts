@@ -698,11 +698,21 @@ if (unzipOk) {
   const ejemplo = slideXml(1);
   const blanco = slideXml(2);
   check("el ejemplo está MARCADO para borrar antes de exportar", ejemplo.includes("BORRA ESTA DIAPOSITIVA"));
-  check("el ejemplo trae la cabecera rellenada (TÍTULO/FASE)", ejemplo.includes("TÍTULO") && ejemplo.includes("FASE") && ejemplo.includes("Rondo 6v6 en rombo"));
+  check("el ejemplo trae la cabecera rellenada (TÍTULO/FASE)", ejemplo.includes("TÍTULO") && ejemplo.includes("FASE") && ejemplo.includes("Salida de balón 4+3 bajo presión media"));
   check("las 6 etiquetas de la regla 6 están en la plantilla en blanco", ["TÍTULO", "OBJETIVO", "DURACIÓN", "JUGADORES", "ESPACIO", "FASE"].every((k) => blanco.includes(k)));
   check("líneas MOMENTO n presentes (regla 6: cada MOMENTO es un fotograma)", [1, 2, 3].every((n) => blanco.includes(`MOMENTO ${n}`)));
   check("viñeta de campo en la plantilla (formas sobre el tapiz)", blanco.includes("prstGeom") || blanco.includes("ellipse"));
   check("leyenda de fichas y flechas (azul propio / rojo rival / balón)", blanco.includes("azul = jugador propio") && blanco.includes("rojo = rival") && blanco.includes("balón"));
+  // — ESPEJO DE LA APP (míster 22-12-2026: «la plantilla a bajar para rellenar y subir tiene que ser igual que la app») —
+  check("ESPEJO del formulario de la app: mismas etiquetas exactas del editor", ["TÍTULO DE LA TAREA", "OBJETIVO", "DESCRIPCIÓN / DEFINICIÓN DEL TRABAJO", "REGLAS DE PROVOCACIÓN", "PUNTUACIÓN / EVALUACIÓN DEL ENTRENADOR", "ESPACIO", "Largo", "Ancho", "TIEMPO /", "DURACIÓN (MIN)", "JUGADORES"].every((k) => blanco.includes(k)));
+  check("las 9 clases del desplegable de la app como casillas de FASE", ["Activación", "Fase Ofensiva", "Transición Ofensiva", "Fase Defensiva", "Transición Defensiva", "Rondos", "SSG (juegos reducidos)", "Partidos Condicionados", "Balón Parado (ABP)"].every((k) => blanco.includes(k)));
+  check("MOMENTO 1 = Fase 1 posición inicial · MOMENTO 2 = Fase 2 posición final (la pizarra del editor)", blanco.includes("MOMENTO 1") && blanco.includes("POSICIÓN INICIAL") && blanco.includes("MOMENTO 2") && blanco.includes("POSICIÓN FINAL"));
+  check("colores EXACTOS del tapiz de la app (césped #15803d, ficha azul #1d4ed8, ficha roja #ef2323, balón #f97316)", (() => {
+    const xml = (blanco + ejemplo).toLowerCase();
+    return ["15803d", "1d4ed8", "ef2323", "f97316"].every((c) => xml.includes(c));
+  })());
+  check("el ejemplo usa la tarea de la propia app (placeholder del editor «Salida de balón 4+3»)", ejemplo.includes("Salida de balón 4+3 bajo presión media") && ejemplo.includes("Progresar superando la presión media"));
+  check("el editor anuncia que la plantilla es IGUAL que la app (mismos campos + pizarra MOMENTO 1/2)", editorSrc.includes("IGUAL que la app") && editorSrc.includes("MOMENTO 1 y MOMENTO 2"));
   check("instrucciones completas en las NOTAS (el PDF por defecto no las exporta)", (() => {
     try {
       const notas = execSync(`unzip -p "${PLANTILLA}" ppt/notesSlides/notesSlide2.xml`, { encoding: "utf8" });

@@ -2405,9 +2405,10 @@ export function TaskEditor({
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-black text-sky-900">¿Tus tareas están en PowerPoint?</p>
                 <p className="text-[11px] leading-snug text-sky-800">
-                  Descarga la plantilla CF Método y rellena UNA tarea por diapositiva (cabecera TÍTULO/…/FASE + dibujo
-                  sobre el campo verde + líneas MOMENTO n). Luego expórtala a PDF (Archivo → Guardar como → PDF) y
-                  súbelo aquí: la IA generará la tarea con su animación.
+                  Descarga la plantilla CF Método —IGUAL que la app: los mismos campos del formulario a la izquierda
+                  (TÍTULO, FASE, OBJETIVO, DESCRIPCIÓN, REGLAS, EVALUACIÓN, ESPACIO, TIEMPO y JUGADORES) y la pizarra
+                  verde con MOMENTO 1 y MOMENTO 2 a la derecha— y rellena UNA tarea por diapositiva. Luego expórtala a
+                  PDF (Archivo → Guardar como → PDF) y súbelo aquí: la IA generará la tarea con su animación.
                 </p>
               </div>
               <a
