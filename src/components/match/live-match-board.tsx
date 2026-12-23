@@ -26,6 +26,7 @@ import { format } from "date-fns";
 import {
   Crosshair,
   Flag,
+  Layers,
   Loader2,
   Pause,
   Pin,
@@ -65,6 +66,16 @@ import {
   type QuickEventRow,
   type QuickSaveInput,
 } from "@/components/match/quick-chrono-board";
+import {
+  SuiteMasterPanel,
+} from "@/components/match/suite-master-panel";
+import type {
+  SuitePlayerData,
+} from "@/lib/suite-players";
+import {
+  type SuiteSaveInput,
+  type SuiteSaveResult,
+} from "@/lib/suite-live";
 
 // ---------- Tipos ----------
 
@@ -398,12 +409,16 @@ export function LiveMatchBoard({
   initialEvaluations,
   initialSession,
   initialEvents,
+  suitePlayers = [],
 }: {
   matchId: string;
   players: LivePlayerData[];
   initialEvaluations: LiveEvaluationData[];
   initialSession: MatchSessionDTO | null;
   initialEvents: TelemetryEventDTO[];
+  /// Plantilla & CAP para la Suite Master en directo (opcional: sin fichas el
+  /// panel muestra la taxonomía con notas a null, nunca rompe)
+  suitePlayers?: SuitePlayerData[];
 }) {
   const { toast } = useToast();
   const [selected, setSelected] = useState<LivePlayerData | null>(null);
@@ -450,6 +465,12 @@ export function LiveMatchBoard({
   const [quickOpen, setQuickOpen] = useState(false);
   const [savingQuick, setSavingQuick] = useState(false);
   const [quickRows, setQuickRows] = useState<QuickEventRow[]>([]);
+  // SUITE MASTER EN DIRECTO (petición del míster): las herramientas del
+  // MÉTODO / TACTIC SUITE MASTER que faltaban aquí — dibujo sobre vídeo,
+  // velocidad x1-x8, escritura por secciones con Inicio/Fin, A.B.P. y CAP —
+  // manteniendo el diseño del vestuario nocturno y sin borrar nada.
+  const [suiteOpen, setSuiteOpen] = useState(false);
+  const [savingSuite, setSavingSuite] = useState(false);
 
   const playerName = useMemo(() => {
     const map = new Map<string, string>();
@@ -1004,6 +1025,62 @@ export function LiveMatchBoard({
     }
   };
 
+  /** SUITE MASTER EN DIRECTO: evento con dibujos (el panel compone la etiqueta
+   *  ≤140 y captura sus trazos) → ACTION de telemetría + auto-clip −3s/+2s +
+   *  fila de la libreta local del partido (mismo cauce que el Dinámico). */
+  const handleSuiteSave = async (input: SuiteSaveInput): Promise<SuiteSaveResult | null> => {
+    setSavingSuite(true);
+    try {
+      const data = await postTelemetry({
+        events: [{ playerId: null, type: "ACTION", value: input.eventLabel }],
+      });
+      const ev = data.created?.[0];
+      if (ev) {
+        if (input.videoSeconds != null) {
+          try {
+            const res = await fetch("/api/pilar3/video-bookmarks", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                telemetryEventId: ev.id,
+                videoTimestampSeconds: input.videoSeconds,
+              }),
+            });
+            const bd = (await res.json().catch(() => null)) as { ok?: boolean } | null;
+            if (res.ok && bd?.ok) {
+              setBookmarked((prev) => new Set(prev).add(ev.id));
+            }
+          } catch {
+            // el clip es un extra: el evento ya está registrado sin él
+          }
+        }
+        return {
+          id: ev.id,
+          minute: ev.minute,
+          clockText: formatClock(elapsedSeconds),
+          section: input.section,
+          sectionLabel: input.section,
+          eventLabel: input.eventLabel,
+          videoOffsetSec: input.videoSeconds,
+          durationSec: input.durationSec,
+          annotationCount: input.annotations.length,
+          annotations: input.annotations,
+        };
+      }
+      return null;
+    } catch (err) {
+      console.error("Error en la Suite Master en directo:", err);
+      toast({
+        title: "No se pudo registrar el evento de la Suite",
+        description: err instanceof Error ? err.message : "Inténtalo de nuevo.",
+        variant: "destructive",
+      });
+      return null;
+    } finally {
+      setSavingSuite(false);
+    }
+  };
+
   const handleAddTag = async (player: LivePlayerData, code: string, label: string) => {
     setPendingKey(`tag:${code}`);
     try {
@@ -1263,6 +1340,20 @@ export function LiveMatchBoard({
             >
               <Zap className="w-4 h-4" aria-hidden />
               Dinámico
+            </button>
+            <button
+              onClick={() => setSuiteOpen((v) => !v)}
+              aria-expanded={suiteOpen}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-sm font-bold transition-colors active:scale-95 ${
+                suiteOpen
+                  ? "border-brand-600/60 bg-brand-600/15 text-brand-400"
+                  : "border-[#2a4a34] bg-[#0a1a10] text-[#dfe9d8] hover:bg-[#1c3a26]"
+              }`}
+              aria-label="Suite Master en directo: dibujo, velocidad, A.B.P. y CAP"
+              data-testid="btn-suite"
+            >
+              <Layers className="w-4 h-4" aria-hidden />
+              Suite
             </button>
           </div>
         </div>
@@ -1853,6 +1944,22 @@ export function LiveMatchBoard({
           saving={savingQuick}
           rows={quickRows}
           onSaveEvent={handleQuickSave}
+          localVideo={localVideo}
+          onPickLocalVideo={() => localVideoInputRef.current?.click()}
+        />
+      )}
+
+      {/* ---------- SUITE MASTER EN DIRECTO (las herramientas del Método
+          que faltaban aquí: dibujo sobre vídeo, velocidad, secciones con
+          Inicio/Fin, A.B.P. y Plantilla & CAP) ---------- */}
+      {suiteOpen && (
+        <SuiteMasterPanel
+          matchId={matchId}
+          session={session}
+          elapsedSeconds={elapsedSeconds}
+          suitePlayers={suitePlayers}
+          saving={savingSuite}
+          onSaveEvent={handleSuiteSave}
           localVideo={localVideo}
           onPickLocalVideo={() => localVideoInputRef.current?.click()}
         />

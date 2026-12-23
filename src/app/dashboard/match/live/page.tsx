@@ -24,6 +24,7 @@ import {
   type MatchSessionDTO,
   type TelemetryEventDTO,
 } from "@/lib/pilar3";
+import { buildSuitePlayers } from "@/lib/suite-players";
 import { requireTenantContext } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -68,6 +69,23 @@ export default async function LiveMatchPage({
       },
     }),
   ]);
+
+  // Plantilla & CAP para la Suite Master en directo (misma ruta de datos que
+  // /dashboard/analisis-cualitativo: fichas vigentes → 4 bloques × 6 métricas)
+  const evalRows = await db.playerEvaluation.findMany({
+    where: { playerId: { in: players.map((p) => p.id) } },
+    select: { playerId: true, data: true },
+  });
+  const suitePlayers = buildSuitePlayers(
+    players.map((p) => ({
+      id: p.id,
+      firstName: p.firstName,
+      lastName: p.lastName,
+      shirtNumber: p.shirtNumber,
+      primaryPosition: p.primaryPosition,
+    })),
+    evalRows,
+  );
 
   const playerData: LivePlayerData[] = players.map((p) => ({
     id: p.id,
@@ -163,6 +181,7 @@ export default async function LiveMatchPage({
           initialEvaluations={evaluationData}
           initialSession={sessionData}
           initialEvents={eventData}
+          suitePlayers={suitePlayers}
         />
         <p className="mt-3 text-xs text-[#6d8070] px-1">
           Cada toque se guarda al instante con el minuto del reloj. Tras el

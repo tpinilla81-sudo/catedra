@@ -31,6 +31,7 @@ import {
 } from "@/components/match/live-match-board";
 import { mondayOf } from "@/lib/utils/dates";
 import { SEMAPHORE_META } from "@/lib/taxonomy";
+import { buildSuitePlayers, type SuitePlayerData } from "@/lib/suite-players";
 import { requireTenantContext } from "@/lib/session";
 import { toEventoDTO, type CalendarEventoDTO } from "@/lib/calendar-persist";
 import {
@@ -108,6 +109,9 @@ export default async function MatchesPage({
   let liveEvaluations: LiveEvaluationData[] = [];
   let liveSession: MatchSessionDTO | null = null;
   let liveEvents: TelemetryEventDTO[] = [];
+  // Plantilla & CAP para la Suite Master en directo (misma ruta de datos que
+  // /dashboard/analisis-cualitativo: fichas vigentes → 4 bloques × 6 métricas)
+  let suitePlayers: SuitePlayerData[] = [];
   if (selValida) {
     const [players, session, events] = await Promise.all([
       db.player.findMany({
@@ -133,6 +137,24 @@ export default async function MatchesPage({
         },
       }),
     ]);
+
+    // Fichas vigentes de toda la plantilla en UNA consulta (misma ruta que
+    // /dashboard/analisis-cualitativo: 1 evaluación por jugador, @@unique)
+    const evalRows = await db.playerEvaluation.findMany({
+      where: { playerId: { in: players.map((p) => p.id) } },
+      select: { playerId: true, data: true },
+    });
+
+    suitePlayers = buildSuitePlayers(
+      players.map((p) => ({
+        id: p.id,
+        firstName: p.firstName,
+        lastName: p.lastName,
+        shirtNumber: p.shirtNumber,
+        primaryPosition: p.primaryPosition,
+      })),
+      evalRows,
+    );
 
     livePlayers = players.map((p) => ({
       id: p.id,
@@ -302,6 +324,7 @@ export default async function MatchesPage({
                 initialEvaluations={liveEvaluations}
                 initialSession={liveSession}
                 initialEvents={liveEvents}
+                suitePlayers={suitePlayers}
               />
               <p className="mt-3 text-xs text-[#6d8070] px-1">
                 Cada toque se guarda al instante con el minuto del reloj. Tras el

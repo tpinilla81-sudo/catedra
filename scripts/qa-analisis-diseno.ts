@@ -1,30 +1,30 @@
 // ============================================================================
-// QA — EL ANÁLISIS DE CADA PARTIDO, DENTRO DE PARTIDOS, CON EL DISEÑO QUE HABÍA
-// ANTERIORMENTE EN LA PIZARRA EN DIRECTO
-// (míster 23-12-2026: «LO ENTENDISTE MAL. LA SECCIÓN ANÁLISIS HAY QUE METERLA
-// EN PARTIDOS SIN BORRAR NADA, LUEGO ORGANIZAMOS. EL DISEÑO DE LA INTERFACE
-// TIENE QUE SER EL QUE HABÍA ANTERIORMENTE EN PIZARRA EN DIRECTO DENTRO DE
-// PARTIDOS»)
+// QA — ANÁLISIS DE PARTIDOS · DISEÑO MANTENIDO + SUITE MASTER EN DIRECTO
 // ----------------------------------------------------------------------------
+// El míster pidió (23-12-2026): «INCLUYE LAS HERRAMIENTAS QUE HAY EN EL
+// MÉTODO / TACTIC SUITE MASTER DENTRO DE LA SECCIÓN ANÁLISIS QUE NO TIENE O
+// FALTAN EN ANÁLISIS EN LA SECCIÓN PARTIDOS MANTENIENDO EL DISEÑO».
+//
 // Verifica (estático):
-//   1. DISEÑO RESTAURADO — los 4 ficheros del análisis en directo (live/page +
-//      live-match-board + pizarra espacial + análisis dinámico) son IDÉNTICOS
-//      byte a byte (SHA-256) al estado que HABÍA ANTERIORMENTE (5c6fb53): el
-//      vestuario nocturno vuelve a mandar y no queda ni una clase del
-//      re-vestido crema que se aplicó por error.
-//   2. EL ANÁLISIS, METIDO EN PARTIDOS — la página /dashboard/matches estrena
-//      pestañas «Partidos» y «Análisis»; la pestaña Análisis incrusta el
-//      tablón (LiveMatchBoard, el MISMO componente de /dashboard/match/live)
-//      con la cabecera del vestuario nocturno, selector de partido y estado
-//      vacío honesto. Las consultas son las mismas que las del tablón externo.
-//   3. SIN BORRAR NADA — la página de Partidos conserva TODOS sus bloques
-//      anteriores intactos: ingesta pendiente, destacado, próximos,
-//      analizados, ventana del calendario, nuevo partido, botones hacia el
-//      tablón externo y semáforo.
-//   4. FUNCIONALIDAD DEL TABLÓN ANCLADA — reloj START/PAUSE/RESUME/FINISH,
-//      telemetría, consejero de once + form score, rivales 4-3-3, fichas con
-//      pointer capture, pizarra espacial con voz, análisis dinámico con sus 4
-//      secciones y vídeo local siguen en los ficheros restaurados.
+//   1. DISEÑO MANTENIDO — la pizarra espacial y el análisis dinámico siguen
+//      IDÉNTICOS byte a byte (SHA-256 del estado 0f22b6e); el tablón y sus
+//      páginas conservan el vestuario nocturno (#0a1a10/#0f2317/#1c3a26) y
+//      ni una clase del vestido crema rechazado; el panel nuevo Suite viste
+//      el mismo vestuario nocturno.
+//   2. EL ANÁLISIS, METIDO EN PARTIDOS — pestañas «Partidos | Análisis», el
+//      tablón LiveMatchBoard embebido con las MISMAS consultas y el mismo
+//      marco oscuro, selector de partido y estado vacío honesto.
+//   3. SIN BORRAR NADA — la página de Partidos íntegra (calendario, ingesta,
+//      destacado, próximos, analizados, semáforo) y el tablón íntegro (todos
+//      sus handlers, testids, aria y catálogos siguen).
+//   4. FUNCIONALIDAD DEL TABLÓN ANCLADA — reloj autoritativo, telemetría,
+//      consejero, rivales 4-3-3, pizarra espacial con voz, análisis dinámico,
+//      vídeo local: TODO sigue ahí, y el botón Suite se AÑADE sin reordenar.
+//   5. SUITE MASTER EN DIRECTO — botón Suite, panel con las herramientas del
+//      Método que faltaban (dibujo de 7 herramientas + 5 colores, velocidad
+//      x1-x8, escritura por secciones con Inicio/Fin, presets COMPARTIDOS con
+//      la Suite Maestra, libreta por partido, A.B.P. completo y Plantilla &
+//      CAP con la ficha vigente), ACTION de telemetría + auto-clip −3s/+2s.
 // Ejecutar:  bun scripts/qa-analisis-diseno.ts
 // ============================================================================
 import { readFileSync } from "node:fs";
@@ -41,37 +41,50 @@ const ok = (cond: boolean, label: string) => {
 const DIR_QA = (import.meta as unknown as { dir?: string }).dir ?? `${process.cwd()}/scripts`;
 const RAIZ = DIR_QA.endsWith("/scripts") ? `${DIR_QA}/..` : process.cwd();
 
-const F_PAGINA = `${RAIZ}/src/app/dashboard/match/live/page.tsx`;
-const F_TABLERO = `${RAIZ}/src/components/match/live-match-board.tsx`;
-const F_ESPACIAL = `${RAIZ}/src/components/match/spatial-event-whiteboard.tsx`;
-const F_DINAMICO = `${RAIZ}/src/components/match/quick-chrono-board.tsx`;
-const F_PARTIDOS = `${RAIZ}/src/app/dashboard/matches/page.tsx`;
-
-const pagina = readFileSync(F_PAGINA, "utf8");
-const tablero = readFileSync(F_TABLERO, "utf8");
-const espacial = readFileSync(F_ESPACIAL, "utf8");
-const dinamico = readFileSync(F_DINAMICO, "utf8");
-const partidos = readFileSync(F_PARTIDOS, "utf8");
-
+const leer = (p: string) => readFileSync(`${RAIZ}/${p}`, "utf8");
 const sha = (txt: string) => createHash("sha256").update(txt).digest("hex");
 
-// ─────────────── 1 · EL DISEÑO QUE HABÍA ANTERIORMENTE ───────────────
-console.log("\n──────── 1 · EL DISEÑO QUE HABÍA ANTERIORMENTE (RESTAURADO BYTE A BYTE) ────────");
+const pagina = leer("src/app/dashboard/match/live/page.tsx");
+const tablero = leer("src/components/match/live-match-board.tsx");
+const espacial = leer("src/components/match/spatial-event-whiteboard.tsx");
+const dinamico = leer("src/components/match/quick-chrono-board.tsx");
+const partidos = leer("src/app/dashboard/matches/page.tsx");
+const panel = leer("src/components/match/suite-master-panel.tsx");
+const motor = leer("src/lib/suite-live.ts");
+const cap = leer("src/lib/suite-players.ts");
+const suiteMaster = leer("src/components/suite/tactical-suite-master.tsx");
 
-// SHA-256 de los 4 ficheros en 5c6fb53 — el estado ANTERIOR al re-vestido que
-// el míster rechazó. Idénticos = el diseño de la interface es EXACTAMENTE el
-// que había anteriormente en la Pizarra en directo dentro de Partidos.
-const ANTERIORES: Array<[string, string, string]> = [
-  ["src/app/dashboard/match/live/page.tsx", pagina, "1b9c3f04fc25aa6b44560472ad3fe2f87888a745edf8f9c361a37f9a6172aac9"],
-  ["src/components/match/live-match-board.tsx", tablero, "e0d9b9867f8a3eb1e032ac28466ff33a8e29e42fe30d728704f4c9a133d3d9cd"],
-  ["src/components/match/spatial-event-whiteboard.tsx", espacial, "2352d174bb7bd649eed2bc49a122490e5890ec2144eff6106f0b49e1a958ae77"],
-  ["src/components/match/quick-chrono-board.tsx", dinamico, "60ded3d8d10edf3eafcf4723f01ad3ddc0dccc5d7a50a7cffc3c3428ba77037b"],
-];
-for (const [nombre, contenido, hash] of ANTERIORES) {
-  ok(sha(contenido) === hash, `${nombre} — IDÉNTICO al estado anterior (SHA-256 exacto)`);
-}
+// ─────────────── 1 · EL DISEÑO, MANTENIDO ───────────────
+console.log("\n──────── 1 · EL DISEÑO MANTENIDO (vestuario nocturno) ────────");
 
-// El vestuario nocturno está presente en la página del tablón
+// Los dos paneles que NO se tocan siguen byte a byte al estado 0f22b6e
+ok(sha(espacial) === "2352d174bb7bd649eed2bc49a122490e5890ec2144eff6106f0b49e1a958ae77",
+  "pizarra espacial — IDÉNTICA byte a byte (SHA-256 del estado anterior)");
+ok(sha(dinamico) === "60ded3d8d10edf3eafcf4723f01ad3ddc0dccc5d7a50a7cffc3c3428ba77037b",
+  "análisis dinámico — IDÉNTICO byte a byte (SHA-256 del estado anterior)");
+
+// El tablón conserva el vestuario nocturno (ahora con el panel Suite dentro)
+ok(tablero.includes("bg-[#0a1a10]"), "tablón: fondo #0a1a10 del vestuario");
+ok(tablero.includes("bg-[#0f2317]"), "tablón: tarjetas #0f2317");
+ok(tablero.includes("border-[#1c3a26]"), "tablón: bordes #1c3a26");
+ok(tablero.includes("bg-[#071509]/70 backdrop-blur"), "tablón: velo de diálogos #071509/70 con blur");
+ok(tablero.includes("text-cream"), "tablón: textos en cream");
+ok(tablero.includes("text-brand-400"), "tablón: acentos brand-400");
+ok(tablero.includes("text-lime-brand") || tablero.includes("text-lime-brand/70"), "tablón: cal lima de la casa");
+ok(tablero.includes("text-[#dfe9d8]"), "tablón: textos claros #dfe9d8");
+ok(tablero.includes("text-[#8aa28d]"), "tablón: textos suaves #8aa28d");
+ok(tablero.includes("bg-amber-400"), "tablón: ámbar de selección");
+ok(tablero.includes("animate-pulse"), "tablón: radio pulsante del directo");
+ok(tablero.includes("rounded-3xl"), "tablón: tarjetas redondas de la casa");
+ok(tablero.includes("active:scale-95"), "tablón: micro-feedback táctil de los botones");
+ok(tablero.includes("bg-brand-600"), "tablón: botones primarios brand-600 con texto oscuro");
+ok(tablero.includes("text-[#0a1a10]"), "tablón: texto oscuro sobre brand");
+ok(tablero.includes("bg-[#1c3a26]"), "tablón: superficies #1c3a26");
+ok(tablero.includes("hover:bg-[#1c3a26]"), "tablón: hovers de la casa");
+ok(tablero.includes("border-[#2a4a34]"), "tablón: bordes suaves #2a4a34");
+ok(tablero.includes("tabular-nums"), "tablón: reloj con dígitos tabulares");
+
+// La página del tablón externo sigue vistiendo de noche
 ok(pagina.includes("bg-[#0a1a10]"), "live/page: fondo del vestuario nocturno #0a1a10");
 ok(pagina.includes("bg-[#071509]/90 backdrop-blur"), "live/page: cabecera sticky #071509/90 con blur");
 ok(pagina.includes("border-[#1c3a26]"), "live/page: borde #1c3a26");
@@ -80,22 +93,48 @@ ok(pagina.includes("text-brand-400"), "live/page: chip «Directo» en brand-400"
 ok(pagina.includes("animate-pulse"), "live/page: Radio del chip «Directo» pulsante");
 ok(pagina.includes("hover:text-[#c3d2c2]"), "live/page: enlace «← Partidos» con hover #c3d2c2");
 
-// Y ni una clase del re-vestido crema rechazado en los 4 ficheros
+// La vista Análisis de Partidos, con su marco oscuro de siempre
+ok(partidos.includes("bg-[#0a1a10]"), "matches/page: la vista Análisis abre el vestuario nocturno #0a1a10");
+ok(partidos.includes("bg-[#071509]/90 backdrop-blur"), "matches/page: cabecera oscura sticky con blur");
+ok(partidos.includes("border-b border-[#1c3a26]"), "matches/page: borde de cabecera #1c3a26");
+ok(partidos.includes("bg-[#0f2317]"), "matches/page: chips y huecos en #0f2317");
+ok(partidos.includes("text-2xl font-black text-cream"), "matches/page: título del rival en cream a lo tablón");
+ok(partidos.includes("rounded-full border border-brand-600/50 bg-brand-600/10 px-3 py-1 text-xs font-bold text-brand-400"), "matches/page: chip «Directo» EXACTO del tablón");
+ok(partidos.includes("<Radio className=\"w-3.5 h-3.5 animate-pulse\" aria-hidden /> Directo"), "matches/page: chip «Directo» con Radio pulsante");
+ok(partidos.includes("<ArrowLeft className=\"w-3.5 h-3.5\" aria-hidden /> Partidos"), "matches/page: vuelta a la vista de partidos");
+
+// El panel Suite NUEVO viste el MISMO vestuario nocturno
+ok(panel.includes("#0a1a10"), "panel Suite: fondo #0a1a10");
+ok(panel.includes("#0f2317"), "panel Suite: tarjetas #0f2317");
+ok(panel.includes("#1c3a26"), "panel Suite: bordes #1c3a26");
+ok(panel.includes("text-[#dfe9d8]"), "panel Suite: textos claros #dfe9d8");
+ok(panel.includes("text-[#8aa28d]"), "panel Suite: textos suaves #8aa28d");
+ok(panel.includes("bg-brand-600"), "panel Suite: botones primarios brand-600");
+ok(panel.includes("text-brand-400"), "panel Suite: acentos brand-400");
+ok(panel.includes("rounded-3xl"), "panel Suite: mismo radio de tarjeta que el tablón");
+ok(panel.includes("bg-[#e3a93c]"), "panel Suite: ámbar de la casa en activos");
+ok(panel.includes("#c62f32"), "panel Suite: rojo defensivo de la casa");
+ok(panel.includes("#8b5cf6"), "panel Suite: violeta de transiciones de la casa");
+ok(panel.includes("animate-pulse"), "panel Suite: pulso de directo en la cabecera");
 const REVESTIDO = ["bg-white/85", "bg-cream-dark", "border-emerald-500/30", "text-[#8a9a8d]", "text-[#5d7263]"];
 for (const token of REVESTIDO) {
   ok(
     !pagina.includes(token) && !tablero.includes(token) && !espacial.includes(token) && !dinamico.includes(token),
-    `cero re-vestido crema: «${token}» ausente en los 4 ficheros`,
+    `cero re-vestido crema: «${token}» ausente en los ficheros oscuros`,
   );
 }
+const CREMA_PANEL = ["bg-cream", "cream-dark", "border-cream-border", "bg-white/85", "text-peel", "bg-[#f5f2e4]", "bg-cream/"];
+for (const token of CREMA_PANEL) {
+  ok(!panel.includes(token), `panel Suite: SIN clases del vestido crema («${token}» ausente)`);
+}
+ok(!REVESTIDO.some((t) => panel.includes(t)), "panel Suite: cero tokens del re-vestido rechazado");
 
 // ─────────────── 2 · EL ANÁLISIS, METIDO EN PARTIDOS ───────────────
 console.log("\n──────── 2 · EL ANÁLISIS METIDO EN PARTIDOS (pestaña + tablón embebido) ────────");
 
-// Pestañas
 ok(partidos.includes("searchParams: Promise<{ tab?: string; g?: string }>"), "matches/page acepta ?tab= y ?g=");
-ok(partidos.includes('tabRaw === "analisis" ? "analisis" : "partidos"'), "la vista se decide por ?tab=analisis");
-ok(partidos.includes('const tabActual = (t: "partidos" | "analisis") =>'), "helper aria-current de las pestañas");
+ok(partidos.includes("tabRaw === \"analisis\" ? \"analisis\" : \"partidos\""), "la vista se decide por ?tab=analisis");
+ok(partidos.includes("const tabActual = (t: \"partidos\" | \"analisis\") =>"), "helper aria-current de las pestañas");
 ok(
   (partidos.match(/aria-label="Vistas de Partidos"/g) ?? []).length === 2,
   "dos navegaciones de pestañas (una en cada vista) con aria-label",
@@ -107,33 +146,14 @@ ok(
 ok((partidos.match(/>\s*Análisis\s*</g) ?? []).length >= 2, "etiqueta visible «Análisis» en las pestañas");
 ok((partidos.match(/>\s*Partidos\s*</g) ?? []).length >= 3, "etiqueta visible «Partidos» en las pestañas y en la vuelta");
 
-// El shell oscuro del vestuario nocturno, dentro de la página de Partidos
-ok(partidos.includes('bg-[#0a1a10]'), "matches/page: la vista Análisis abre el vestuario nocturno #0a1a10");
-ok(partidos.includes('bg-[#071509]/90 backdrop-blur'), "matches/page: cabecera oscura sticky con blur");
-ok(partidos.includes('border-b border-[#1c3a26]'), "matches/page: borde de cabecera #1c3a26");
-ok(partidos.includes('text-[#8aa28d] hover:text-[#c3d2c2]'), "matches/page: enlace «← Partidos» estilo tablón");
-ok(partidos.includes("text-2xl font-black text-cream"), "matches/page: título del rival en cream a lo tablón");
-ok(partidos.includes("rounded-full border border-brand-600/50 bg-brand-600/10 px-3 py-1 text-xs font-bold text-brand-400"), "matches/page: chip «Directo» EXACTO del tablón");
-ok(partidos.includes('<Radio className="w-3.5 h-3.5 animate-pulse" aria-hidden /> Directo'), "matches/page: chip «Directo» con Radio pulsante");
-ok(partidos.includes('<ArrowLeft className="w-3.5 h-3.5" aria-hidden /> Partidos'), "matches/page: vuelta a la vista de partidos");
-
-// Selector de partido
-ok(partidos.includes('data-testid="analisis-partido-picker"'), "selector de partidos presente (testid)");
-ok(partidos.includes("href={`/dashboard/matches?tab=analisis&g=${m.id}`}"), "cada chip del selector lleva a su análisis");
-ok(partidos.includes('aria-current={m.id === selValida?.id ? "true" : undefined}'), "el partido elegido queda marcado (aria-current)");
-ok(partidos.includes('border border-brand-600/60 bg-brand-600/15 px-2.5 py-1 text-[11px] font-bold text-cream'), "chip del partido seleccionado resaltado");
-ok(partidos.includes('border border-[#1c3a26] bg-[#0f2317] px-2.5 py-1 text-[11px] font-bold text-[#8aa28d]'), "chips del resto de partidos en #0f2317/#1c3a26");
-ok(partidos.includes('{m.isHome ? "vs" : "@"} {m.opponent}'), "chips con el rival en el formato de la casa");
-
-// Tablón embebido: el MISMO componente
 ok(partidos.includes("<LiveMatchBoard"), "matches/page: el tablón LiveMatchBoard vive AQUÍ DENTRO");
 ok(partidos.includes("matchId={selValida.id}"), "tablón con el partido elegido");
 ok(partidos.includes("players={livePlayers}"), "tablón con la plantilla activa");
 ok(partidos.includes("initialEvaluations={liveEvaluations}"), "tablón con evaluaciones y tags previos");
 ok(partidos.includes("initialSession={liveSession}"), "tablón con la sesión en directo");
 ok(partidos.includes("initialEvents={liveEvents}"), "tablón con la telemetría grabada");
+ok(partidos.includes("suitePlayers={suitePlayers}"), "tablón embebido recibe la Plantilla & CAP para la Suite");
 
-// Consultas idénticas a las del tablón externo
 ok(partidos.includes("db.match.findUnique"), "partido elegido cargado por id");
 ok(partidos.includes("liveEvaluations: { include: { tags: true } }"), "evaluaciones con sus tags (igual que el tablón)");
 ok(partidos.includes("db.matchSession.findUnique"), "sesión en directo (reloj autoritativo del servidor)");
@@ -143,16 +163,20 @@ ok(partidos.includes("sessionElapsedSeconds(session)"), "minuto calculado con el
 ok(partidos.includes("seleccionado.teamId === team.id"), "guard de equipo: sólo partidos del equipo activo");
 ok(partidos.includes("isActive: true"), "sólo jugadores activos en el tablón");
 
-// Cabecera y estados
-ok(partidos.includes('? "vs" : "@"} ${selValida.opponent}`') || partidos.includes('selValida.isHome ? "vs" : "@"'), "título «vs/@ rival» como el tablón");
-ok(partidos.includes(': "Análisis en directo"}'), "título por defecto «Análisis en directo»");
-ok(partidos.includes('data-testid="analisis-vacio"'), "estado vacío honesto (sin partido elegido)");
+ok(partidos.includes("data-testid=\"analisis-partido-picker\""), "selector de partidos presente (testid)");
+ok(partidos.includes("href={`/dashboard/matches?tab=analisis&g=${m.id}`}"), "cada chip del selector lleva a su análisis");
+ok(partidos.includes("aria-current={m.id === selValida?.id ? \"true\" : undefined}"), "el partido elegido queda marcado (aria-current)");
+ok(partidos.includes("border border-brand-600/60 bg-brand-600/15 px-2.5 py-1 text-[11px] font-bold text-cream"), "chip del partido seleccionado resaltado");
+ok(partidos.includes("border border-[#1c3a26] bg-[#0f2317] px-2.5 py-1 text-[11px] font-bold text-[#8aa28d]"), "chips del resto de partidos en #0f2317/#1c3a26");
+ok(partidos.includes("{m.isHome ? \"vs\" : \"@\"} {m.opponent}"), "chips con el rival en el formato de la casa");
+ok(partidos.includes(": \"Análisis en directo\"}"), "título por defecto «Análisis en directo»");
+ok(partidos.includes("data-testid=\"analisis-vacio\""), "estado vacío honesto (sin partido elegido)");
 ok(partidos.includes("Elige el partido arriba: su pizarra en directo se abre aquí, dentro de Partidos"), "mensaje de bienvenida del estado vacío");
 ok(partidos.includes("Ese partido ya no aparece aquí (o no es de este equipo)"), "aviso amable si el ?g= no es válido");
 ok(partidos.includes("Cada toque se guarda al instante con el minuto del reloj"), "nota al pie del tablón, tal cual");
 
 // ─────────────── 3 · SIN BORRAR NADA ───────────────
-console.log("\n──────── 3 · SIN BORRAR NADA (la página de Partidos íntegra) ────────");
+console.log("\n──────── 3 · SIN BORRAR NADA (Partidos íntegro + tablón íntegro) ────────");
 
 ok(partidos.includes("<CalendarioDialog eventosIniciales={calendario} />"), "ventana emergente del calendario, intacta");
 ok(partidos.includes("calendarEvent.findMany"), "carga del calendario del equipo, intacta");
@@ -161,7 +185,7 @@ ok(partidos.includes("<NewMatchDialog />"), "botón de nuevo partido, intacto");
 ok(partidos.includes("Ingesta pendiente"), "bloque de ingesta pendiente, intacto");
 ok(partidos.includes("Registrar ingesta"), "aviso de registro exprés, intacto");
 ok(partidos.includes("TriangleAlert"), "icono de alerta de ingesta, intacto");
-ok(partidos.includes('"Partido de esta semana" : "Próximo partido"'), "etiqueta del destacado, intacta");
+ok(partidos.includes("\"Partido de esta semana\" : \"Próximo partido\""), "etiqueta del destacado, intacta");
 ok(partidos.includes("Otros próximos"), "bloque de otros próximos, intacto");
 ok(partidos.includes("Analizados"), "bloque de analizados, intacto");
 ok(partidos.includes("SEMAPHORE_META"), "semáforo de sensación, intacto");
@@ -171,30 +195,245 @@ ok(partidos.includes("`Análisis en directo vs ${m.opponent}`"), "aria del botó
 ok((partidos.match(/\/dashboard\/match\/live\?g=\$/g) ?? []).length >= 3, "los 3 accesos al tablón externo /dashboard/match/live siguen");
 ok(partidos.includes("mondayOf"), "semana de Madrid, intacta");
 ok(partidos.includes("pendingIngest={pending.length}"), "contador de ingesta para el shell, intacto");
-ok(partidos.includes('<main className="h-full flex flex-col overflow-hidden bg-cream">'), "la vista de partidos conserva su fondo crema");
-ok(partidos.includes("text-[11px] font-black uppercase tracking-widest"), "titulares de sección intactos");
+ok(partidos.includes("<main className=\"h-full flex flex-col overflow-hidden bg-cream\">"), "la vista de partidos conserva su fondo crema");
 ok(partidos.includes("Pilar 3 · {team.name}"), "cabecera con el equipo, intacta");
+ok(partidos.includes("CalendarDays"), "icono de la cabecera de partidos, intacto");
+
+// El tablón conserva TODOS sus handlers y catálogos (la Suite se AÑADE)
+ok(tablero.includes("export function LiveMatchBoard"), "componente tablón exportado");
+ok(tablero.includes("handleClock = async (action: \"START\" | \"PAUSE\" | \"RESUME\" | \"FINISH\")"), "reloj START/PAUSE/RESUME/FINISH");
+ok(tablero.includes("handleAction"), "hechos de juego 1-toque");
+ok(tablero.includes("handleSetStatus"), "estados 1-toque de la ficha rápida");
+ok(tablero.includes("handleAddTag"), "anotaciones tácticas acumulativas");
+ok(tablero.includes("handleToggleStarter"), "titular / banquillo");
+ok(tablero.includes("handleConsejero"), "consejero de once");
+ok(tablero.includes("handleBookmark"), "clips de vídeo manuales");
+ok(tablero.includes("handleSpatialSave"), "pizarra espacial: guardado");
+ok(tablero.includes("handleQuickSave"), "análisis dinámico: guardado");
+ok(tablero.includes("handleSuiteSave"), "Suite Master: guardado (NUEVO, sin tocar lo anterior)");
+ok(tablero.includes("postTelemetry"), "telemetría centralizada");
+ok(tablero.includes("/api/pilar3/events"), "API de eventos en directo");
+ok(tablero.includes("/api/pilar3/video-bookmarks"), "API de clips de vídeo");
+ok(tablero.includes("/api/matches/${matchId}/evaluations"), "API de evaluaciones con Tenant Guard");
+ok(tablero.includes("/api/pilar3/matches/${matchId}/telemetry"), "telemetría leída con Tenant Guard");
+ok(tablero.includes("SET_VIDEO"), "sincronización de vídeo por telemetría");
+ok(tablero.includes("VideoSyncPanel"), "panel de sincronización de vídeo");
+ok(tablero.includes("parseVideoUrl"), "parser de vídeo (YouTube / mp4 directo)");
+ok(tablero.includes("TEAM_ACTION_VALUES"), "hechos colectivos del reloj");
+ok(tablero.includes("STATE_EMOJI"), "emojis de estado en la línea temporal");
+ok(tablero.includes("POSITIVE_CODES") && tablero.includes("CORRECTIVE_CODES"), "tags positivos y correctivos");
+ok(tablero.includes("PITCH_LANES") && tablero.includes("LANE_OF") && tablero.includes("BASE_X"), "colocación por demarcación intacta");
+ok(tablero.includes("RIVALES_433"), "rivales 4-3-3 arrastrables");
+ok(tablero.includes("suppressClickRef"), "clic vs arrastre resuelto (ficha no se abre al soltar)");
+ok(tablero.includes("balón"), "balón arrastrable a su pie");
+ok(tablero.includes("Ficha de hoy"), "bloque pre-partido Pilar 2 en la ficha");
+ok(tablero.includes("rpeLoadLevel"), "carga RPE en la ficha");
+ok(tablero.includes("PLAYER_STATUS_META"), "estados de disponibilidad");
+ok(tablero.includes("eventEmoji") && tablero.includes("eventLabel"), "línea temporal legible");
+ok(tablero.includes("minuteOfElapsed") && tablero.includes("formatClock"), "minuto y reloj del tablón");
+ok(tablero.includes("ACTION_PRESETS") && tablero.includes("actionMeta"), "catálogo de hechos de juego");
+ok(tablero.includes("sessionElapsedSeconds") || tablero.includes("clockStartedAt"), "reloj autoritativo del servidor");
+ok(tablero.includes("bookmarked"), "marcadores de vídeo restaurados tras recarga");
+ok(tablero.includes("Línea del partido"), "línea temporal visible");
 
 // ─────────────── 4 · FUNCIONALIDAD DEL TABLÓN ANCLADA ───────────────
-console.log("\n──────── 4 · FUNCIONALIDAD DEL TABLÓN, INTACTA EN EL DISEÑO RESTAURADO ────────");
+console.log("\n──────── 4 · FUNCIONALIDAD DEL TABLÓN, INTACTA ────────");
 
-ok(tablero.includes("export function LiveMatchBoard"), "componente tablón exportado");
-ok(tablero.includes('handleClock = async (action: "START" | "PAUSE" | "RESUME" | "FINISH")'), "reloj START/PAUSE/RESUME/FINISH");
-ok(tablero.includes("/api/pilar3/matches/${matchId}/telemetry"), "telemetría por API con Tenant Guard");
-ok(tablero.includes("export function suggestLineup"), "consejero de once");
-ok(tablero.includes("export function computeFormScore"), "form score");
-ok(tablero.includes("export function computePitchSlots"), "reparto en el campo");
+ok(tablero.includes("export function suggestLineup"), "consejero de once (exportado y testeable)");
+ok(tablero.includes("export function computeFormScore"), "form score (exportado y testeable)");
+ok(tablero.includes("export function computePitchSlots"), "reparto en el campo (exportado y testeable)");
 ok(tablero.includes("4-3-3"), "rivales 4-3-3");
-ok(tablero.includes("setPointerCapture") || tablero.includes("touch-action"), "fichas arrastrables (pointer capture)");
+ok(tablero.includes("setPointerCapture"), "fichas arrastrables (pointer capture)");
+ok(tablero.includes("touchAction"), "arrastre táctil sin scroll fantasma");
+ok(tablero.includes("requestAnimationFrame"), "arrastre a 60fps con rAF");
 ok(tablero.includes('data-testid="btn-dinamico"'), "botón del análisis dinámico");
 ok(tablero.includes('data-testid="btn-espacial"'), "botón de la pizarra espacial");
 ok(tablero.includes('data-testid="btn-local-video"'), "botón de vídeo local");
 ok(tablero.includes('data-testid="local-video-input"'), "selector de MP4 local");
+ok(tablero.includes('data-testid="local-video-name"'), "nombre del MP4 cargado");
+ok(tablero.includes("URL.createObjectURL"), "blob local del navegador (nada se sube)");
+ok(tablero.includes("URL.revokeObjectURL"), "blob liberado al cambiar/desmontar (sin fugas)");
 ok(espacial.includes("SpeechRecognition"), "pizarra espacial: Web Speech API");
 ok(espacial.includes("voz"), "pizarra espacial: modo voz");
 ok(espacial.includes("setPointerCapture") || espacial.includes("touch-action"), "pizarra espacial: arrastre con pointer capture");
-ok(dinamico.includes('QuickSectionId = "OFENSIVA" | "DEFENSIVA" | "ABP" | "TRANSICION"'), "análisis dinámico: 4 secciones");
+ok(dinamico.includes("QuickSectionId = \"OFENSIVA\" | \"DEFENSIVA\" | \"ABP\" | \"TRANSICION\""), "análisis dinámico: 4 secciones");
 ok(dinamico.includes("sectionLabel"), "análisis dinámico: etiqueta de sección por evento");
+ok(dinamico.includes("- 3") && dinamico.includes("+ 2"), "análisis dinámico: clips −3s/+2s");
+ok(tablero.includes("quickRows"), "análisis dinámico: historial de filas");
+ok(tablero.includes("banqueta") || tablero.includes("Banqueta de suplentes"), "banqueta de suplentes");
+ok(tablero.includes("Form {formScores"), "form score visible en la banqueta");
+ok(tablero.includes("aria-label"), "accesibilidad del tablón");
+ok(tablero.includes("role=\"toolbar\""), "toolbar del material de pizarra");
+ok(tablero.includes("aria-pressed"), "botones con estado aria-pressed");
+ok(tablero.includes("aria-modal=\"true\""), "diálogos modales accesibles");
+ok(tablero.includes("El consejero confirma el once actual"), "consejero honesto cuando nada cambia");
+
+// ─────────────── 5 · SUITE MASTER EN DIRECTO ───────────────
+console.log("\n──────── 5 · SUITE MASTER EN DIRECTO (las herramientas que faltaban) ────────");
+
+// Botón Suite (añadido tras Dinámico, sin reordenar)
+ok(tablero.includes("Layers"), "tablón: icono Layers para el botón Suite");
+ok(tablero.includes('data-testid="btn-suite"'), "tablón: botón Suite (testid btn-suite)");
+ok(tablero.includes("aria-expanded={suiteOpen}"), "botón Suite con aria-expanded");
+ok(tablero.includes('aria-label="Suite Master en directo'), "botón Suite con aria-label propio");
+ok(tablero.indexOf("btn-dinamico") < tablero.indexOf("btn-suite"), "el botón Suite aparece DESPUÉS de Dinámico");
+ok(tablero.indexOf("btn-espacial") < tablero.indexOf("btn-dinamico"), "el orden anterior Espacial → Dinámico se conserva");
+ok(tablero.includes("suiteOpen") && tablero.includes("setSuiteOpen"), "estado suiteOpen del tablón");
+ok(tablero.includes("savingSuite"), "estado savingSuite del tablón");
+ok(tablero.includes("<SuiteMasterPanel"), "tablón: renderiza el panel Suite");
+ok(tablero.includes("suitePlayers?: SuitePlayerData[]"), "prop suitePlayers opcional (compatibilidad total)");
+ok(tablero.includes("suitePlayers = []"), "prop suitePlayers con default []");
+ok(tablero.includes("suitePlayers={suitePlayers}"), "panel recibe la Plantilla & CAP");
+ok(tablero.includes("onSaveEvent={handleSuiteSave}"), "panel recibe el handler del tablón");
+ok(tablero.includes("saving={savingSuite}"), "panel recibe el saving del tablón");
+ok(tablero.includes("localVideo={localVideo}"), "panel comparte el MP4 local del tablero");
+ok(tablero.includes("onPickLocalVideo={() => localVideoInputRef.current?.click()}"), "panel comparte el picker del tablero (un solo input)");
+
+// Cauce del registro: ACTION + auto-clip + fila de libreta
+ok(tablero.includes("playerId: null, type: \"ACTION\", value: input.eventLabel"), "Suite → ACTION de telemetría (texto libre, sin responsable)");
+ok(tablero.includes("videoTimestampSeconds: input.videoSeconds"), "auto-clip con el segundo de vídeo del panel");
+ok(tablero.includes("annotationCount: input.annotations.length"), "la fila cuenta los dibujos");
+ok(tablero.includes("clockText: formatClock(elapsedSeconds)"), "fila sellada con el reloj AUTORITATIVO");
+ok(tablero.includes("videoOffsetSec: input.videoSeconds"), "fila con el offset de vídeo para ▶ Clip");
+ok(tablero.includes("annotations: input.annotations"), "los trazos viajan CON el evento");
+ok(tablero.includes("No se pudo registrar el evento de la Suite"), "error con toast propio (no silencio)");
+ok(tablero.includes("SuiteSaveInput") && tablero.includes("SuiteSaveResult"), "tipos del motor en el cauce");
+
+// CAP construido en las DOS páginas (misma ruta que analisis-cualitativo)
+ok(partidos.includes("buildSuitePlayers"), "Partidos: CAP con buildSuitePlayers");
+ok(partidos.includes("playerEvaluation.findMany"), "Partidos: fichas vigentes en UNA consulta");
+ok(partidos.includes("select: { playerId: true, data: true }"), "Partidos: consulta playerId+data (igual que la Suite)");
+ok(pagina.includes("buildSuitePlayers"), "tablón externo: CAP con buildSuitePlayers");
+ok(pagina.includes("playerEvaluation.findMany"), "tablón externo: fichas vigentes en UNA consulta");
+ok(pagina.includes("select: { playerId: true, data: true }"), "tablón externo: consulta playerId+data");
+ok(cap.includes("SUITE_CAPACITY_BLOCKS"), "CAP: 4 bloques de la Suite (fisicas/tecnica/inteligencia/psicologicos)");
+ok(cap.includes("EVAL_BLOCK_DEFAULTS"), "CAP: etiquetas de la taxonomía como respaldo");
+ok(cap.includes("normalizeEvaluationData"), "CAP: el JSON pasa por el normalizador oficial");
+ok(cap.includes("blockAverage"), "CAP: Avg por bloque con blockAverage (mismo cálculo)");
+ok(cap.includes("parsed ? m.score : null"), "CAP: sin ficha → notas a null (nada inventado)");
+ok(cap.includes("hasEval: parsed != null"), "CAP: hasEval fiel a la ficha normalizada");
+ok(cap.includes("metrics.slice(0, 6)"), "CAP: 6 métricas por bloque (4×6, como el mock)");
+
+// Herramientas de dibujo (las 7 del mock)
+ok(panel.includes("suite-live-tool-none") && panel.includes("🖱️ Ver"), "Suite: herramienta Ver");
+ok(panel.includes("suite-live-tool-move") && panel.includes("✋ Mover / Girar"), "Suite: herramienta Mover / Girar");
+ok(panel.includes("suite-live-tool-pass") && panel.includes("➔ Flecha"), "Suite: herramienta Flecha");
+ok(panel.includes("suite-live-tool-run") && panel.includes("⚡ Carrera"), "Suite: herramienta Carrera");
+ok(panel.includes("suite-live-tool-zone") && panel.includes("⭕ Zona"), "Suite: herramienta Zona");
+ok(panel.includes("suite-live-tool-line") && panel.includes("📏 Línea"), "Suite: herramienta Línea");
+ok(panel.includes("suite-live-tool-text") && panel.includes("🏷️ Texto"), "Suite: herramienta Texto");
+ok(panel.includes('aria-label="Grosor del trazo"'), "Suite: grosor accesible");
+ok(panel.includes("<option value={2}>Fino</option>") && panel.includes("<option value={3}>Medio</option>") && panel.includes("<option value={6}>Grueso</option>"), "Suite: Fino/Medio/Grueso (2/3/6)");
+ok(panel.includes("suite-live-label") && panel.includes("Etiqueta..."), "Suite: etiqueta de texto con placeholder de la Suite");
+ok(panel.includes("suite-live-undo") && panel.includes("Deshacer último trazo"), "Suite: deshacer");
+ok(panel.includes("suite-live-clear") && panel.includes("Borrar todos los dibujos"), "Suite: borrar todo");
+ok(panel.includes("suite-live-png") && panel.includes("📸 PNG"), "Suite: exportar PNG");
+ok(panel.includes("exportSnapshot") && panel.includes("futbol-analisis-"), "Suite: PNG con fotograma + dibujos (mismo nombre que la Suite)");
+ok(panel.includes("DRAW_COLORS"), "Suite: los 5 colores vienen del motor");
+ok(panel.includes("suite-live-color-${ci}"), "Suite: colores parametrizados");
+ok(panel.includes('style={{ backgroundColor: c }}'), "Suite: swatch real del color");
+ok(panel.includes("setPointerCapture") && panel.includes("touch-none"), "Suite: dibujo con dedo o ratón (pointer capture)");
+ok(panel.includes("hitTestSuiteStroke") && panel.includes("hitTestSuiteRotateHandle"), "Suite: mover/golpear con el motor puro");
+ok(panel.includes("translateSuiteStroke") && panel.includes("rotateSuiteStrokeToPoint"), "Suite: mover y girar con el motor puro");
+ok(panel.includes("#38bdf8") && panel.includes("getSuiteRotateHandlePoint"), "Suite: tirador de rotación celeste (igual que la Suite)");
+ok(panel.includes("hexToRgba"), "Suite: zonas con relleno translúcido");
+ok(panel.includes("lineDash") || panel.includes("setLineDash"), "Suite: carreras punteadas (igual que la Suite)");
+ok(panel.includes("pointer-events-none") && panel.includes("cursor-crosshair") && panel.includes("cursor-grab"), "Suite: cursores por herramienta (Ver/Mover/dibujar)");
+ok(panel.includes("h-[calc(100%-44px)]"), "Suite: lienzo SIN tapar los controles del vídeo");
+ok(panel.includes("strokes.length === 0") && panel.includes("disabled"), "Suite: deshacer/borrar deshabilitados sin trazos");
+
+// Velocidad sincronizada
+ok(panel.includes("SUITE_LIVE_SPEEDS"), "Suite: velocidades del motor");
+ok(panel.includes("suite-live-speed-${sp}") && panel.includes("x{sp}"), "Suite: botones x1/x2/x4/x8");
+ok(panel.includes("playbackRate = speed"), "Suite: velocidad manda sobre el vídeo");
+ok(panel.includes('aria-label="Velocidad sincronizada de vídeo y cronómetro"'), "Suite: mismo aria de velocidad que la Suite Maestra");
+ok(panel.includes("{speed}x"), "Suite: la velocidad se muestra junto al vídeo");
+
+// Vídeo
+ok(panel.includes("suite-live-video") && panel.includes("suite-live-canvas"), "Suite: vídeo + lienzo con testid");
+ok(panel.includes("suite-live-video-empty") && panel.includes("suite-live-video-pick"), "Suite: sin vídeo → hueco amable");
+ok(panel.includes("kind === \"youtube\""), "Suite: aviso específico para YouTube (descárgalo como MP4)");
+ok(panel.includes("parseVideoUrl") && panel.includes("directUrl"), "Suite: mp4 directo de la sesión + blob local manda");
+ok(panel.includes("suite-live-video-name") && panel.includes("Cambiar MP4"), "Suite: nombre del vídeo y cambiar MP4");
+ok(panel.includes("onPickLocalVideo"), "Suite: picker compartido del tablero");
+
+// Secciones + escritura libre + intervalos
+ok(panel.includes("suite-live-section-${s.id}") && panel.includes("OFENSIVA"), "Suite: sección Ofensiva");
+ok(panel.includes("DEFENSIVA"), "Suite: sección Defensiva");
+ok(panel.includes("ABP"), "Suite: sección A.B.P.");
+ok(panel.includes("TRANSICIONES"), "Suite: sección Transiciones");
+ok(panel.includes("Construcción & Ataque") && panel.includes("Pressing & Bloque"), "Suite: hints del mock (Ofensiva/Defensiva)");
+ok(panel.includes("Balón Parado") && panel.includes("Ataque-defensa y defensa-ataque"), "Suite: hints del mock (ABP/Transiciones)");
+ok(panel.includes("suite-live-text") && panel.includes("suite-live-section-title"), "Suite: escritura libre con título de sección");
+ok(panel.includes("suite-live-start") && panel.includes("▶ Inicio"), "Suite: Inicio del intervalo");
+ok(panel.includes("suite-live-finish") && panel.includes("Fin"), "Suite: Fin del intervalo");
+ok(panel.includes("suite-live-instant") && panel.includes("Registrar ➔"), "Suite: registro instantáneo");
+ok(panel.includes("suite-live-start-chip") && panel.includes("Inicio marcado"), "Suite: chip del inicio marcado");
+ok(panel.includes("formatSecondsShort(startSec)") && panel.includes("durationSec"), "Suite: rango sellado mm:ss-mm:ss (Ns)");
+ok(panel.includes("key === \"Enter\""), "Suite: Enter registra (como en la Suite)");
+ok(panel.includes("Evento ${activeSection}"), "Suite: texto vacío → nombre por sección (igual que la Suite)");
+
+// Presets COMPARTIDOS con la Suite Maestra
+ok(panel.includes("SECTION_PRESETS_STORAGE_KEY"), "Suite: usa la clave de presets del motor");
+ok(motor.includes('"catedra_section_saved_events_v1"'), "motor: la clave EXACTA de la Suite Maestra");
+ok(suiteMaster.includes('"catedra_section_saved_events_v1"'), "Suite Maestra: la MISMA clave (libreta compartida)");
+ok(panel.includes("toLowerCase() ==="), "Suite: presets sin duplicados (comparación insensible)");
+ok(panel.includes("suite-live-presets") && panel.includes("compartidos con la Suite Maestra"), "Suite: presets visibles y etiquetados como compartidos");
+ok(panel.includes("handleDeleteSavedSectionEvent"), "Suite: presets borrables (✕)");
+
+// Libreta en directo POR PARTIDO
+ok(motor.includes("catedra.suite.live.events.v1"), "motor: libreta POR PARTIDO (clave con matchId)");
+ok(motor.includes("libretaKey(matchId)"), "motor: clave derivada del matchId");
+ok(panel.includes("loadSuiteLiveRows(matchId)") && panel.includes("persistSuiteLiveRows(matchId, rows)"), "Suite: libreta carga y persiste por partido");
+ok(motor.includes("slice(0, SUITE_LIVE_MAX_ROWS)"), "motor: techo de filas en la libreta");
+ok(panel.includes("suite-live-history") && panel.includes("suite-live-empty"), "Suite: libreta con estado vacío");
+ok(panel.includes("suite-live-row-${r.id}") && panel.includes("suite-live-time-${r.id}") && panel.includes("suite-live-label-${r.id}"), "Suite: filas con hora y etiqueta");
+ok(panel.includes("suite-live-section-${r.id}") && panel.includes("sectionLabel"), "Suite: chip de sección por fila");
+ok(panel.includes("🎨") && panel.includes("restoreEventAnnotations") && panel.includes("annotationCount"), "Suite: restaurar los dibujos 🎨 del evento");
+ok(panel.includes("▶ Clip") && panel.includes("playClip"), "Suite: clip del instante");
+ok(panel.includes("Math.max(0, offset - 3)") && panel.includes("offset + 2"), "Suite: ventana del clip −3s/+2s");
+ok(panel.includes("handleDeleteRow") && panel.includes("suite-live-del-"), "Suite: borrar fila de la libreta");
+ok(panel.includes("se guarda en este navegador"), "Suite: la libreta es local (honesta con el míster)");
+
+// A.B.P. con la MISMA fuente de verdad
+ok(panel.includes("SUITE_ABP_ACTIONS") && panel.includes("SUITE_ABP_RESULTS") && panel.includes("composeAbpLabel"), "Suite: catálogo A.B.P. importado de tactical-suite.ts");
+ok(panel.includes("suite-live-abp-tile-${a.id}"), "Suite: tiles A.B.P. parametrizados");
+ok(panel.includes("suite-live-abp-side-${a.id}-${si === 0 ? \"favor\" : \"contra\"}"), "Suite: favor/contra parametrizados");
+ok(panel.includes("suite-live-abp-result-${i}"), "Suite: 6 resultados parametrizados");
+ok(panel.includes("suite-live-abp-compose") && panel.includes("suite-live-abp-compose-empty"), "Suite: etiqueta compuesta visible (o su hueco honesto)");
+ok(panel.includes("suite-live-abp-register") && panel.includes("Registrar en directo"), "Suite: registrar A.B.P.");
+ok(panel.includes("3500") && panel.includes("setAbpFlash"), "Suite: flash de confirmación 3.5s (igual que la Suite)");
+ok(panel.includes('section: "ABP"'), "Suite: el A.B.P. registra en la sección ABP");
+ok(suiteMaster.includes("composeAbpLabel") && suiteMaster.includes("SUITE_ABP_ACTIONS"), "Suite Maestra: la fuente común sigue intacta");
+ok(motor.includes("140") || motor.includes("slice(0, 140)"), "motor: etiqueta con techo 140 (como composeAbpLabel)");
+
+// Plantilla & CAP
+ok(panel.includes("suite-live-players") && panel.includes("suite-live-player-${i}"), "Suite: selector de jugadores");
+ok(panel.includes("suite-live-player-name-${i}"), "Suite: nombre del jugador visible");
+ok(panel.includes("suite-live-overall") && panel.includes("Media global"), "Suite: media global del jugador");
+ok(panel.includes("Sin evaluación vigente") && panel.includes("Sin evaluar"), "Suite: sin ficha → honesto");
+ok(panel.includes("suite-live-bloque-${b.key}") && panel.includes("suite-live-avg-${b.key}"), "Suite: bloques y Avg por bloque");
+ok(panel.includes("suite-live-metric-${b.key}-${mi}"), "Suite: métricas parametrizadas");
+ok(panel.includes("dashboard/players/${selectedPlayer.id}"), "Suite: enlace a la Ficha de Rendimiento");
+ok(panel.includes("headerClass") && panel.includes("accent"), "Suite: cabecera y acento por bloque (los de la Suite)");
+ok(panel.includes("score == null ? \"—\""), "Suite: nota vacía → guion (nunca inventa)");
+ok(panel.includes("suite-live-players-empty"), "Suite: plantilla vacía → mensaje honesto");
+
+// El motor y el cauce, coherentes con la Suite Maestra
+ok(motor.includes("export function composeSuiteEventLabel"), "motor: etiqueta compuesta exportada");
+ok(motor.includes("export function formatSecondsShort"), "motor: mm:ss corto exportado");
+ok(motor.includes('padStart(2, "0")'), "motor: mm:ss SIEMPRE con padStart (00:05, no 00:5)");
+ok(motor.includes('"#facc15", "#ef4444", "#a8d878", "#38bdf8", "#ffffff"'), "motor: los 5 colores EXACTOS de la Suite Maestra");
+ok(motor.includes("[1, 2, 4, 8]"), "motor: velocidades x1/x2/x4/x8 del mock");
+ok(motor.includes("export function hitTestSuiteStroke"), "motor: hit-test exportado");
+ok(motor.includes("export function translateSuiteStroke"), "motor: traslación exportada");
+ok(motor.includes("export function rotateSuiteStrokeToPoint"), "motor: rotación exportada");
+ok(motor.includes("if (s.tool !== \"RUN\") return false"), "motor: guard explícito de la unión en el hit-test");
+ok(cap.includes("export function buildSuitePlayers"), "CAP: constructor exportado");
+ok(motor.includes("SuiteSectionId = \"OFENSIVA\" | \"DEFENSIVA\" | \"ABP\" | \"TRANSICIONES\""), "motor: las 4 secciones de la Suite");
+ok(panel.includes('data-testid="suite-live-board"'), "Suite: panel con testid raíz");
+ok(panel.includes("suite-live-clock") && panel.includes("formatClock(elapsedSeconds)"), "Suite: reloj del PARTIDO visible (autoritativo, sin cronómetro duplicado)");
+ok(panel.includes('data-testid="suite-live-abp-flash"'), "Suite: flash de A.B.P. con testid");
 
 // ─────────────── RESUMEN ───────────────
 console.log("\n════════════════════════════════════════");
