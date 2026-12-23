@@ -22,9 +22,11 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { AppShell } from "@/components/dashboard/app-shell";
 import { NewMatchDialog } from "@/components/match/new-match-dialog";
+import { CalendarioDialog } from "@/components/match/calendario-dialog";
 import { mondayOf } from "@/lib/utils/dates";
 import { SEMAPHORE_META } from "@/lib/taxonomy";
 import { requireTenantContext } from "@/lib/session";
+import { toEventoDTO, type CalendarEventoDTO } from "@/lib/calendar-persist";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +40,28 @@ export default async function MatchesPage() {
     take: 15,
     include: { report: { select: { id: true, sensation: true } } },
   });
+
+  // CALENDARIO DE TEMPORADA (ventana emergente): partidos, entrenamientos,
+  // pretemporada y amistosos del equipo — el importador del PDF los crea y
+  // esta página los sirve al diálogo ya listos (la ventana también puede
+  // recargarlos por /api/calendar/events tras cada importación).
+  const calendarioRows = await db.calendarEvent.findMany({
+    where: { teamId: team.id },
+    orderBy: { startsAt: "asc" },
+    take: 500,
+    select: {
+      id: true,
+      kind: true,
+      title: true,
+      label: true,
+      startsAt: true,
+      location: true,
+      notes: true,
+      matchId: true,
+      source: true,
+    },
+  });
+  const calendario: CalendarEventoDTO[] = calendarioRows.map(toEventoDTO);
 
   const pending = matches.filter(
     (m) => m.kickoffAt < now && m.status !== "ANALYZED",
@@ -76,7 +100,10 @@ export default async function MatchesPage() {
               <h1 className="text-base font-black text-peel leading-tight truncate">Partidos</h1>
             </div>
           </div>
-          <NewMatchDialog />
+          <div className="flex items-center gap-2 shrink-0">
+            <CalendarioDialog eventosIniciales={calendario} />
+            <NewMatchDialog />
+          </div>
         </header>
       </div>
 

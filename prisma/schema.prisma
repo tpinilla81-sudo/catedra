@@ -113,6 +113,15 @@ enum MatchStatus {
   ANALYZED /// Ingesta post-partido completada
 }
 
+/// Tipo de evento del calendario de temporada (míster 23-12-2026:
+/// «subir con un PDF el calendario de partidos, entrenamientos, partidos de
+/// pretemporada, amistosos etc.»)
+enum CalendarEventKind {
+  PARTIDO /// Cualquier encuentro: liga, copa, pretemporada, amistoso, torneo
+  ENTRENAMIENTO /// Sesión de entrenamiento del calendario semanal
+}
+
+
 /// Tipo de evento de telemetría en directo (Pilar 3 · marcado exprés)
 enum TelemetryType {
   FATIGUE /// Semáforo de fatiga del jugador
@@ -180,6 +189,7 @@ model Club {
   videoBookmarks    VideoBookmark[] /// Marcadores de vídeo (Pilar 3)
   statActions       StatAction[] /// Pizarra de estadística: registro de acciones
   pizarrasGuardadas PizarraGuardada[] /// Pizarras tácticas guardadas por partido
+  calendarEvents    CalendarEvent[] /// Calendario de temporada (ventana emergente de Partidos)
 }
 
 /// Usuario autenticado (email + contraseña, sesión JWT con NextAuth).
@@ -250,6 +260,7 @@ model Team {
   videoBookmarks    VideoBookmark[] /// Marcadores de vídeo (Pilar 3)
   statActions       StatAction[] /// Pizarra de estadística: registro de acciones
   pizarrasGuardadas PizarraGuardada[] /// Pizarras tácticas guardadas por partido
+  calendarEvents    CalendarEvent[] /// Calendario de temporada (ventana emergente de Partidos)
   openByUsers       User[]                @relation("UserLastTeam")
 
   @@unique([seasonId, name])
@@ -378,9 +389,40 @@ model Match {
   telemetryEvents   MatchTelemetryEvent[] /// Telemetría en directo (Pilar 3)
   statActions       StatAction[] /// Pizarra de estadística: registro de acciones
   pizarrasGuardadas PizarraGuardada[] /// Pizarras tácticas guardadas de este partido (varias por partido)
+  calendarEvent     CalendarEvent? /// Fila del calendario de temporada que creó este partido (1:1 opcional)
 
   @@index([teamId, kickoffAt])
   @@index([clubId, status])
+}
+
+/// Evento del calendario de temporada en la VENTANA EMERGENTE de Partidos
+/// (míster 23-12-2026: «ese calendario estará en una ventana emergente»).
+/// Los PARTIDO enlazan 1:1 al Match real (así la lista de Partidos, la ingesta
+/// y el semáforo siguen viviendo en sus modelos de siempre); los
+/// ENTRENAMIENTO solo pueblan el calendario. Sin soltar duplicados: el
+/// importador salta lo que ya existe (mismo día + rival / mismo instante).
+model CalendarEvent {
+  id       String            @id @default(cuid())
+  clubId   String
+  teamId   String
+  kind     CalendarEventKind
+  title    String /// «vs Atlético Madrid» / «Entrenamiento · Táctica aplicada»
+  label    String? /// «Jornada 5», «Amistoso», «Pretemporada», «MD-3»...
+  startsAt DateTime
+  endsAt   DateTime?
+  location String?
+  notes    String?
+  matchId  String? @unique /// Match creado desde el calendario (solo PARTIDO)
+  source   String   @default("PDF") /// "PDF" (importado) | "MANUAL"
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  club  Club   @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  team  Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  match Match? @relation(fields: [matchId], references: [id], onDelete: SetNull)
+
+  @@index([teamId, startsAt])
+  @@index([clubId, startsAt])
 }
 
 /// Ingesta exprés post-partido (1:1 con el partido).

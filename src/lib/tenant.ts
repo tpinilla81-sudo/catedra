@@ -55,6 +55,7 @@ const CLUB_SCOPED = new Set([
   "VideoBookmark", /// Marcadores de vídeo (P3)
   "StatAction", /// Pizarra de estadística: registro de acciones (P3/estadística)
   "PizarraGuardada", /// Pizarras tácticas guardadas (P3): clubId propio + FK a match/team
+  "CalendarEvent", /// Calendario de temporada (P3, ventana emergente de Partidos): clubId propio + FK a team/match
 ]);
 
 /** Modelos de la Biblioteca de Sabiduría: propios del club + Cátedra global (clubId = null) */
@@ -341,6 +342,7 @@ const FK = {
   videoBookmark: clubOwned("videoBookmark", "videoBookmark"),
   statAction: clubOwned("statAction", "statAction"),
   pizarraGuardada: clubOwned("pizarraGuardada", "pizarraGuardada"),
+  calendarEvent: clubOwned("calendarEvent", "calendarEvent"),
 };
 
 /** FKs escalares → check (nota: clubId se rechaza directamente en el walker) */
@@ -426,6 +428,8 @@ const RELATION_FIELDS: Record<string, FkCheck> = {
   statActions: FK.statAction,
   pizarraGuardada: FK.pizarraGuardada,
   pizarrasGuardadas: FK.pizarraGuardada,
+  calendarEvent: FK.calendarEvent,
+  calendarEvents: FK.calendarEvent,
 };
 
 function isNestedWrite(v: Row): boolean {
