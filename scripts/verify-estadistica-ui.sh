@@ -261,7 +261,24 @@ p.statAction.count().then(c=>{console.log(c);p.\$disconnect()})" 2>/dev/null)
 check "BD limpia (0 filas statAction)" "$([ "$STATREST" = "0" ] && echo 1)"
 $AB eval "(()=>{try{localStorage.removeItem('estadistica-jugadores-')}catch(e){};return 'ok'})()" >/dev/null 2>&1
 
-echo "=== 14 · capturas (móvil + desktop) ==="
+echo "=== 14 · ESTADÍSTICAS DENTRO DE PARTIDOS (?tab=estadisticas, la MISMA vista) ==="
+# El míster (23-12-2026): «la has sacado otra vez afuera, tiene que estar
+# dentro de partidos y tiene que estar en cada partdo en el boton
+# estadistica. al pinchar se tiene que abrir la estadistica justo y
+# exactamente igual al que esta fuera en el indice».
+$AB open "$BASE/dashboard/matches?tab=estadisticas" >/dev/null 2>&1
+waitfor "document.querySelector('[data-testid=estadistica-root]')" 25
+sleep 1.5
+check "la pestaña «Estadísticas» de Partidos monta LA MISMA pizarra (estadistica-root)" "$(ev "!!document.querySelector('[data-testid=estadistica-root]')")"
+check "DENTRO de Partidos: EXACTA a la del índice (4 KPIs + pizarra + paneles, NADA fuera)" "$(ev "(()=>{const t=document.body.textContent||'';return t.includes('Balance (V-E-D)')&&t.includes('Goles (GF - GC)')&&t.includes('Reparto de goles')&&t.includes('Plantilla activa')&&t.includes('Pulso vestuario')&&t.includes('Ejecución / Carga')})()")"
+check "barra de vistas «Partidos | Análisis | Estadísticas» con la activa" "$(ev "(()=>{const nav=document.querySelector('nav[aria-label=\"Vistas de Partidos\"]');if(!nav)return false;const links=Array.from(nav.querySelectorAll('a'));return links.some(l=>l.getAttribute('href')==='/dashboard/matches')&&links.some(l=>l.getAttribute('href')==='/dashboard/matches?tab=analisis')&&links.some(l=>l.getAttribute('href')==='/dashboard/matches?tab=estadisticas'&&l.getAttribute('aria-current')==='page')})()")"
+check "el menú lateral SIN «Estadísticas» y SIN «Análisis» (5 entradas, todo dentro de Partidos)" "$(ev "(()=>{const nav=document.querySelector('nav[aria-label=\"Navegación principal\"]');if(!nav)return false;const t=nav.textContent||'';return t.includes('Partidos')&&t.includes('Plantilla')&&t.includes('Calendario')&&t.includes('Tareas')&&t.includes('Pizarra Táctica')&&!t.includes('Estadísticas')&&!t.includes('Análisis')})()")"
+check "el selector de partido del board también vive dentro (mismo componente)" "$(ev "!!document.querySelector('[data-testid=estadistica-partido]')")"
+$AB open "$BASE/dashboard/estadisticas" >/dev/null 2>&1
+sleep 1.5
+check "la ruta externa /dashboard/estadisticas sigue montando exactamente igual" "$(ev "(()=>{const t=document.body.textContent||'';return !!document.querySelector('[data-testid=estadistica-root]')&&t.includes('Balance (V-E-D)')&&t.includes('Reparto de goles')&&t.includes('Plantilla activa')})()")"
+
+echo "=== 15 · capturas (móvil + desktop) ==="
 sleep 0.5
 $AB screenshot /tmp/estadistica-movil.png >/dev/null 2>&1 && ok "captura móvil (pizarra completa)"
 $AB set viewport 1440 900 >/dev/null 2>&1

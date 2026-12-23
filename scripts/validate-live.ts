@@ -434,8 +434,11 @@ if (coachSession2) {
   // Míster 23-12-2026 (imagen): «dejar la pantalla de partidos así,
   // estadísticas dentro» — cada tarjeta ANALIZADA con su botón «Análisis»
   // (deep-link al tablón embebido del partido) y su botón verde
-  // «Estadísticas» (cae en el módulo ESTADÍSTICAS del mismo partido);
-  // cero accesos al tablón externo /dashboard/match/live.
+  // «Estadísticas»; y corrección FINAL del mismo día («la has sacado otra
+  // vez afuera… al pinchar se tiene que abrir la estadistica justo y
+  // exactamente igual al que esta fuera en el indice»): el botón verde abre
+  // la pestaña «Estadísticas» de Partidos, LA MISMA vista de
+  // /dashboard/estadisticas; cero accesos al tablón externo.
   check(
     "matches: SIN firma del tablón externo por partido — ingesta",
     !matchesPage.text.includes(`/dashboard/match/live?g=${testMatch.id}`),
@@ -454,15 +457,44 @@ if (coachSession2) {
       matchesPage.text.includes(`/dashboard/matches?tab=analisis&amp;g=${analyzedMatch.id}`),
   );
   check(
-    "matches: tarjeta analizada con botón verde «Estadísticas» → módulo ESTADÍSTICAS",
+    "matches: tarjeta analizada con botón verde «Estadísticas» → estadística EXACTA del índice dentro de Partidos",
     matchesPage.text.includes('data-testid="btn-estadisticas-partido"') &&
-      matchesPage.text.includes(`/dashboard/matches?tab=analisis&amp;g=${analyzedMatch.id}&amp;m=estadisticas`),
+      matchesPage.text.includes(`/dashboard/matches?tab=estadisticas&amp;g=${analyzedMatch.id}`),
   );
   check(
-    "matches: el menú lateral vuelve a enlazar /dashboard/estadisticas (como antes, no quites nada)",
-    matchesPage.text.includes('href="/dashboard/estadisticas"'),
+    "matches: pestaña «Estadísticas» junto a «Partidos» y «Análisis»",
+    matchesPage.text.includes("/dashboard/matches?tab=estadisticas"),
+  );
+  check(
+    "matches: el menú lateral ya NO enlaza /dashboard/estadisticas (la has sacado otra vez afuera → dentro de Partidos)",
+    !matchesPage.text.includes('href="/dashboard/estadisticas"'),
   );
   check("matches: el enlace canónico a la ingesta sigue intacto", matchesPage.text.includes(`/dashboard/match?g=${testMatch.id}`));
+
+  // La estadística DENTRO de Partidos: LA MISMA vista de la ruta externa —
+  // los 4 KPIs, la pizarra y los paneles de siempre (no quites nada).
+  const estDentro = await http("GET", "/dashboard/matches?tab=estadisticas", coachSession2);
+  check("matches?tab=estadisticas → 200", estDentro.status === 200, `status=${estDentro.status}`);
+  check(
+    "estadística dentro de Partidos: EXACTA a la del índice (4 KPIs + pizarra + paneles)",
+    estDentro.text.includes("Balance (V-E-D)") &&
+      estDentro.text.includes("Goles (GF - GC)") &&
+      estDentro.text.includes("Ejecución / Carga") &&
+      estDentro.text.includes("Pulso vestuario") &&
+      estDentro.text.includes("Reparto de goles, eventing y racha") &&
+      estDentro.text.includes("Plantilla activa"),
+  );
+
+  // La ruta externa /dashboard/estadisticas sigue existiendo, con el MISMO
+  // contenido (misma <EstadisticasView>) y activa en el menú por su clave.
+  const estFuera = await http("GET", "/dashboard/estadisticas", coachSession2);
+  check("/dashboard/estadisticas → 200 (la ruta sigue existiendo por URL)", estFuera.status === 200, `status=${estFuera.status}`);
+  check(
+    "ruta externa: el MISMO contenido compartido (4 KPIs + pizarra + paneles)",
+    estFuera.text.includes("Balance (V-E-D)") &&
+      estFuera.text.includes("Reparto de goles, eventing y racha") &&
+      estFuera.text.includes("Plantilla activa"),
+  );
 
   await raw.user.update({ where: { id: coach.id }, data: { lastTeamId: originalLastTeam } });
 }

@@ -6,6 +6,18 @@
 // siguientes van en filas compactas y el historial analizados concentrado.
 // El flujo exprés post-pitido sigue intacto: los partidos con ingesta
 // pendiente encabezan SIEMPRE la lista con anillo ámbar pulsante.
+//
+// ESTADÍSTICAS, DENTRO DE PARTIDOS (míster 23-12-2026: «estadistica que la
+// has sacado otra vez afuera, tiene que estar dentro de partidos y tiene que
+// estar en cada partdo en el boton estadistica. al pinchar se tiene que
+// abrir la estadistica justo y exactamente igual al que esta fuera en el
+// indice»): la pestaña «Estadísticas» de esta página incrusta LA MISMA vista
+// <EstadisticasView> de /dashboard/estadisticas — los 4 KPIs, la pizarra de
+// estadística (heat map, 12 zonas, crono+tramos), el reparto de
+// goles/eventing/racha y la plantilla activa, EXACTAMENTE IGUAL — y el botón
+// verde «Estadísticas» de CADA tarjeta analizada cae aquí dentro
+// (?tab=estadisticas&g=<partido>). «Estadísticas» ya NO está en el menú
+// lateral; la ruta externa sigue existiendo por URL con el mismo contenido.
 // ============================================================================
 import Link from "next/link";
 import { format } from "date-fns";
@@ -23,6 +35,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AppShell } from "@/components/dashboard/app-shell";
+import { EstadisticasView } from "@/components/dashboard/estadisticas-view";
 import { NewMatchDialog } from "@/components/match/new-match-dialog";
 import { CalendarioDialog } from "@/components/match/calendario-dialog";
 import {
@@ -54,13 +67,21 @@ export default async function MatchesPage({
   // TIENE QUE SER EL QUE HABÍA ANTERIORMENTE EN PIZARRA EN DIRECTO»): la
   // pestaña «Análisis» de esta página incrusta la pizarra en directo del
   // partido elegido (?g=) aquí dentro, con el vestuario nocturno de siempre.
-  // Y «dejar la pantalla de partidos así, ESTADÍSTICAS DENTRO» (23-12-2026):
-  // las tarjetas del listado abren la herramienta por partido (?g=) e incluso
-  // caen DIRECTAMENTE en su módulo de estadísticas (?m=estadisticas).
+  // Y la corrección FINAL (23-12-2026: «al pinchar se tiene que abrir la
+  // estadistica justo y exactamente igual al que esta fuera en el indice»):
+  // el botón verde de cada tarjeta abre la pestaña «Estadísticas» de esta
+  // página (?tab=estadisticas&g=), que incrusta LA MISMA <EstadisticasView>
+  // de /dashboard/estadisticas — no el módulo ESTADÍSTICAS del tablón (que
+  // sigue existiendo como pestaña de la herramienta).
   const { tab: tabRaw, g: gRaw, m: mRaw } = await searchParams;
-  const vista: "partidos" | "analisis" =
-    tabRaw === "analisis" ? "analisis" : "partidos";
-  // Módulo del análisis con el que entra el tablón (deep-link del listado).
+  const vista: "partidos" | "analisis" | "estadisticas" =
+    tabRaw === "analisis"
+      ? "analisis"
+      : tabRaw === "estadisticas"
+        ? "estadisticas"
+        : "partidos";
+  // Módulo del análisis con el que entra el tablón (deep-link por URL; el
+  // botón verde de las tarjetas ya abre la Estadística COMPLETA del índice).
   const moduloVista: AnalisisView =
     mRaw === "estadisticas"
       ? "ESTADISTICAS"
@@ -69,7 +90,7 @@ export default async function MatchesPage({
         : mRaw === "abp"
           ? "ABP"
           : "DIRECTO";
-  const tabActual = (t: "partidos" | "analisis") =>
+  const tabActual = (t: "partidos" | "analisis" | "estadisticas") =>
     vista === t ? "page" : undefined;
   const { db, team, user } = await requireTenantContext();
   const now = new Date();
@@ -263,7 +284,7 @@ export default async function MatchesPage({
           ESTADÍSTICAS / PLANTILLA & CAP / MÓDULO A.B.P., 4 categorías y
           CRONO con velocidades. Puertas: esta pestaña al lado de «Partidos»
           y, desde el listado, los botones «Análisis» y «Estadísticas» de
-          cada tarjeta (deep-links ?g= y ?m=estadisticas). La vista de
+          cada tarjeta (deep-links ?g= y ?tab=estadisticas). La vista de
           partidos sigue entera en la otra pestaña. */}
       <div className="flex-none border-b border-[#1c3a26] bg-[#071509]/90 backdrop-blur z-10">
         <div className="mx-auto max-w-5xl px-4 py-3">
@@ -288,6 +309,13 @@ export default async function MatchesPage({
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#1c3a26] px-3 py-1.5 text-xs font-black text-cream"
               >
                 <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis
+              </Link>
+              <Link
+                href="/dashboard/matches?tab=estadisticas"
+                aria-current={tabActual("estadisticas")}
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#8aa28d] transition hover:text-cream"
+              >
+                <BarChart3 className="w-3.5 h-3.5" aria-hidden /> Estadísticas
               </Link>
             </nav>
           </div>
@@ -370,6 +398,44 @@ export default async function MatchesPage({
         </div>
       </div>
     </main>
+    ) : vista === "estadisticas" ? (
+    /* ================= ESTADÍSTICAS, DENTRO DE PARTIDOS ================= */
+    /* El míster (23-12-2026): «tiene que estar dentro de partidos y tiene
+       que estar en cada partdo en el boton estadistica. al pinchar se tiene
+       que abrir la estadistica justo y exactamente igual al que esta fuera
+       en el indice». Aquí dentro se pinta LA MISMA <EstadisticasView> que
+       /dashboard/estadisticas — KPIs + pizarra (heat map) + reparto +
+       plantilla, NADA cambiado — y encima la barra «Partidos | Análisis |
+       Estadísticas» para moverse sin salir de la sección. */
+    <EstadisticasView
+      pestanas={
+        <nav aria-label="Vistas de Partidos" className="mx-auto max-w-5xl px-4 pt-2">
+          <div className="flex items-center gap-1 rounded-xl border border-cream-border bg-cream-dark p-1 w-fit">
+            <Link
+              href="/dashboard/matches"
+              aria-current={tabActual("partidos")}
+              className="rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
+            >
+              Partidos
+            </Link>
+            <Link
+              href="/dashboard/matches?tab=analisis"
+              aria-current={tabActual("analisis")}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
+            >
+              <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis
+            </Link>
+            <Link
+              href="/dashboard/matches?tab=estadisticas"
+              aria-current={tabActual("estadisticas")}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-black text-peel shadow-sm border border-cream-border"
+            >
+              <BarChart3 className="w-3.5 h-3.5" aria-hidden /> Estadísticas
+            </Link>
+          </div>
+        </nav>
+      }
+    />
     ) : (
     <main className="h-full flex flex-col overflow-hidden bg-cream">
       {/* ================= ZONA FIJA (sticky master) ================= */}
@@ -389,9 +455,11 @@ export default async function MatchesPage({
             <NewMatchDialog />
           </div>
         </header>
-        {/* PESTAÑAS DE PARTIDOS — «Partidos» y «Análisis»: el análisis de cada
-            partido se abre aquí dentro (el tablón de toda la vida, con su
-            diseño de siempre), sin quitar ni una sola cosa de esta página. */}
+        {/* PESTAÑAS DE PARTIDOS — «Partidos», «Análisis» y «Estadísticas»: el
+            análisis de cada partido se abre aquí dentro (el tablón de toda la
+            vida, con su diseño de siempre) y la estadística de cada partido
+            también (LA MISMA vista de /dashboard/estadisticas, exactamente
+            igual), sin quitar ni una sola cosa de esta página. */}
         <nav aria-label="Vistas de Partidos" className="mx-auto max-w-5xl px-4 pb-2">
           <div className="flex items-center gap-1 rounded-xl border border-cream-border bg-cream-dark p-1 w-fit">
             <Link
@@ -407,6 +475,13 @@ export default async function MatchesPage({
               className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
             >
               <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis
+            </Link>
+            <Link
+              href="/dashboard/matches?tab=estadisticas"
+              aria-current={tabActual("estadisticas")}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
+            >
+              <BarChart3 className="w-3.5 h-3.5" aria-hidden /> Estadísticas
             </Link>
           </div>
         </nav>
@@ -553,11 +628,16 @@ export default async function MatchesPage({
                   <p className="text-sm font-black text-peel shrink-0" aria-label={`Resultado ${m.goalsFor}-${m.goalsAgainst}`}>
                     {m.goalsFor ?? 0}-{m.goalsAgainst ?? 0}
                   </p>
-                  {/* ESTADÍSTICAS DENTRO (míster 23-12-2026: «dejar la pantalla
-                      de partidos así, estadísticas dentro»): cada analizado
-                      abre aquí, en Partidos, su herramienta multi-analítica en
-                      oscuro — «Análisis» al tablón en directo y
-                      «Estadísticas» al módulo de estadísticas del partido. */}
+                  {/* ESTADÍSTICAS DENTRO DE PARTIDOS (míster 23-12-2026:
+                      «la has sacado otra vez afuera, tiene que estar dentro
+                      de partidos y tiene que estar en cada partdo en el
+                      boton estadistica. al pinchar se tiene que abrir la
+                      estadistica justo y exactamente igual al que esta fuera
+                      en el indice»): cada analizado abre aquí, en Partidos,
+                      su herramienta multi-analítica en oscuro («Análisis» al
+                      tablón en directo) y LA ESTADÍSTICA COMPLETA del índice
+                      («Estadísticas» → ?tab=estadisticas, la MISMA
+                      <EstadisticasView> de /dashboard/estadisticas). */}
                   <Link
                     href={`/dashboard/matches?tab=analisis&g=${m.id}`}
                     data-testid="btn-analisis-partido"
@@ -566,7 +646,7 @@ export default async function MatchesPage({
                     <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis
                   </Link>
                   <Link
-                    href={`/dashboard/matches?tab=analisis&g=${m.id}&m=estadisticas`}
+                    href={`/dashboard/matches?tab=estadisticas&g=${m.id}`}
                     data-testid="btn-estadisticas-partido"
                     className="shrink-0 inline-flex items-center gap-1.5 rounded-md bg-brand-600 px-3 py-1.5 text-xs font-black text-white shadow-sm transition hover:bg-brand-400 active:scale-[0.97]"
                   >

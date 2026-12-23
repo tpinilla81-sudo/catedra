@@ -779,9 +779,14 @@ ok(
   "imagen del míster («pantalla de partidos así, estadísticas dentro»): cada tarjeta analizada con «Análisis» y «Estadísticas»",
 );
 ok(
-  leer("src/app/dashboard/matches/page.tsx").includes("&m=estadisticas") &&
+  leer("src/app/dashboard/matches/page.tsx").includes("href={`/dashboard/matches?tab=estadisticas&g=${m.id}`}") &&
+    leer("src/components/dashboard/estadisticas-view.tsx").includes("export async function EstadisticasView"),
+  "«Estadísticas» abre la estadística EXACTA del índice DENTRO de Partidos (?tab=estadisticas, EstadisticasView compartida)",
+);
+ok(
+  leer("src/app/dashboard/matches/page.tsx").includes('mRaw === "estadisticas"') &&
     leer("src/components/match/live-match-board.tsx").includes("initialView?: AnalisisView"),
-  "«Estadísticas» cae en el módulo ESTADÍSTICAS del partido (deep-link initialView)",
+  "deep-link ?m= al módulo del análisis sigue soportado por URL (initialView)",
 );
 
 // ---- tipos exportados del motor para el QA de diseño ----

@@ -38,15 +38,20 @@
 //      4 pestañas del análisis (DIRECTO & VIDEO / ESTADÍSTICAS / PLANTILLA &
 //      CAP / MÓDULO A.B.P.), las 4 categorías con sus hints EXACTOS, CRONO +
 //      velocidades compartidas con el panel, Estadísticas de datos REALES,
-//      A.B.P. y CAP como pestañas propias; y «dejar la pantalla de partidos
-//      así, estadísticas dentro» (23-12-2026): cada tarjeta analizada del
-//      listado con su botón «Análisis» (deep-link al tablón del partido) y
-//      su botón verde «Estadísticas» (cae en el módulo ESTADÍSTICAS del
-//      mismo partido); «Pizarra en directo» y «Directo» siguen FUERA del
-//      listado; el menú lateral SIN «Análisis» y CON «Estadísticas» vuelta
-//      (míster 23-12-2026: «estadísticas como antes, con todo igual, mapa de
-//      calor… etc, NO QUITES NADA» — la página /dashboard/estadisticas
-//      COMPLETA: KPIs + pizarra + paneles de siempre).
+//      A.B.P. y CAP como pestañas propias; y ESTADÍSTICAS DENTRO DE PARTIDOS
+//      (míster 23-12-2026: «estadistica que la has sacado otra vez afuera,
+//      tiene que estar dentro de partidos y tiene que estar en cada partdo en
+//      el boton estadistica. al pinchar se tiene que abrir la estadistica
+//      justo y exactamente igual al que esta fuera en el indice»): cada
+//      tarjeta analizada del listado con su botón «Análisis» (deep-link al
+//      tablón del partido) y su botón verde «Estadísticas» que abre la
+//      pestaña «Estadísticas» de Partidos (?tab=estadisticas) — LA MISMA
+//      vista <EstadisticasView> de /dashboard/estadisticas (KPIs + pizarra
+//      con heat map + reparto + plantilla, COMPLETA, no quites nada),
+//      compartida por la ruta externa y la pestaña: imposible que se
+//      desdiferencien; «Pizarra en directo» y «Directo» siguen FUERA del
+//      listado; el menú lateral SIN «Análisis» y SIN «Estadísticas» (5
+//      entradas).
 // Ejecutar:  bun scripts/qa-analisis-diseno.ts
 // ============================================================================
 import { readFileSync } from "node:fs";
@@ -75,6 +80,7 @@ const panel = leer("src/components/match/suite-master-panel.tsx");
 const modulos = leer("src/components/match/suite-modules.tsx");
 const estadisticas = leer("src/components/match/analisis-estadisticas.tsx");
 const paginaEst = leer("src/app/dashboard/estadisticas/page.tsx");
+const vistaEst = leer("src/components/dashboard/estadisticas-view.tsx");
 const shell = leer("src/components/dashboard/app-shell.tsx");
 const motor = leer("src/lib/suite-live.ts");
 const cap = leer("src/lib/suite-players.ts");
@@ -158,16 +164,20 @@ ok(!REVESTIDO.some((t) => panel.includes(t)), "panel Suite: cero tokens del re-v
 // ─────────────── 2 · EL ANÁLISIS, METIDO EN PARTIDOS ───────────────
 console.log("\n──────── 2 · EL ANÁLISIS METIDO EN PARTIDOS (pestaña + tablón embebido) ────────");
 
-ok(partidos.includes("searchParams: Promise<{ tab?: string; g?: string; m?: string }>"), "matches/page acepta ?tab=, ?g= y ?m= (deep-link de estadísticas)");
-ok(partidos.includes("tabRaw === \"analisis\" ? \"analisis\" : \"partidos\""), "la vista se decide por ?tab=analisis");
-ok(partidos.includes("const tabActual = (t: \"partidos\" | \"analisis\") =>"), "helper aria-current de las pestañas");
+ok(partidos.includes("searchParams: Promise<{ tab?: string; g?: string; m?: string }>"), "matches/page acepta ?tab=, ?g= y ?m= (deep-link del análisis)");
+ok(partidos.includes('tabRaw === "analisis"') && partidos.includes('tabRaw === "estadisticas"'), "la vista se decide por ?tab= (partidos | analisis | estadisticas)");
+ok(partidos.includes('const tabActual = (t: "partidos" | "analisis" | "estadisticas") =>'), "helper aria-current de las pestañas (las 3 vistas)");
 ok(
-  (partidos.match(/aria-label="Vistas de Partidos"/g) ?? []).length === 2,
-  "dos navegaciones de pestañas (una en cada vista) con aria-label",
+  (partidos.match(/aria-label="Vistas de Partidos"/g) ?? []).length === 3,
+  "tres navegaciones de pestañas con aria-label (vista clara, tablón oscuro y estadísticas dentro)",
 );
 ok(
-  (partidos.match(/href="\/dashboard\/matches\?tab=analisis"/g) ?? []).length === 2,
-  "la pestaña «Análisis» existe en las dos vistas",
+  (partidos.match(/href="\/dashboard\/matches\?tab=analisis"/g) ?? []).length === 3,
+  "la pestaña «Análisis» existe en las tres barras de vistas",
+);
+ok(
+  (partidos.match(/href="\/dashboard\/matches\?tab=estadisticas"/g) ?? []).length === 3,
+  "la pestaña «Estadísticas» existe en las tres barras de vistas (ESTADÍSTICAS DENTRO)",
 );
 ok((partidos.match(/>\s*Análisis\s*</g) ?? []).length >= 2, "etiqueta visible «Análisis» en las pestañas");
 ok((partidos.match(/>\s*Partidos\s*</g) ?? []).length >= 3, "etiqueta visible «Partidos» en las pestañas y en la vuelta");
@@ -215,15 +225,17 @@ ok(partidos.includes("\"Partido de esta semana\" : \"Próximo partido\""), "etiq
 ok(partidos.includes("Otros próximos"), "bloque de otros próximos, intacto");
 ok(partidos.includes("Analizados"), "bloque de analizados, intacto");
 ok(partidos.includes("SEMAPHORE_META"), "semáforo de sensación, intacto");
-// PANTALLA DE PARTIDOS COMO LA IMAGEN (23-12-2026: «dejar la pantalla de
-// partidos así, estadísticas dentro»): cada tarjeta analizada abre AQUÍ, en
-// Partidos, la herramienta multi-analítica del partido — «Análisis» entra al
-// tablón (?tab=analisis&g=) y «Estadísticas» cae en el módulo ESTADÍSTICAS
-// (?tab=analisis&g=&m=estadisticas); cero accesos al tablón externo.
+// PANTALLA DE PARTIDOS COMO LA IMAGEN (23-12-2026) y corrección FINAL del
+// mismo día («la has sacado otra vez afuera… al pinchar se tiene que abrir
+// la estadistica justo y exactamente igual al que esta fuera en el indice»):
+// cada tarjeta analizada abre AQUÍ, en Partidos, la herramienta
+// multi-analítica del partido («Análisis» entra al tablón ?tab=analisis&g=)
+// y LA ESTADÍSTICA COMPLETA del índice («Estadísticas» → ?tab=estadisticas,
+// la MISMA <EstadisticasView>); cero accesos al tablón externo.
 ok(partidos.includes('data-testid="btn-analisis-partido"'), "imagen del míster: botón «Análisis» en cada tarjeta analizada");
 ok(partidos.includes('data-testid="btn-estadisticas-partido"'), "imagen del míster: botón verde «Estadísticas» en cada tarjeta");
 ok(partidos.includes("href={`/dashboard/matches?tab=analisis&g=${m.id}`}"), "«Análisis» abre el tablón del partido, DENTRO de Partidos");
-ok(partidos.includes("href={`/dashboard/matches?tab=analisis&g=${m.id}&m=estadisticas`}"), "«Estadísticas» cae en el módulo ESTADÍSTICAS del partido");
+ok(partidos.includes("href={`/dashboard/matches?tab=estadisticas&g=${m.id}`}"), "«Estadísticas» abre la estadística EXACTA del índice, DENTRO de Partidos (?tab=estadisticas&g=)");
 ok(partidos.includes("BarChart3"), "botón «Estadísticas» con el icono de barras del mock");
 ok(partidos.includes("aria-label={`Ficha e ingesta del partido"), "la tarjeta conserva su enlace canónico a la ficha e ingesta");
 ok(!partidos.includes("Pizarra en directo"), "mock tachado: SIN botón «Pizarra en directo» en el listado");
@@ -536,32 +548,39 @@ ok(tablero.includes("notifySuiteLiveRowsChanged()"), "tablón: el cauce avisa a 
 ok(panel.includes("onSuiteLiveRowsChanged"), "panel: la libreta se refresca en vivo cuando otra vista registra");
 
 // MOCK TACHADO: fuera del menú lateral; el Análisis SOLO al lado de Partidos.
-// Y «estadísticas como antes, con todo igual, NO QUITES NADA» (23-12-2026):
-// «Estadísticas» VUELVE al menú lateral (detrás de Partidos, BarChart3) y la
-// estadística del partido TAMBIÉN vive en el botón verde de cada tarjeta.
-// La página /dashboard/estadisticas vuelve a estar COMPLETA: KPIs + pizarra
-// (heat map, gráficos) + reparto de goles/eventing/racha + plantilla semáforos.
+// Y ESTADÍSTICAS DENTRO DE PARTIDOS — corrección del míster (23-12-2026:
+// «la has sacado otra vez afuera… al pinchar se tiene que abrir la
+// estadistica justo y exactamente igual al que esta fuera en el indice»):
+// «Estadísticas» NO está en el menú (5 entradas); vive en la pestaña
+// «Estadísticas» de Partidos y en el botón verde de cada tarjeta.
 ok(!shell.includes('label: "Análisis"'), "mock tachado: «Análisis» ya NO está en el menú lateral");
+ok(!shell.includes('label: "Estadísticas"'), "el míster (23-12-2026): «la has sacado otra vez afuera» — «Estadísticas» ya NO está en el menú lateral");
+ok(!shell.includes('/dashboard/estadisticas", label'), "menú lateral: ninguna entrada apunta a /dashboard/estadisticas");
 ok(!shell.includes('/dashboard/analisis-cualitativo", label'), "mock tachado: la entrada al cualitativo fuera del NAV_ITEMS");
-ok(shell.includes('label: "Estadísticas"'), "como antes: «Estadísticas» VUELVE al menú lateral");
-ok(shell.includes('{ key: "estadisticas", href: "/dashboard/estadisticas", label: "Estadísticas", icon: BarChart3 }'), "como antes: entrada con BarChart3 detrás de Partidos, EXACTA a la de siempre");
-ok(shell.includes('label: "Plantilla"') && shell.includes('label: "Calendario"') && shell.includes('label: "Tareas"') && shell.includes('label: "Pizarra Táctica"') && shell.includes('label: "Partidos"') && shell.includes('label: "Estadísticas"'), "menú lateral completo: Plantilla, Calendario, Tareas, Pizarra Táctica, Partidos y Estadísticas");
-ok(shell.includes("ESTADÍSTICAS DENTRO"), "estadísticas dentro: la decisión del míster queda documentada en el shell");
+ok(shell.includes('label: "Plantilla"') && shell.includes('label: "Calendario"') && shell.includes('label: "Tareas"') && shell.includes('label: "Pizarra Táctica"') && shell.includes('label: "Partidos"'), "menú lateral COMPLETO con sus 5 entradas: Plantilla, Calendario, Tareas, Pizarra Táctica y Partidos");
+ok(shell.includes("ESTADÍSTICAS, DENTRO DE PARTIDOS"), "estadísticas dentro: la decisión del míster queda documentada en el shell");
 ok(shell.includes("QUITAR DEL MENÚ LATERAL ANÁLISIS"), "menú lateral: la decisión del míster queda documentada en el shell");
-ok(shell.includes("NO QUITES NADA"), "estadísticas como antes: la corrección del míster queda documentada en el shell");
+ok(shell.includes("CON TODO IGUAL"), "estadísticas como antes (no quites nada): la corrección del míster queda documentada en el shell");
 ok(partidos.includes('href="/dashboard/matches?tab=analisis"'), "Análisis SOLO al lado de Partidos: pestaña dentro de la sección");
+ok(partidos.includes('href="/dashboard/matches?tab=estadisticas"'), "«Estadísticas» al lado de Partidos: pestaña dentro de la sección (en la barra clara y en la oscura)");
+ok(partidos.includes("<EstadisticasView"), "la pestaña «Estadísticas» de Partidos pinta LA MISMA <EstadisticasView> de la ruta externa");
+ok(partidos.includes('tabRaw === "estadisticas"'), "?tab=estadisticas se parsea a la vista de estadísticas dentro de Partidos");
+ok(partidos.includes("pestanas={"), "la vista embebida recibe la barra «Partidos | Análisis | Estadísticas»");
+ok(vistaEst.includes("pestanas?: React.ReactNode"), "EstadisticasView: la barra es OPCIONAL — la ruta externa no la pasa y queda exactamente como siempre");
 
-// ESTADÍSTICAS COMO ANTES: la página completa, NADA fuera.
-ok(paginaEst.includes("Balance (V-E-D)"), "estadísticas como antes: KPI Balance (V-E-D) en la página");
-ok(paginaEst.includes("Goles (GF - GC)"), "estadísticas como antes: KPI Goles (GF - GC) en la página");
-ok(paginaEst.includes("Ejecución / Carga"), "estadísticas como antes: KPI Ejecución / Carga en la página");
-ok(paginaEst.includes("Pulso vestuario"), "estadísticas como antes: KPI Pulso vestuario en la página");
-ok(paginaEst.includes("Reparto de goles, eventing y racha"), "estadísticas como antes: panel Reparto de goles, eventing y racha");
-ok(paginaEst.includes("Plantilla activa"), "estadísticas como antes: panel Plantilla activa con semáforos");
-ok(paginaEst.includes("<EstadisticaBoard"), "estadísticas como antes: la pizarra de registro (heat map, gráficos) SIGUE en la página");
-ok(paginaEst.includes("teamPulse.findFirst"), "estadísticas como antes: la query del pulso del vestuario vuelve");
-ok(paginaEst.includes('status: { in: ["PLAYED", "ANALYZED"] }'), "estadísticas como antes: partidos jugados/analizados para los KPIs");
-ok(paginaEst.includes("const [matches, pulse, players, boardMatchesRaw] = await Promise.all(["), "estadísticas como antes: la Promise.all completa SIN la línea corrupta de la subida a mano");
+// ESTADÍSTICAS COMO ANTES: UNA sola vista para la ruta externa y la pestaña.
+ok(paginaEst.includes("<EstadisticasView />") && paginaEst.includes('active="estadisticas"'), "la ruta /dashboard/estadisticas sigue existiendo, EXACTA a la de siempre (envoltorio de la vista compartida)");
+ok(vistaEst.includes("Balance (V-E-D)"), "estadísticas como antes: KPI Balance (V-E-D) en la vista");
+ok(vistaEst.includes("Goles (GF - GC)"), "estadísticas como antes: KPI Goles (GF - GC) en la vista");
+ok(vistaEst.includes("Ejecución / Carga"), "estadísticas como antes: KPI Ejecución / Carga en la vista");
+ok(vistaEst.includes("Pulso vestuario"), "estadísticas como antes: KPI Pulso vestuario en la vista");
+ok(vistaEst.includes("Reparto de goles, eventing y racha"), "estadísticas como antes: panel Reparto de goles, eventing y racha");
+ok(vistaEst.includes("Plantilla activa"), "estadísticas como antes: panel Plantilla activa con semáforos");
+ok(vistaEst.includes("<EstadisticaBoard"), "estadísticas como antes: la pizarra de registro (heat map, gráficos) SIGUE en la vista");
+ok(vistaEst.includes("teamPulse.findFirst"), "estadísticas como antes: la query del pulso del vestuario vuelve");
+ok(vistaEst.includes('status: { in: ["PLAYED", "ANALYZED"] }'), "estadísticas como antes: partidos jugados/analizados para los KPIs");
+ok(vistaEst.includes("const [matches, pulse, players, boardMatchesRaw] = await Promise.all(["), "estadísticas como antes: la Promise.all completa SIN la línea corrupta de la subida a mano");
+ok(paginaEst.includes('from "@/components/dashboard/estadisticas-view"') && partidos.includes('from "@/components/dashboard/estadisticas-view"'), "EXACTAMENTE IGUAL por construcción: ruta externa y pestaña de Partidos comparten el MISMO componente");
 
 // ─────────────── RESUMEN ───────────────
 console.log("\n════════════════════════════════════════");
