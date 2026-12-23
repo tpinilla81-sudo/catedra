@@ -1,9 +1,18 @@
 // ============================================================================
-// QA — ANÁLISIS DE PARTIDOS · DISEÑO MANTENIDO + SUITE MASTER EN DIRECTO
+// QA — ANÁLISIS DE PARTIDOS · MULTI-HERRAMIENTA EN OSCURO (mock del míster)
 // ----------------------------------------------------------------------------
-// El míster pidió (23-12-2026): «INCLUYE LAS HERRAMIENTAS QUE HAY EN EL
-// MÉTODO / TACTIC SUITE MASTER DENTRO DE LA SECCIÓN ANÁLISIS QUE NO TIENE O
-// FALTAN EN ANÁLISIS EN LA SECCIÓN PARTIDOS MANTENIENDO EL DISEÑO».
+// El míster pidió (23-12-2026), dos tandas:
+//   1. «INCLUYE LAS HERRAMIENTAS QUE HAY EN EL MÉTODO / TACTIC SUITE MASTER
+//      DENTRO DE LA SECCIÓN ANÁLISIS QUE NO TIENE O FALTAN EN ANÁLISIS EN LA
+//      SECCIÓN PARTIDOS MANTENIENDO EL DISEÑO».
+//   2. «INCLUYE EN ANALISIS DENTRO DE PARTIDOS LAS IMAGENES ADJUNTAS. QUITA
+//      LOS BOTONES EN PARTIDOS DE ANALISIS Y PIZARRA EN DIRECTO. SOLO
+//      DEJAMOS ANALISIS AL LADO DE PARTIDOS. QUITAR DEL MENU LATERAL
+//      ANALISIS. LA HERRAMIENTA ANALISIS QUE QUEDA DENTRO DE PARTIDOS, EN
+//      OSCURO, ES UNA HERRAMIENTA MULTI ANALITICA DE PARTIDOS, EVENTOS, COMO
+//      ESTA» (mock: pestañas DIRECTO & VIDEO / ESTADÍSTICAS / PLANTILLA & CAP
+//      / MÓDULO A.B.P., 4 categorías con borde verde en la elegida y CRONO
+//      con INICIAR + velocidades x1/x2/x4/x8).
 //
 // Verifica (estático):
 //   1. DISEÑO MANTENIDO — la pizarra espacial y el análisis dinámico siguen
@@ -25,6 +34,13 @@
 //      x1-x8, escritura por secciones con Inicio/Fin, presets COMPARTIDOS con
 //      la Suite Maestra, libreta por partido, A.B.P. completo y Plantilla &
 //      CAP con la ficha vigente), ACTION de telemetría + auto-clip −3s/+2s.
+//   6. MULTI-ANALISIS COMO EL MOCK — 4 pestañas del análisis (DIRECTO &
+//      VIDEO / ESTADÍSTICAS / PLANTILLA & CAP / MÓDULO A.B.P.), las 4
+//      categorías con sus hints EXACTOS, CRONO + velocidades compartidas con
+//      el panel, Estadísticas de datos REALES, A.B.P. y CAP como pestañas
+//      propias; los botones por partido («Pizarra en directo», «Directo»,
+//      «Análisis») FUERA del listado de Partidos y «Análisis» FUERA del menú
+//      lateral.
 // Ejecutar:  bun scripts/qa-analisis-diseno.ts
 // ============================================================================
 import { readFileSync } from "node:fs";
@@ -50,6 +66,9 @@ const espacial = leer("src/components/match/spatial-event-whiteboard.tsx");
 const dinamico = leer("src/components/match/quick-chrono-board.tsx");
 const partidos = leer("src/app/dashboard/matches/page.tsx");
 const panel = leer("src/components/match/suite-master-panel.tsx");
+const modulos = leer("src/components/match/suite-modules.tsx");
+const estadisticas = leer("src/components/match/analisis-estadisticas.tsx");
+const shell = leer("src/components/dashboard/app-shell.tsx");
 const motor = leer("src/lib/suite-live.ts");
 const cap = leer("src/lib/suite-players.ts");
 const suiteMaster = leer("src/components/suite/tactical-suite-master.tsx");
@@ -189,10 +208,16 @@ ok(partidos.includes("\"Partido de esta semana\" : \"Próximo partido\""), "etiq
 ok(partidos.includes("Otros próximos"), "bloque de otros próximos, intacto");
 ok(partidos.includes("Analizados"), "bloque de analizados, intacto");
 ok(partidos.includes("SEMAPHORE_META"), "semáforo de sensación, intacto");
-ok(partidos.includes("Pizarra en directo"), "botones «Pizarra en directo», intactos");
-ok(partidos.includes("`Pizarra en directo vs ${m.opponent}`"), "aria del botón directo, intacta");
-ok(partidos.includes("`Análisis en directo vs ${m.opponent}`"), "aria del botón análisis, intacta");
-ok((partidos.match(/\/dashboard\/match\/live\?g=\$/g) ?? []).length >= 3, "los 3 accesos al tablón externo /dashboard/match/live siguen");
+// MOCK TACHADO EN ROJO (23-12-2026): «QUITA LOS BOTONES EN PARTIDOS DE
+// ANALISIS Y PIZARRA EN DIRECTO» — el listado ya NO abre el tablón por
+// partido; el único acceso al Análisis es la pestaña junto a «Partidos».
+ok(!partidos.includes("Pizarra en directo"), "mock tachado: SIN botón «Pizarra en directo» en el listado");
+ok(!partidos.includes("aria-label={`Pizarra en directo vs"), "mock tachado: SIN aria del botón directo por partido");
+ok(!partidos.includes("aria-label={`Análisis en directo vs"), "mock tachado: SIN aria del botón análisis por partido");
+ok(!partidos.includes(">Directo</span>"), "mock tachado: SIN botón «Directo» por partido");
+ok(!partidos.includes(">Análisis</span>"), "mock tachado: SIN botón «Análisis» por partido");
+ok((partidos.match(/\/dashboard\/match\/live\?g=\$/g) ?? []).length === 0, "cero accesos por partido al tablón externo (el Análisis vive en su pestaña)");
+ok(partidos.includes('aria-label="Vistas de Partidos"'), "SOLO Análisis al lado de Partidos: las pestañas siguen siendo la única puerta");
 ok(partidos.includes("mondayOf"), "semana de Madrid, intacta");
 ok(partidos.includes("pendingIngest={pending.length}"), "contador de ingesta para el shell, intacto");
 ok(partidos.includes("<main className=\"h-full flex flex-col overflow-hidden bg-cream\">"), "la vista de partidos conserva su fondo crema");
@@ -395,29 +420,31 @@ ok(panel.includes("Math.max(0, offset - 3)") && panel.includes("offset + 2"), "S
 ok(panel.includes("handleDeleteRow") && panel.includes("suite-live-del-"), "Suite: borrar fila de la libreta");
 ok(panel.includes("se guarda en este navegador"), "Suite: la libreta es local (honesta con el míster)");
 
-// A.B.P. con la MISMA fuente de verdad
-ok(panel.includes("SUITE_ABP_ACTIONS") && panel.includes("SUITE_ABP_RESULTS") && panel.includes("composeAbpLabel"), "Suite: catálogo A.B.P. importado de tactical-suite.ts");
-ok(panel.includes("suite-live-abp-tile-${a.id}"), "Suite: tiles A.B.P. parametrizados");
-ok(panel.includes("suite-live-abp-side-${a.id}-${si === 0 ? \"favor\" : \"contra\"}"), "Suite: favor/contra parametrizados");
-ok(panel.includes("suite-live-abp-result-${i}"), "Suite: 6 resultados parametrizados");
-ok(panel.includes("suite-live-abp-compose") && panel.includes("suite-live-abp-compose-empty"), "Suite: etiqueta compuesta visible (o su hueco honesto)");
-ok(panel.includes("suite-live-abp-register") && panel.includes("Registrar en directo"), "Suite: registrar A.B.P.");
-ok(panel.includes("3500") && panel.includes("setAbpFlash"), "Suite: flash de confirmación 3.5s (igual que la Suite)");
-ok(panel.includes('section: "ABP"'), "Suite: el A.B.P. registra en la sección ABP");
+// A.B.P. con la MISMA fuente de verdad (el módulo vive en suite-modules.tsx
+// y lo usan el panel Y la pestaña MÓDULO A.B.P. del análisis)
+ok(modulos.includes("SUITE_ABP_ACTIONS") && modulos.includes("SUITE_ABP_RESULTS") && modulos.includes("composeAbpLabel"), "Suite: catálogo A.B.P. importado de tactical-suite.ts");
+ok(modulos.includes("suite-live-abp-tile-${a.id}"), "Suite: tiles A.B.P. parametrizados");
+ok(modulos.includes("suite-live-abp-side-${a.id}-${si === 0 ? \"favor\" : \"contra\"}"), "Suite: favor/contra parametrizados");
+ok(modulos.includes("suite-live-abp-result-${i}"), "Suite: 6 resultados parametrizados");
+ok(modulos.includes("suite-live-abp-compose") && modulos.includes("suite-live-abp-compose-empty"), "Suite: etiqueta compuesta visible (o su hueco honesto)");
+ok(modulos.includes("suite-live-abp-register") && modulos.includes("Registrar en directo"), "Suite: registrar A.B.P.");
+ok(modulos.includes("3500") && modulos.includes("setAbpFlash"), "Suite: flash de confirmación 3.5s (igual que la Suite)");
+ok(panel.includes('section: "ABP"') && panel.includes("registerAbpPanel"), "Suite: el A.B.P. del panel registra en la sección ABP con el cauce real");
+ok(modulos.includes("onRegister: (label: string) => Promise<boolean>"), "Suite: el módulo A.B.P. recibe el cauce del padre (tablón o pestaña)");
 ok(suiteMaster.includes("composeAbpLabel") && suiteMaster.includes("SUITE_ABP_ACTIONS"), "Suite Maestra: la fuente común sigue intacta");
 ok(motor.includes("140") || motor.includes("slice(0, 140)"), "motor: etiqueta con techo 140 (como composeAbpLabel)");
 
-// Plantilla & CAP
-ok(panel.includes("suite-live-players") && panel.includes("suite-live-player-${i}"), "Suite: selector de jugadores");
-ok(panel.includes("suite-live-player-name-${i}"), "Suite: nombre del jugador visible");
-ok(panel.includes("suite-live-overall") && panel.includes("Media global"), "Suite: media global del jugador");
-ok(panel.includes("Sin evaluación vigente") && panel.includes("Sin evaluar"), "Suite: sin ficha → honesto");
-ok(panel.includes("suite-live-bloque-${b.key}") && panel.includes("suite-live-avg-${b.key}"), "Suite: bloques y Avg por bloque");
-ok(panel.includes("suite-live-metric-${b.key}-${mi}"), "Suite: métricas parametrizadas");
-ok(panel.includes("dashboard/players/${selectedPlayer.id}"), "Suite: enlace a la Ficha de Rendimiento");
-ok(panel.includes("headerClass") && panel.includes("accent"), "Suite: cabecera y acento por bloque (los de la Suite)");
-ok(panel.includes("score == null ? \"—\""), "Suite: nota vacía → guion (nunca inventa)");
-ok(panel.includes("suite-live-players-empty"), "Suite: plantilla vacía → mensaje honesto");
+// Plantilla & CAP (módulo compartido: panel + pestaña PLANTILLA & CAP)
+ok(modulos.includes("suite-live-players") && modulos.includes("suite-live-player-${i}"), "Suite: selector de jugadores");
+ok(modulos.includes("suite-live-player-name-${i}"), "Suite: nombre del jugador visible");
+ok(modulos.includes("suite-live-overall") && modulos.includes("Media global"), "Suite: media global del jugador");
+ok(modulos.includes("Sin evaluación vigente") && modulos.includes("Sin evaluar"), "Suite: sin ficha → honesto");
+ok(modulos.includes("suite-live-bloque-${b.key}") && modulos.includes("suite-live-avg-${b.key}"), "Suite: bloques y Avg por bloque");
+ok(modulos.includes("suite-live-metric-${b.key}-${mi}"), "Suite: métricas parametrizadas");
+ok(modulos.includes("dashboard/players/${selectedPlayer.id}"), "Suite: enlace a la Ficha de Rendimiento");
+ok(modulos.includes("headerClass") && modulos.includes("accent"), "Suite: cabecera y acento por bloque (los de la Suite)");
+ok(modulos.includes("score == null ? \"—\""), "Suite: nota vacía → guion (nunca inventa)");
+ok(modulos.includes("suite-live-players-empty"), "Suite: plantilla vacía → mensaje honesto");
 
 // El motor y el cauce, coherentes con la Suite Maestra
 ok(motor.includes("export function composeSuiteEventLabel"), "motor: etiqueta compuesta exportada");
@@ -433,7 +460,72 @@ ok(cap.includes("export function buildSuitePlayers"), "CAP: constructor exportad
 ok(motor.includes("SuiteSectionId = \"OFENSIVA\" | \"DEFENSIVA\" | \"ABP\" | \"TRANSICIONES\""), "motor: las 4 secciones de la Suite");
 ok(panel.includes('data-testid="suite-live-board"'), "Suite: panel con testid raíz");
 ok(panel.includes("suite-live-clock") && panel.includes("formatClock(elapsedSeconds)"), "Suite: reloj del PARTIDO visible (autoritativo, sin cronómetro duplicado)");
-ok(panel.includes('data-testid="suite-live-abp-flash"'), "Suite: flash de A.B.P. con testid");
+ok(modulos.includes('data-testid="suite-live-abp-flash"'), "Suite: flash de A.B.P. con testid");
+ok(panel.includes("SuiteAbpModule") && panel.includes("SuiteCapModule"), "Suite: el panel usa los módulos compartidos (una sola fuente)");
+
+// ─────────────── 6 · MULTI-ANÁLISIS COMO EL MOCK ───────────────
+console.log("\n──────── 6 · MULTI-ANÁLISIS EN OSCURO (pestañas, categorías, CRONO) ────────");
+
+// Las 4 PESTAÑAS del mock, en la cima de la herramienta
+ok(tablero.includes('aria-label="Módulos del análisis"') && tablero.includes('data-testid="analisis-modulos"'), "mock: barra de pestañas del análisis con testid");
+ok(tablero.includes("DIRECTO & VIDEO"), "mock: pestaña «DIRECTO & VIDEO»");
+ok(tablero.includes("ESTADÍSTICAS"), "mock: pestaña «ESTADÍSTICAS»");
+ok(tablero.includes("PLANTILLA & CAP"), "mock: pestaña «PLANTILLA & CAP»");
+ok(tablero.includes("MÓDULO A.B.P."), "mock: pestaña «MÓDULO A.B.P.»");
+ok(tablero.includes('data-testid={`analisis-tab-${v.id.toLowerCase()}`}'), "mock: pestañas con testid parametrizado");
+ok(tablero.includes("aria-pressed={active}"), "mock: pestañas y categorías con aria-pressed");
+ok(tablero.includes("bg-[#e3a93c] text-[#0a1a10]"), "mock: pestaña activa ámbar sobre oscuro (como el naranja del mock)");
+ok(tablero.includes('type AnalisisView = "DIRECTO" | "ESTADISTICAS" | "CAP" | "ABP"'), "mock: las 4 vistas tipadas");
+ok(tablero.includes('analisisView === "DIRECTO" ? "space-y-4" : "hidden"'), "mock: las vistas se MONTAN SIEMPRE (hidden) — cambiar de pestaña no pierde reloj, vídeo ni libreta");
+
+// Las 4 CATEGORÍAS del mock con sus hints EXACTOS
+ok(tablero.includes('data-testid="analisis-categorias"'), "mock: rejilla de categorías con testid");
+ok(tablero.includes("data-testid={`analisis-categoria-${c.id}`}"), "mock: categorías con testid parametrizado");
+ok(tablero.includes('"Ofensiva", hint: "Construcción & Ataque"'), "mock: tarjeta Ofensiva · Construcción & Ataque");
+ok(tablero.includes('"Defensiva", hint: "Pressing & Bloque"'), "mock: tarjeta Defensiva · Pressing & Bloque");
+ok(tablero.includes('"A.B.P.", hint: "Balón Parado"'), "mock: tarjeta A.B.P. · Balón Parado");
+ok(tablero.includes('"TRANSICIONES", hint: "Ataque-defensa y defensa-ataque"'), "mock: tarjeta TRANSICIONES · Ataque-defensa y defensa-ataque");
+ok(tablero.includes("border-2 border-brand-400 bg-brand-600/15 shadow-lg"), "mock: la categoría elegida con BORDE VERDE (como la Ofensiva del mock)");
+ok(tablero.includes("setSuiteSection(c.id)") && tablero.includes("setSuiteOpen(true)"), "mock: tocar categoría → abre la Suite en ESA sección");
+
+// El CRONO del mock (etiqueta ámbar + velocidades sincronizadas)
+ok(tablero.includes('data-testid="crono-label"') && tablero.includes("CRONO"), "mock: etiqueta CRONO junto al reloj");
+ok(tablero.includes('data-testid="crono-speeds"'), "mock: grupo de velocidades del CRONO");
+ok(tablero.includes("data-testid={`crono-speed-${sp}`}"), "mock: velocidades x1/x2/x4/x8 con testid parametrizado");
+ok(tablero.includes("Velocidad del vídeo sincronizada con el cronómetro"), "mock: velocidades accesibles (sincronizadas con el panel)");
+ok(tablero.indexOf("btn-suite") < tablero.indexOf("crono-speeds"), "mock: las velocidades entran DESPUÉS del botón Suite (nada se reordena)");
+ok(tablero.includes("speed={suiteSpeed}") && tablero.includes("onSpeedChange={setSuiteSpeed}"), "mock: el CRONO y el panel COMPARTEN la velocidad (un solo estado)");
+ok(tablero.includes("activeSection={suiteSection}") && tablero.includes("onActiveSectionChange={setSuiteSection}"), "mock: la categoría elegida controla la sección del panel Suite");
+ok(panel.includes("speed: speedProp") && panel.includes("activeSection: activeSectionProp"), "panel: sección y velocidad CONTROLABLES con fallback interno (compatibilidad total)");
+
+// Pestaña ESTADÍSTICAS: datos REALES, nada inventado
+ok(estadisticas.includes('data-testid="analisis-estadisticas"'), "Estadísticas: pestaña con testid");
+ok(estadisticas.includes("actionMeta"), "Estadísticas: hechos de juego con el catálogo oficial");
+ok(estadisticas.includes("loadSuiteLiveRows(matchId)") && estadisticas.includes("onSuiteLiveRowsChanged"), "Estadísticas: libreta de la Suite EN VIVO (mismo cauce)");
+ok(estadisticas.includes("analisis-est-seccion-${s.id}"), "Estadísticas: recuento por sección (Ofensiva/Defensiva/ABP/Transiciones)");
+ok(estadisticas.includes("analisis-est-franja-${f.id}"), "Estadísticas: franjas del partido por minuto autoritativo");
+ok(estadisticas.includes("Aún no hay hechos registrados"), "Estadísticas: sin datos → vacío honesto");
+ok(!/bg-cream|text-peel|cream-dark/.test(estadisticas), "Estadísticas: en OSCURO, cero crema");
+
+// Pestañas PLANTILLA & CAP y MÓDULO A.B.P. propias
+ok(tablero.includes('data-testid="analisis-cap-tab"') && tablero.includes("<SuiteCapModule suitePlayers={suitePlayers} />"), "mock: pestaña PLANTILLA & CAP con el módulo compartido");
+ok(tablero.includes('data-testid="analisis-abp-tab"') && tablero.includes("<SuiteAbpModule"), "mock: pestaña MÓDULO A.B.P. con el módulo compartido");
+ok(tablero.includes("handleAbpTabRegister"), "mock: el A.B.P. de la pestaña registra por el MISMO cauce (handleSuiteSave)");
+ok(tablero.includes("persistSuiteLiveRows(matchId, [row, ...loadSuiteLiveRows(matchId)])"), "mock: el registro de la pestaña cae en la libreta del partido");
+ok(modulos.includes("export function SuiteAbpModule") && modulos.includes("export function SuiteCapModule"), "módulos: A.B.P. y CAP viven UNA vez y se usan dos (panel + pestaña)");
+
+// Sincronización de la libreta entre vistas
+ok(motor.includes("SUITE_LIVE_ROWS_CHANGED_EVENT") && motor.includes("notifySuiteLiveRowsChanged"), "motor: aviso de libreta cambiada entre vistas");
+ok(motor.includes("export function onSuiteLiveRowsChanged"), "motor: suscripción al aviso de libreta");
+ok(tablero.includes("notifySuiteLiveRowsChanged()"), "tablón: el cauce avisa a todas las vistas al registrar");
+ok(panel.includes("onSuiteLiveRowsChanged"), "panel: la libreta se refresca en vivo cuando otra vista registra");
+
+// MOCK TACHADO: fuera del menú lateral; el Análisis SOLO al lado de Partidos
+ok(!shell.includes('label: "Análisis"'), "mock tachado: «Análisis» ya NO está en el menú lateral");
+ok(!shell.includes('/dashboard/analisis-cualitativo", label'), "mock tachado: la entrada al cualitativo fuera del NAV_ITEMS");
+ok(shell.includes('label: "Partidos"') && shell.includes('label: "Estadísticas"'), "menú lateral: Plantilla, Calendario, Tareas, Pizarra, Partidos y Estadísticas siguen");
+ok(shell.includes("QUITAR DEL MENÚ LATERAL ANÁLISIS"), "menú lateral: la decisión del míster queda documentada en el shell");
+ok(partidos.includes('href="/dashboard/matches?tab=analisis"'), "Análisis SOLO al lado de Partidos: pestaña dentro de la sección");
 
 // ─────────────── RESUMEN ───────────────
 console.log("\n════════════════════════════════════════");

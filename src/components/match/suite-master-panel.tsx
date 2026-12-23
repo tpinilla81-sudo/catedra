@@ -23,15 +23,10 @@
 // ============================================================================
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { formatClock, type MatchSessionDTO } from "@/lib/pilar3";
 import { parseVideoUrl } from "@/lib/video-url";
-import {
-  SUITE_ABP_ACTIONS,
-  SUITE_ABP_RESULTS,
-  composeAbpLabel,
-} from "@/lib/tactical-suite";
+import { SuiteAbpModule, SuiteCapModule } from "@/components/match/suite-modules";
 import type { SuitePlayerData } from "@/lib/suite-players";
 import {
   DRAW_COLORS,
@@ -44,6 +39,7 @@ import {
   hitTestSuiteRotateHandle,
   hitTestSuiteStroke,
   loadSuiteLiveRows,
+  onSuiteLiveRowsChanged,
   persistSuiteLiveRows,
   rotateSuiteStrokeToPoint,
   translateSuiteStroke,
@@ -67,6 +63,15 @@ type SuiteMasterPanelProps = {
   localVideo: { src: string; name: string } | null;
   /// Dispara el selector de archivos del tablero (un solo picker, un solo estado)
   onPickLocalVideo: () => void;
+  /// Sección activa CONTROLADA (opcional): las tarjetas del mock (Ofensiva /
+  /// Defensiva / A.B.P. / Transiciones) del análisis multi-herramienta la
+  /// fijan desde fuera; sin prop, el panel manda solo.
+  activeSection?: SuiteSectionId;
+  onActiveSectionChange?: (id: SuiteSectionId) => void;
+  /// Velocidad CONTROLADA (opcional): el CRONO del tablón comparte el estado
+  /// con el panel (x1/x2/x4/x8 sincronizadas, como en el mock).
+  speed?: 1 | 2 | 4 | 8;
+  onSpeedChange?: (s: 1 | 2 | 4 | 8) => void;
 };
 
 type DrawTool = "NONE" | "MOVE" | "PASS" | "RUN" | "ZONE" | "LINE" | "TEXT";
@@ -135,9 +140,20 @@ export function SuiteMasterPanel({
   onSaveEvent,
   localVideo,
   onPickLocalVideo,
+  activeSection: activeSectionProp,
+  onActiveSectionChange,
+  speed: speedProp,
+  onSpeedChange,
 }: SuiteMasterPanelProps) {
   // ---- velocidad sincronizada x1 / x2 / x4 / x8 (del mock de la Suite) ----
-  const [speed, setSpeed] = useState<1 | 2 | 4 | 8>(1);
+  // Controlada por el CRONO del tablón cuando éste la pasa (un solo estado
+  // para TODO el análisis multi-herramienta); fallback interno si no.
+  const [internalSpeed, setInternalSpeed] = useState<1 | 2 | 4 | 8>(1);
+  const speed = speedProp ?? internalSpeed;
+  const changeSpeed = (s: 1 | 2 | 4 | 8) => {
+    setInternalSpeed(s);
+    onSpeedChange?.(s);
+  };
 
   // ---- vídeo local + lienzo de dibujo sobre el vídeo ----
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -169,7 +185,14 @@ export function SuiteMasterPanel({
   }, [localVideo, parsedSessionVideo]);
 
   // ---- secciones + escritura libre + intervalos Inicio/Fin ----
-  const [activeSection, setActiveSection] = useState<SuiteSectionId>("OFENSIVA");
+  // Sección activa CONTROLADA (opcional): las tarjetas de categorías del
+  // mock (Ofensiva/Defensiva/A.B.P./Transiciones) la fijan desde el tablón.
+  const [internalSection, setInternalSection] = useState<SuiteSectionId>("OFENSIVA");
+  const activeSection = activeSectionProp ?? internalSection;
+  const changeSection = (id: SuiteSectionId) => {
+    setInternalSection(id);
+    onActiveSectionChange?.(id);
+  };
   const [sectionFreeText, setSectionFreeText] = useState<Record<SuiteSectionId, string>>({
     OFENSIVA: "",
     DEFENSIVA: "",
@@ -222,6 +245,21 @@ export function SuiteMasterPanel({
   useEffect(() => {
     persistSuiteLiveRows(matchId, rows);
   }, [matchId, rows]);
+  // ---- la libreta se refresca en vivo cuando OTRO módulo del análisis
+  // registra (pestaña A.B.P. del mock, futuras vistas): un solo partido, un
+  // solo cauce. Con un respiro de 80 ms para que la escritura en localStorage
+  // del módulo que avisa llegue primero.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const off = onSuiteLiveRowsChanged(() => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => setRows(loadSuiteLiveRows(matchId)), 80);
+    });
+    return () => {
+      off();
+      if (timer) clearTimeout(timer);
+    };
+  }, [matchId]);
 
   // ---- velocidad → playbackRate del vídeo ----
   useEffect(() => {
@@ -760,45 +798,16 @@ export function SuiteMasterPanel({
     }));
   };
 
-  // ---------- MÓDULO A.B.P. (misma maquinaria que la Suite Maestra) ----------
-  const [abpAction, setAbpAction] = useState<string | null>(null);
-  const [abpResults, setAbpResults] = useState<string[]>([]);
-  const [abpFlash, setAbpFlash] = useState(false);
-  const abpFlashRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (abpFlashRef.current) clearTimeout(abpFlashRef.current);
-    };
-  }, []);
-
-  const abpLabel = composeAbpLabel(abpAction, abpResults);
-
-  const toggleAbpResult = (r: string) => {
-    setAbpResults((prev) =>
-      prev.includes(r) ? prev.filter((x) => x !== r) : [...prev, r],
-    );
-  };
-
-  const registerAbp = async () => {
-    if (!abpLabel || saving) return;
+  // ---------- MÓDULO A.B.P. — VIVE EN suite-modules.tsx (una sola fuente);
+  // aquí se usa DENTRO del panel con el cauce real del tablón ----------
+  const registerAbpPanel = async (label: string): Promise<boolean> => {
     const row = await registerSuiteEvent({
-      labelParts: [abpLabel],
+      labelParts: [label],
       section: "ABP",
       durationSec: null,
     });
-    if (!row) return;
-    setAbpAction(null);
-    setAbpResults([]);
-    setAbpFlash(true);
-    if (abpFlashRef.current) clearTimeout(abpFlashRef.current);
-    abpFlashRef.current = setTimeout(() => setAbpFlash(false), 3500);
+    return row !== null;
   };
-
-  // ---------- PLANTILLA & CAP (misma ruta de datos que la Suite) ----------
-  const [playerIdx, setPlayerIdx] = useState(0);
-  const safePlayerIdx = Math.min(playerIdx, Math.max(0, suitePlayers.length - 1));
-  const selectedPlayer = suitePlayers[safePlayerIdx] ?? null;
 
   // ---------- fila de la libreta: borrar ----------
   const handleDeleteRow = (rowId: string) => {
@@ -847,7 +856,7 @@ export function SuiteMasterPanel({
                 <button
                   key={sp}
                   type="button"
-                  onClick={() => setSpeed(sp)}
+                  onClick={() => changeSpeed(sp)}
                   aria-pressed={active}
                   data-testid={`suite-live-speed-${sp}`}
                   className={`rounded-lg px-2 py-1 font-mono text-[10px] font-black transition ${
@@ -1226,7 +1235,7 @@ export function SuiteMasterPanel({
                 <button
                   key={s.id}
                   type="button"
-                  onClick={() => setActiveSection(s.id)}
+                  onClick={() => changeSection(s.id)}
                   aria-pressed={active}
                   data-testid={`suite-live-section-${s.id}`}
                   className={`flex flex-col items-center gap-0.5 rounded-lg border px-1 py-2 text-[11px] font-bold transition ${
@@ -1384,264 +1393,16 @@ export function SuiteMasterPanel({
             </div>
           </div>
 
-          {/* MÓDULO A.B.P. — mismo catálogo que la Suite Maestra */}
-          <div className="grid grid-cols-1 gap-2 rounded-lg border border-[#1c3a26] bg-[#0f2317] p-2.5 sm:grid-cols-3">
-            <div>
-              <span className="mb-1.5 block text-[10px] font-black uppercase tracking-wider text-[#8aa28d]">
-                1. Acciones A.B.P.
-              </span>
-              <div className="space-y-1.5">
-                {SUITE_ABP_ACTIONS.map((a) => (
-                  <div
-                    key={a.id}
-                    className="grid grid-cols-2 gap-1 rounded-xl border border-[#2a4a34] bg-[#0a1a10] p-1"
-                    data-testid={`suite-live-abp-tile-${a.id}`}
-                  >
-                    {a.sides.map((side, si) => {
-                      const isActive = abpAction === side;
-                      return (
-                        <button
-                          key={side}
-                          type="button"
-                          onClick={() => setAbpAction(isActive ? null : side)}
-                          aria-pressed={isActive}
-                          data-testid={`suite-live-abp-side-${a.id}-${si === 0 ? "favor" : "contra"}`}
-                          className={`rounded-lg px-1 py-2 text-center text-[10px] font-black leading-tight transition ${
-                            isActive
-                              ? "bg-[#e3a93c] text-[#0a1a10] shadow"
-                              : "text-[#a9bca9] hover:bg-[#1c3a26]"
-                          }`}
-                        >
-                          {side}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-            </div>
+          {/* MÓDULO A.B.P. — componente compartido (también pestaña propia
+              del análisis multi-herramienta), cauce real del tablón */}
+          <SuiteAbpModule
+            elapsedSeconds={elapsedSeconds}
+            saving={saving}
+            onRegister={registerAbpPanel}
+          />
 
-            <div>
-              <span className="mb-1.5 block text-[10px] font-black uppercase tracking-wider text-[#8aa28d]">
-                2. Resultado &amp; franja temporal
-              </span>
-              <div className="grid grid-cols-2 gap-1">
-                {SUITE_ABP_RESULTS.map((r, i) => {
-                  const isActive = abpResults.includes(r);
-                  return (
-                    <button
-                      key={r}
-                      type="button"
-                      onClick={() => toggleAbpResult(r)}
-                      aria-pressed={isActive}
-                      data-testid={`suite-live-abp-result-${i}`}
-                      className={`rounded-lg border px-1.5 py-2 text-[10px] font-bold transition ${
-                        isActive
-                          ? "border-brand-400 bg-brand-600 text-cream shadow"
-                          : "border-[#2a4a34] bg-[#0a1a10] text-[#a9bca9] hover:border-brand-400/40"
-                      }`}
-                    >
-                      {r}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex flex-col">
-              <span className="mb-1.5 block text-[10px] font-black uppercase tracking-wider text-[#8aa28d]">
-                3. Componer &amp; registrar
-              </span>
-              <div
-                className="flex flex-1 flex-col rounded-xl border border-brand-400/30 bg-brand-600/5 p-2 text-center"
-                data-testid="suite-live-abp-state"
-              >
-                {abpLabel ? (
-                  <p
-                    className="break-words rounded-lg border border-[#2a4a34] bg-[#0a1a10] px-2 py-1 text-[11px] font-black text-brand-400"
-                    data-testid="suite-live-abp-compose"
-                  >
-                    {abpLabel}
-                  </p>
-                ) : (
-                  <p
-                    className="text-[10px] italic text-[#6d8070]"
-                    data-testid="suite-live-abp-compose-empty"
-                  >
-                    Elige acción y resultado para componer el evento.
-                  </p>
-                )}
-                <span className="mt-1 font-mono text-[10px] font-bold text-[#8aa28d]">
-                  Sello del reloj: {formatClock(elapsedSeconds)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void registerAbp()}
-                  disabled={!abpLabel || saving}
-                  data-testid="suite-live-abp-register"
-                  className={`mt-2 rounded-xl px-3 py-2 text-[11px] font-black transition ${
-                    abpLabel && !saving
-                      ? "bg-brand-600 text-cream shadow hover:bg-brand-500"
-                      : "cursor-not-allowed bg-[#1c3a26] text-[#4a5f4c]"
-                  }`}
-                >
-                  Registrar en directo ➔
-                </button>
-                {abpFlash && (
-                  <p
-                    className="mt-1 text-center text-[10px] font-bold text-brand-400"
-                    data-testid="suite-live-abp-flash"
-                  >
-                    ✔ Registrado en la libreta en directo
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* PLANTILLA & CAP — 4 bloques × 6 métricas con la ficha vigente */}
-          <div className="rounded-lg border border-[#1c3a26] bg-[#0f2317] p-2.5">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
-              <span
-                className="text-[10px] font-black uppercase tracking-wider text-brand-400"
-                data-testid="suite-live-cap-title"
-              >
-                Plantilla &amp; CAP — capacidades del jugador
-              </span>
-              {selectedPlayer && (
-                <span
-                  className="rounded-lg border border-[#2a4a34] bg-[#0a1a10] px-2 py-0.5 text-[10px] font-black text-brand-400"
-                  data-testid="suite-live-overall"
-                >
-                  {selectedPlayer.hasEval
-                    ? `Media global ${selectedPlayer.overall}/10`
-                    : "Sin evaluación vigente"}
-                </span>
-              )}
-            </div>
-
-            {suitePlayers.length === 0 ? (
-              <p
-                className="rounded-xl border border-[#1c3a26] bg-[#0a1a10]/60 px-3 py-3 text-center text-[11px] italic text-[#6d8070]"
-                data-testid="suite-live-players-empty"
-              >
-                No hay jugadores activos en la plantilla del equipo.
-              </p>
-            ) : (
-              <>
-                <div
-                  className="flex gap-1.5 overflow-x-auto rounded-xl border border-[#1c3a26] bg-[#0a1a10] p-2"
-                  data-testid="suite-live-players"
-                >
-                  {suitePlayers.map((p, i) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setPlayerIdx(i)}
-                      aria-pressed={i === safePlayerIdx}
-                      data-testid={`suite-live-player-${i}`}
-                      className={`flex-none rounded-xl border px-2.5 py-1.5 text-left transition ${
-                        i === safePlayerIdx
-                          ? "border-brand-400 bg-brand-600 text-cream shadow"
-                          : "border-[#2a4a34] bg-[#0a1a10] hover:border-brand-400/40"
-                      }`}
-                    >
-                      <span
-                        className="block text-[11px] font-black"
-                        data-testid={`suite-live-player-name-${i}`}
-                      >
-                        {p.shirtNumber != null ? `${p.shirtNumber} · ` : ""}
-                        {p.name}
-                      </span>
-                      <span
-                        className={`block text-[9px] font-semibold ${
-                          i === safePlayerIdx ? "text-cream/80" : "text-[#8aa28d]"
-                        }`}
-                      >
-                        {p.hasEval ? `Media ${p.overall}/10` : "Sin evaluar"}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-
-                {selectedPlayer && (
-                  <div className="mt-2">
-                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <p
-                        className="text-[12px] font-bold text-brand-400"
-                        data-testid="suite-live-player-title"
-                      >
-                        {selectedPlayer.name}
-                        {selectedPlayer.position ? (
-                          <span className="ml-2 font-semibold text-[#8aa28d]">
-                            {selectedPlayer.position}
-                          </span>
-                        ) : null}
-                      </p>
-                      <Link
-                        href={`/dashboard/players/${selectedPlayer.id}`}
-                        data-testid={`suite-live-open-${safePlayerIdx}`}
-                        className="rounded-lg bg-brand-600 px-2.5 py-1.5 text-[11px] font-bold text-cream shadow-sm transition hover:bg-brand-500"
-                      >
-                        Evaluación completa · Ficha de Rendimiento →
-                      </Link>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                      {selectedPlayer.blocks.map((b) => (
-                        <section
-                          key={b.key}
-                          className="rounded-xl border border-[#1c3a26] bg-[#0a1a10]/60 p-2"
-                          data-testid={`suite-live-bloque-${b.key}`}
-                        >
-                          <div className="mb-1.5 flex items-center justify-between">
-                            <span
-                              className={`rounded-lg px-2 py-1 text-[10px] font-black ${b.headerClass}`}
-                            >
-                              {b.title}
-                            </span>
-                            <span
-                              className="rounded-lg border border-[#2a4a34] bg-[#0a1a10] px-2 py-0.5 font-mono text-[10px] font-black"
-                              style={{ color: b.accent }}
-                              data-testid={`suite-live-avg-${b.key}`}
-                            >
-                              {b.avg ? `Avg ${b.avg}` : "Avg —"}
-                            </span>
-                          </div>
-                          <div className="grid grid-cols-2 gap-1">
-                            {b.metrics.map((m, mi) => (
-                              <div
-                                key={`${b.key}-${mi}`}
-                                className="flex items-center justify-between rounded-lg border border-[#1c3a26] bg-[#0a1a10] px-2 py-1 text-[10px]"
-                                data-testid={`suite-live-metric-${b.key}-${mi}`}
-                              >
-                                <span className="truncate pr-1 font-semibold text-[#dfe9d8]">
-                                  {m.label}
-                                </span>
-                                <span
-                                  className={`flex-none font-mono font-black ${
-                                    m.score == null
-                                      ? "text-[#6d8070]"
-                                      : m.score >= 8
-                                        ? "text-brand-400"
-                                        : m.score >= 6
-                                          ? "text-[#e3a93c]"
-                                          : "text-[#f3b0b0]"
-                                  }`}
-                                >
-                                  {m.score == null ? "—" : `${m.score}/10`}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        </section>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+          {/* PLANTILLA & CAP — componente compartido (también pestaña propia) */}
+          <SuiteCapModule suitePlayers={suitePlayers} />
         </div>
       </div>
     </section>

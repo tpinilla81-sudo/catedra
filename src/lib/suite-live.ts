@@ -133,6 +133,28 @@ export function persistSuiteLiveRows(matchId: string, rows: SuiteLiveRow[]): voi
   }
 }
 
+/// Evento de ventana para que TODAS las vistas del análisis multi-herramienta
+/// (libreta del panel, pestaña Estadísticas, pestaña A.B.P.) se enteren al
+/// instante de que la libreta del partido cambió — registre quien registre.
+export const SUITE_LIVE_ROWS_CHANGED_EVENT = "catedra.suite.live.rows.changed";
+
+export function notifySuiteLiveRowsChanged(): void {
+  try {
+    window.dispatchEvent(new CustomEvent(SUITE_LIVE_ROWS_CHANGED_EVENT));
+  } catch {
+    // sin window (SSR) o eventos bloqueados: las vistas recargarán al montar
+  }
+}
+
+export function onSuiteLiveRowsChanged(handler: () => void): () => void {
+  try {
+    window.addEventListener(SUITE_LIVE_ROWS_CHANGED_EVENT, handler);
+    return () => window.removeEventListener(SUITE_LIVE_ROWS_CHANGED_EVENT, handler);
+  } catch {
+    return () => {};
+  }
+}
+
 /**
  * Compone la etiqueta del evento Suite (techo 140, igual que composeAbpLabel):
  * une los trozos con « · » (acción + resultados A.B.P., texto libre + rango…)

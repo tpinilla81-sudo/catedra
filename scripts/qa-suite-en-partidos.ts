@@ -491,6 +491,7 @@ console.log("\n═══ C · CABLEADO Y VOCABULARIO COMPARTIDO ═══");
 
 const BOARD = leer("src/components/match/live-match-board.tsx");
 const PANEL = leer("src/components/match/suite-master-panel.tsx");
+const MODULES = leer("src/components/match/suite-modules.tsx");
 const PAGE_PARTIDOS = leer("src/app/dashboard/matches/page.tsx");
 const PAGE_LIVE = leer("src/app/dashboard/match/live/page.tsx");
 const SUITE_LIB = leer("src/lib/tactical-suite.ts");
@@ -575,11 +576,23 @@ ok(
 
 // ---- vocabulario A.B.P.: UNA sola fuente de verdad ----
 ok(
-  PANEL.includes('from "@/lib/tactical-suite"') &&
-    PANEL.includes("SUITE_ABP_ACTIONS") &&
-    PANEL.includes("SUITE_ABP_RESULTS") &&
-    PANEL.includes("composeAbpLabel"),
-  "panel: A.B.P. leído del MISMO tactical-suite.ts (CÓRNER/BANDA/FALTA + 6 resultados)",
+  MODULES.includes('from "@/lib/tactical-suite"') &&
+    MODULES.includes("SUITE_ABP_ACTIONS") &&
+    MODULES.includes("SUITE_ABP_RESULTS") &&
+    MODULES.includes("composeAbpLabel"),
+  "módulo: A.B.P. leído del MISMO tactical-suite.ts (CÓRNER/BANDA/FALTA + 6 resultados)",
+);
+ok(
+  PANEL.includes("SuiteAbpModule") && PANEL.includes("SuiteCapModule"),
+  "panel: usa los módulos compartidos (A.B.P. y CAP viven UNA vez: panel + pestaña del análisis)",
+);
+ok(
+  BOARD.includes("<SuiteAbpModule") && BOARD.includes("handleAbpTabRegister"),
+  "tablón: pestaña MÓDULO A.B.P. del mock con el mismo cauce (handleSuiteSave)",
+);
+ok(
+  BOARD.includes("<SuiteCapModule suitePlayers={suitePlayers} />"),
+  "tablón: pestaña PLANTILLA & CAP del mock con el módulo compartido",
 );
 ok(
   SUITE_LIB.includes("CÓRNER") && SUITE_LIB.includes("BANDA") && SUITE_LIB.includes("FALTA"),
@@ -670,26 +683,28 @@ ok(PANEL.includes('data-testid="suite-live-start-chip"') && PANEL.includes("Inic
 ok(PANEL.includes("durationSec"), "panel: la duración del intervalo viaja al tablón");
 ok(PANEL.includes("formatSecondsShort(startSec)"), "panel: rango sellado en mm:ss (formato de la Suite)");
 
-// ---- A.B.P. del panel ----
-ok(PANEL.includes("suite-live-abp-tile-${a.id}"), "panel: tile CÓRNER");
-ok(PANEL.includes("suite-live-abp-tile-${a.id}"), "panel: tile BANDA");
-ok(PANEL.includes("suite-live-abp-tile-${a.id}"), "panel: tile FALTA");
-ok(PANEL.includes('suite-live-abp-side-${a.id}-${si === 0 ? "favor" : "contra"}'), "panel: lados favor/contra con testid parametrizado");
-ok(PANEL.includes('data-testid={`suite-live-abp-result-${i}`}'), "panel: 6 resultados con testid parametrizado");
-ok(PANEL.includes('data-testid="suite-live-abp-compose"'), "panel: etiqueta compuesta A.B.P. visible");
-ok(PANEL.includes('data-testid="suite-live-abp-register"'), "panel: registrar A.B.P. en directo");
-ok(PANEL.includes("3500") && PANEL.includes("setAbpFlash"), "panel: flash «Registrado» 3.5 s (igual que la Suite)");
+// ---- A.B.P. (módulo compartido: panel + pestaña MÓDULO A.B.P.) ----
+ok(MODULES.includes("suite-live-abp-tile-${a.id}"), "módulo: tile CÓRNER");
+ok(MODULES.includes("suite-live-abp-tile-${a.id}"), "módulo: tile BANDA");
+ok(MODULES.includes("suite-live-abp-tile-${a.id}"), "módulo: tile FALTA");
+ok(MODULES.includes('suite-live-abp-side-${a.id}-${si === 0 ? "favor" : "contra"}'), "módulo: lados favor/contra con testid parametrizado");
+ok(MODULES.includes('data-testid={`suite-live-abp-result-${i}`}'), "módulo: 6 resultados con testid parametrizado");
+ok(MODULES.includes('data-testid="suite-live-abp-compose"'), "módulo: etiqueta compuesta A.B.P. visible");
+ok(MODULES.includes('data-testid="suite-live-abp-register"'), "módulo: registrar A.B.P. en directo");
+ok(MODULES.includes("3500") && MODULES.includes("setAbpFlash"), "módulo: flash «Registrado» 3.5 s (igual que la Suite)");
+ok(MODULES.includes("onRegister: (label: string) => Promise<boolean>"), "módulo: el CAUCE lo aporta el padre (tablón: ACTION + clip + libreta)");
+ok(PANEL.includes('section: "ABP"') && PANEL.includes("registerAbpPanel"), "panel: el A.B.P. del panel registra en ABP con el cauce real del tablón");
 
-// ---- Plantilla & CAP del panel ----
-ok(PANEL.includes('data-testid="suite-live-players"'), "panel: selector de jugadores");
-ok(PANEL.includes('data-testid={`suite-live-player-${i}`}'), "panel: fichas de jugador parametrizadas");
-ok(PANEL.includes("suite-live-overall") && PANEL.includes("Media global"), "panel: media global visible");
-ok(PANEL.includes("Sin evaluación vigente"), "panel: sin ficha → «Sin evaluación vigente»");
-ok(PANEL.includes("suite-live-bloque-${b.key}"), "panel: bloques CAP parametrizados por clave");
-ok(PANEL.includes("suite-live-avg-${b.key}") && PANEL.includes("Avg"), "panel: Avg por bloque visible");
-ok(PANEL.includes("suite-live-metric-${b.key}-${mi}"), "panel: las 24 métricas parametrizadas");
-ok(PANEL.includes("/dashboard/players/${selectedPlayer.id}"), "panel: enlace a la Ficha de Rendimiento completa");
-ok(PANEL.includes("headerClass") && PANEL.includes("accent"), "panel: cabecera y acento por bloque (los de la Suite)");
+// ---- Plantilla & CAP (módulo compartido: panel + pestaña) ----
+ok(MODULES.includes('data-testid="suite-live-players"'), "módulo: selector de jugadores");
+ok(MODULES.includes('data-testid={`suite-live-player-${i}`}'), "módulo: fichas de jugador parametrizadas");
+ok(MODULES.includes("suite-live-overall") && MODULES.includes("Media global"), "módulo: media global visible");
+ok(MODULES.includes("Sin evaluación vigente"), "módulo: sin ficha → «Sin evaluación vigente»");
+ok(MODULES.includes("suite-live-bloque-${b.key}"), "módulo: bloques CAP parametrizados por clave");
+ok(MODULES.includes("suite-live-avg-${b.key}") && MODULES.includes("Avg"), "módulo: Avg por bloque visible");
+ok(MODULES.includes("suite-live-metric-${b.key}-${mi}"), "módulo: las 24 métricas parametrizadas");
+ok(MODULES.includes("/dashboard/players/${selectedPlayer.id}"), "módulo: enlace a la Ficha de Rendimiento completa");
+ok(MODULES.includes("headerClass") && MODULES.includes("accent"), "módulo: cabecera y acento por bloque (los de la Suite)");
 
 // ---- vídeo + lienzo ----
 ok(PANEL.includes("suite-live-video") && PANEL.includes("suite-live-canvas"), "panel: vídeo y lienzo con testid");
@@ -727,6 +742,15 @@ for (const c of crema) {
   ok(!PANEL.includes(c), `panel: SIN clases del vestido crema (${c} ausente)`);
 }
 
+// ---- los MÓDULOS comparten el vestuario nocturno (nada de crema) ----
+ok(
+  MODULES.includes("#0f2317") && MODULES.includes("#1c3a26") && MODULES.includes("#0a1a10"),
+  "módulos: paleta del vestuario nocturno (#0a1a10/#0f2317/#1c3a26)",
+);
+for (const c of ["bg-cream", "cream-dark", "border-cream-border", "bg-white/85", "text-peel"]) {
+  ok(!MODULES.includes(c), `módulos: SIN clases del vestido crema (${c} ausente)`);
+}
+
 // ---- el tablón NO pierde su diseño ni su vocabulario ----
 ok(BOARD.includes("#0a1a10") && BOARD.includes("#0f2317") && BOARD.includes("#1c3a26"), "tablón: paleta nocturna intacta");
 ok(BOARD.includes('data-testid="btn-espacial"') && BOARD.includes('data-testid="btn-dinamico"'), "tablón: botones Espacial y Dinámico siguen ahí");
@@ -735,6 +759,19 @@ ok(BOARD.includes("/api/pilar3/events"), "tablón: telemetría por la API de sie
 ok(
   BOARD.includes('data-testid="btn-local-video"') && BOARD.includes('data-testid="local-video-input"'),
   "tablón: MP4 local del tablero intacto (el panel lo comparte)",
+);
+
+// ---- MULTI-ANÁLISIS del mock (pestañas + categorías + CRONO) ----
+ok(BOARD.includes('data-testid="analisis-modulos"') && BOARD.includes("DIRECTO & VIDEO"), "tablón: pestaña DIRECTO & VIDEO del mock");
+ok(BOARD.includes("ESTADÍSTICAS") && BOARD.includes("AnalisisEstadisticas"), "tablón: pestaña ESTADÍSTICAS con datos reales");
+ok(BOARD.includes("MÓDULO A.B.P.") && BOARD.includes("PLANTILLA & CAP"), "tablón: pestañas MÓDULO A.B.P. y PLANTILLA & CAP del mock");
+ok(BOARD.includes('data-testid={`analisis-categoria-${c.id}`}'), "tablón: 4 categorías del mock (Ofensiva/Defensiva/ABP/Transiciones) con testid");
+ok(BOARD.includes("Construcción & Ataque") && BOARD.includes("Pressing & Bloque") && BOARD.includes("Balón Parado") && BOARD.includes("Ataque-defensa y defensa-ataque"), "tablón: hints EXACTOS de las 4 categorías del mock");
+ok(BOARD.includes('data-testid="crono-speeds"') && BOARD.includes("crono-speed-${sp}"), "tablón: velocidades x1/x2/x4/x8 junto al CRONO (compartidas con el panel)");
+ok(BOARD.includes('analisisView === "DIRECTO" ? "space-y-4" : "hidden"'), "tablón: las vistas del análisis quedan MONTADAS (hidden) para no perder estado");
+ok(
+  leer("src/app/dashboard/matches/page.tsx").match(/\/dashboard\/match\/live\?g=/g) === null,
+  "mock tachado: el listado de Partidos ya NO abre el tablón por partido (solo la pestaña Análisis)",
 );
 
 // ---- tipos exportados del motor para el QA de diseño ----

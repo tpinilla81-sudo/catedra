@@ -242,11 +242,14 @@ export default async function MatchesPage({
     >
     {vista === "analisis" ? (
     <main className="h-full flex flex-col overflow-hidden bg-[#0a1a10]">
-      {/* ============ PIZARRA EN DIRECTO, DENTRO DE PARTIDOS ============ */}
-      {/* El mismo tablón de siempre (<LiveMatchBoard>) con EL DISEÑO QUE
-          HABÍA ANTERIORMENTE en la Pizarra en directo dentro de Partidos:
-          vestuario nocturno #0a1a10/#0f2317/#1c3a26. Nada de esta página se
-          borra: la vista de partidos sigue entera en la otra pestaña. */}
+      {/* ============ EL ANÁLISIS, DENTRO DE PARTIDOS ============ */}
+      {/* El mismo tablón de siempre (<LiveMatchBoard>) con el vestuario
+          nocturno #0a1a10/#0f2317/#1c3a26, convertido en HERRAMIENTA MULTI
+          ANALÍTICA del mock del míster: pestañas DIRECTO & VIDEO /
+          ESTADÍSTICAS / PLANTILLA & CAP / MÓDULO A.B.P., 4 categorías y
+          CRONO con velocidades. ÚNICO acceso al Análisis: esta pestaña, al
+          lado de «Partidos» (sin botones por partido y sin entrada en el
+          menú lateral). La vista de partidos sigue entera en la otra pestaña. */}
       <div className="flex-none border-b border-[#1c3a26] bg-[#071509]/90 backdrop-blur z-10">
         <div className="mx-auto max-w-5xl px-4 py-3">
           <div className="flex items-center justify-between gap-3">
@@ -405,36 +408,29 @@ export default async function MatchesPage({
                 Ingesta pendiente · regístrala en menos de 3 min
               </h2>
               {pending.map((m) => (
-                <div key={m.id} className="flex flex-col sm:flex-row gap-2">
-                  <Link
-                    href={`/dashboard/match?g=${m.id}`}
-                    className="block flex-1 rounded-2xl border-2 border-amber-500/50 bg-amber-500/5 p-3 transition hover:border-amber-400 active:scale-[0.99]"
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-sm font-black text-peel truncate">
-                          {m.isHome ? "vs" : "@"} {m.opponent}
-                        </p>
-                        <p className="text-[11px] text-[#5d7263]">
-                          {format(m.kickoffAt, "EEE d MMM · HH:mm'h'", { locale: es })}
-                          {m.competition ? ` · ${m.competition}` : ""}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <Badge variant="outline" className="rounded-full bg-amber-500/15 text-[#8a6206] border-amber-500/40 font-bold text-[10px] animate-pulse">
-                          Registrar ingesta
-                        </Badge>
-                        <ChevronRight className="w-4 h-4 text-[#8a6206]" aria-hidden />
-                      </div>
+                <Link
+                  key={m.id}
+                  href={`/dashboard/match?g=${m.id}`}
+                  className="block rounded-2xl border-2 border-amber-500/50 bg-amber-500/5 p-3 transition hover:border-amber-400 active:scale-[0.99]"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-black text-peel truncate">
+                        {m.isHome ? "vs" : "@"} {m.opponent}
+                      </p>
+                      <p className="text-[11px] text-[#5d7263]">
+                        {format(m.kickoffAt, "EEE d MMM · HH:mm'h'", { locale: es })}
+                        {m.competition ? ` · ${m.competition}` : ""}
+                      </p>
                     </div>
-                  </Link>
-                  <Link
-                    href={`/dashboard/match/live?g=${m.id}`}
-                    className="flex items-center justify-center gap-2 rounded-2xl border border-brand-600/50 bg-brand-600/10 px-4 py-2.5 sm:py-0 text-xs font-bold text-brand-600 transition hover:bg-brand-600/20 active:scale-[0.99]"
-                  >
-                    <Radio className="w-3.5 h-3.5" aria-hidden /> Pizarra en directo
-                  </Link>
-                </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Badge variant="outline" className="rounded-full bg-amber-500/15 text-[#8a6206] border-amber-500/40 font-bold text-[10px] animate-pulse">
+                        Registrar ingesta
+                      </Badge>
+                      <ChevronRight className="w-4 h-4 text-[#8a6206]" aria-hidden />
+                    </div>
+                  </div>
+                </Link>
               ))}
             </section>
           )}
@@ -479,36 +475,27 @@ export default async function MatchesPage({
                 <Clock className="w-3.5 h-3.5" aria-hidden /> Otros próximos
               </h2>
               {upcoming.slice(1).map((m) => (
-                <div key={m.id} className="flex items-stretch gap-2">
-                  <Link
-                    href={`/dashboard/match?g=${m.id}`}
-                    className="flex-1 min-w-0 rounded-xl border border-cream-border bg-white px-3 py-2 transition hover:border-[#b9b49c] active:scale-[0.99] flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-bold text-peel truncate">
-                        {m.isHome ? "vs" : "@"} {m.opponent}
-                      </p>
-                      <p className="text-[10px] text-[#6c8070] flex items-center gap-1.5 flex-wrap">
-                        <span>{format(m.kickoffAt, "EEE d MMM · HH:mm'h'", { locale: es })}</span>
-                        {m.competition && <span className="text-[#8a9a8d]">· {m.competition}</span>}
-                        {m.location && (
-                          <span className="text-[#8a9a8d] inline-flex items-center gap-0.5">
-                            <MapPin className="w-2.5 h-2.5" aria-hidden /> {m.location}
-                          </span>
-                        )}
-                      </p>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-[#8a9a8d] shrink-0" aria-hidden />
-                  </Link>
-                  <Link
-                    href={`/dashboard/match/live?g=${m.id}`}
-                    className="flex items-center gap-1.5 rounded-xl border border-cream-border bg-cream-dark px-3 text-[11px] font-bold text-[#5d7263] transition hover:border-brand-600/50 hover:text-brand-600 active:scale-[0.99] shrink-0"
-                    aria-label={`Pizarra en directo vs ${m.opponent}`}
-                  >
-                    <Radio className="w-3.5 h-3.5" aria-hidden />
-                    <span className="hidden sm:inline">Directo</span>
-                  </Link>
-                </div>
+                <Link
+                  key={m.id}
+                  href={`/dashboard/match?g=${m.id}`}
+                  className="min-w-0 rounded-xl border border-cream-border bg-white px-3 py-2 transition hover:border-[#b9b49c] active:scale-[0.99] flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-bold text-peel truncate">
+                      {m.isHome ? "vs" : "@"} {m.opponent}
+                    </p>
+                    <p className="text-[10px] text-[#6c8070] flex items-center gap-1.5 flex-wrap">
+                      <span>{format(m.kickoffAt, "EEE d MMM · HH:mm'h'", { locale: es })}</span>
+                      {m.competition && <span className="text-[#8a9a8d]">· {m.competition}</span>}
+                      {m.location && (
+                        <span className="text-[#8a9a8d] inline-flex items-center gap-0.5">
+                          <MapPin className="w-2.5 h-2.5" aria-hidden /> {m.location}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-[#8a9a8d] shrink-0" aria-hidden />
+                </Link>
               ))}
             </section>
           )}
@@ -527,36 +514,27 @@ export default async function MatchesPage({
             {analyzed.map((m) => {
               const sem = SEMAPHORE_META[m.report?.sensation ?? "AMBER"];
               return (
-                <div key={m.id} className="flex items-stretch gap-2">
-                  <Link
-                    href={`/dashboard/match?g=${m.id}`}
-                    className="flex-1 min-w-0 flex items-center justify-between gap-2 rounded-xl border border-cream-border bg-white px-3 py-2 transition hover:border-[#b9b49c] active:scale-[0.99]"
-                  >
-                    <div className="min-w-0 flex items-center gap-2.5">
-                      <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${sem.dot}`} title={`Sensación: ${sem.label}`} aria-label={`Sensación ${sem.label}`} />
-                      <div className="min-w-0">
-                        <p className="text-[13px] font-bold text-peel truncate">
-                          {m.isHome ? "vs" : "@"} {m.opponent}
-                        </p>
-                        <p className="text-[10px] text-[#6c8070]">
-                          {format(m.kickoffAt, "d MMM · HH:mm'h'", { locale: es })}
-                          {m.competition ? ` · ${m.competition}` : ""}
-                        </p>
-                      </div>
+                <Link
+                  key={m.id}
+                  href={`/dashboard/match?g=${m.id}`}
+                  className="min-w-0 flex items-center justify-between gap-2 rounded-xl border border-cream-border bg-white px-3 py-2 transition hover:border-[#b9b49c] active:scale-[0.99]"
+                >
+                  <div className="min-w-0 flex items-center gap-2.5">
+                    <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${sem.dot}`} title={`Sensación: ${sem.label}`} aria-label={`Sensación ${sem.label}`} />
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-bold text-peel truncate">
+                        {m.isHome ? "vs" : "@"} {m.opponent}
+                      </p>
+                      <p className="text-[10px] text-[#6c8070]">
+                        {format(m.kickoffAt, "d MMM · HH:mm'h'", { locale: es })}
+                        {m.competition ? ` · ${m.competition}` : ""}
+                      </p>
                     </div>
-                    <p className="text-sm font-black text-peel shrink-0" aria-label={`Resultado ${m.goalsFor}-${m.goalsAgainst}`}>
-                      {m.goalsFor ?? 0}-{m.goalsAgainst ?? 0}
-                    </p>
-                  </Link>
-                  <Link
-                    href={`/dashboard/match/live?g=${m.id}`}
-                    className="flex items-center gap-1.5 rounded-xl border border-cream-border bg-cream-dark px-3 text-[11px] font-bold text-[#5d7263] transition hover:border-brand-600/50 hover:text-brand-600 active:scale-[0.99] shrink-0"
-                    aria-label={`Análisis en directo vs ${m.opponent}`}
-                  >
-                    <Radio className="w-3.5 h-3.5" aria-hidden />
-                    <span className="hidden sm:inline">Análisis</span>
-                  </Link>
-                </div>
+                  </div>
+                  <p className="text-sm font-black text-peel shrink-0" aria-label={`Resultado ${m.goalsFor}-${m.goalsAgainst}`}>
+                    {m.goalsFor ?? 0}-{m.goalsAgainst ?? 0}
+                  </p>
+                </Link>
               );
             })}
           </section>

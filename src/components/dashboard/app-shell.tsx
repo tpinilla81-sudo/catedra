@@ -3,9 +3,12 @@
 // ============================================================================
 // APP SHELL — CATEDRA by Método
 // ----------------------------------------------------------------------------
-// Menú lateral:
-//   1. Plantilla · 2. Análisis · 3. Calendario · 4. Tareas ·
-//   5. Pizarra Táctica · 6. Partidos · 7. Estadísticas.
+// Menú lateral (míster 23-12-2026: «QUITAR DEL MENÚ LATERAL ANÁLISIS. SOLO
+// DEJAMOS ANÁLISIS AL LADO DE PARTIDOS» — el Análisis ya NO tiene entrada
+// propia: vive DENTRO de Partidos, en la pestaña «Análisis» al lado de
+// «Partidos»; las herramientas multi-analíticas se abren desde ahí):
+//   1. Plantilla · 2. Calendario · 3. Tareas ·
+//   4. Pizarra Táctica · 5. Partidos · 6. Estadísticas.
 //   La Cátedra aparece solo para PLATFORM_ADMIN (contexto de plataforma).
 //   (Biblioteca y Tareas UNIFICADAS en la única sección «Tareas» — petición
 //   del míster; /dashboard/library redirige a /dashboard/tareas.)
@@ -23,7 +26,6 @@ import {
   Calendar,
   CalendarDays,
   CheckSquare,
-  FileText,
   Landmark,
   LogOut,
   Menu,
@@ -66,7 +68,6 @@ const NAV_ITEMS: Array<{
   icon: typeof Users;
 }> = [
   { key: "players", href: "/dashboard/players", label: "Plantilla", icon: Users },
-  { key: "analisis", href: "/dashboard/analisis-cualitativo", label: "Análisis", icon: FileText },
   { key: "calendario", href: "/dashboard/calendario", label: "Calendario", icon: Calendar },
   { key: "tareas", href: "/dashboard/tareas", label: "Tareas", icon: CheckSquare },
   { key: "pizarra", href: "/dashboard/pizarra", label: "Pizarra Táctica", icon: Presentation },
@@ -104,9 +105,7 @@ function NavList({ active, pendingIngest, onNavigate }: {
     <nav aria-label="Navegación principal" className="flex flex-col gap-1.5 px-3">
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
-        const isActive =
-          item.key === active ||
-          (item.key === "analisis" && (active === "cualitativo" || active === "cuantitativo"));
+        const isActive = item.key === active;
         return (
           <Link
             key={item.key}

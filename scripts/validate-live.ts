@@ -417,13 +417,21 @@ if (coachSession2) {
   check("diseño: /dashboard/match/live sin ?g= → 404", noParam.status === 404, `status=${noParam.status}`);
 
   const matchesPage = await http("GET", "/dashboard/matches", coachSession2);
+  // Míster 23-12-2026 (mock tachado en rojo): «QUITA LOS BOTONES EN PARTIDOS
+  // DE ANALISIS Y PIZARRA EN DIRECTO. SOLO DEJAMOS ANALISIS AL LADO DE
+  // PARTIDOS» — el listado ya NO enlaza al tablón por partido; el único
+  // acceso al Análisis es la pestaña «Análisis» junto a «Partidos».
   check(
-    "matches: tarjeta pendiente firma la Pizarra en directo",
-    matchesPage.text.includes(`/dashboard/match/live?g=${testMatch.id}`),
+    "matches: SIN firma del tablón por partido (mock tachado: botones fuera) — ingesta",
+    !matchesPage.text.includes(`/dashboard/match/live?g=${testMatch.id}`),
   );
   check(
-    "matches: tarjeta próxima también firma la Pizarra en directo",
-    matchesPage.text.includes(`/dashboard/match/live?g=${upcomingMatch.id}`),
+    "matches: SIN firma del tablón por partido (mock tachado: botones fuera) — próxima",
+    !matchesPage.text.includes(`/dashboard/match/live?g=${upcomingMatch.id}`),
+  );
+  check(
+    "matches: la pestaña «Análisis» junto a «Partidos» es la única puerta",
+    matchesPage.text.includes("/dashboard/matches?tab=analisis"),
   );
   check("matches: el enlace canónico a la ingesta sigue intacto", matchesPage.text.includes(`/dashboard/match?g=${testMatch.id}`));
 

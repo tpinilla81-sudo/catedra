@@ -24,6 +24,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import {
+  BarChart3,
   Crosshair,
   Flag,
   Layers,
@@ -33,6 +34,8 @@ import {
   Play,
   Radio,
   Square,
+  Target,
+  Users,
   Video,
   Zap,
 } from "lucide-react";
@@ -69,13 +72,52 @@ import {
 import {
   SuiteMasterPanel,
 } from "@/components/match/suite-master-panel";
+import {
+  SuiteAbpModule,
+  SuiteCapModule,
+} from "@/components/match/suite-modules";
+import { AnalisisEstadisticas } from "@/components/match/analisis-estadisticas";
 import type {
   SuitePlayerData,
 } from "@/lib/suite-players";
 import {
+  SUITE_LIVE_SPEEDS,
+  loadSuiteLiveRows,
+  notifySuiteLiveRowsChanged,
+  persistSuiteLiveRows,
   type SuiteSaveInput,
   type SuiteSaveResult,
+  type SuiteSectionId,
 } from "@/lib/suite-live";
+
+// ---------- ANÁLISIS MULTI-HERRAMIENTA (mock del míster 23-12-2026) ----------
+// «LA HERRAMIENTA ANÁLISIS QUE QUEDA DENTRO DE PARTIDOS, EN OSCURO, ES UNA
+// HERRAMIENTA MULTI ANALÍTICA DE PARTIDOS, EVENTOS, COMO ESTA»: 4 pestañas
+// (DIRECTO & VIDEO / ESTADÍSTICAS / PLANTILLA & CAP / MÓDULO A.B.P.), las 4
+// categorías del mock y el CRONO con velocidades x1-x8. Las pestañas se
+// mantienen MONTADAS (hidden): cambiar de vista no pierde el reloj, el vídeo
+// local ni la libreta.
+type AnalisisView = "DIRECTO" | "ESTADISTICAS" | "CAP" | "ABP";
+
+const ANALISIS_VIEWS: { id: AnalisisView; label: string; icon: typeof Video }[] = [
+  { id: "DIRECTO", label: "DIRECTO & VIDEO", icon: Video },
+  { id: "ESTADISTICAS", label: "ESTADÍSTICAS", icon: BarChart3 },
+  { id: "CAP", label: "PLANTILLA & CAP", icon: Users },
+  { id: "ABP", label: "MÓDULO A.B.P.", icon: Target },
+];
+
+/// Las 4 categorías EXACTAS del mock (tarjeta seleccionada = borde verde)
+const ANALISIS_CATEGORIAS: {
+  id: SuiteSectionId;
+  label: string;
+  hint: string;
+  emoji: string;
+}[] = [
+  { id: "OFENSIVA", label: "Ofensiva", hint: "Construcción & Ataque", emoji: "⚽" },
+  { id: "DEFENSIVA", label: "Defensiva", hint: "Pressing & Bloque", emoji: "🛡️" },
+  { id: "ABP", label: "A.B.P.", hint: "Balón Parado", emoji: "🚩" },
+  { id: "TRANSICIONES", label: "TRANSICIONES", hint: "Ataque-defensa y defensa-ataque", emoji: "🔄" },
+];
 
 // ---------- Tipos ----------
 
@@ -471,6 +513,11 @@ export function LiveMatchBoard({
   // manteniendo el diseño del vestuario nocturno y sin borrar nada.
   const [suiteOpen, setSuiteOpen] = useState(false);
   const [savingSuite, setSavingSuite] = useState(false);
+  // ANÁLISIS MULTI-HERRAMIENTA: pestaña activa del mock + categoría (sección
+  // de la Suite) y velocidad COMPARTIDAS entre CRONO y panel.
+  const [analisisView, setAnalisisView] = useState<AnalisisView>("DIRECTO");
+  const [suiteSection, setSuiteSection] = useState<SuiteSectionId>("OFENSIVA");
+  const [suiteSpeed, setSuiteSpeed] = useState<1 | 2 | 4 | 8>(1);
 
   const playerName = useMemo(() => {
     const map = new Map<string, string>();
@@ -1054,6 +1101,9 @@ export function LiveMatchBoard({
             // el clip es un extra: el evento ya está registrado sin él
           }
         }
+        // Aviso a TODAS las vistas del análisis multi-herramienta (libreta del
+        // panel, Estadísticas, A.B.P.): un solo partido, un solo cauce.
+        notifySuiteLiveRowsChanged();
         return {
           id: ev.id,
           minute: ev.minute,
@@ -1079,6 +1129,23 @@ export function LiveMatchBoard({
     } finally {
       setSavingSuite(false);
     }
+  };
+
+  /** A.B.P. como PESTAÑA propia del análisis multi-herramienta (mock): mismo
+   *  cauce real (ACTION + auto-clip + libreta del partido) que el panel Suite;
+   *  sin vídeo sincronizado desde la pestaña (el clip se hace desde el panel). */
+  const handleAbpTabRegister = async (label: string): Promise<boolean> => {
+    const row = await handleSuiteSave({
+      eventLabel: label,
+      section: "ABP",
+      videoSeconds: null,
+      annotations: [],
+      durationSec: null,
+    });
+    if (!row) return false;
+    persistSuiteLiveRows(matchId, [row, ...loadSuiteLiveRows(matchId)]);
+    notifySuiteLiveRowsChanged();
+    return true;
   };
 
   const handleAddTag = async (player: LivePlayerData, code: string, label: string) => {
@@ -1193,6 +1260,41 @@ export function LiveMatchBoard({
 
   return (
     <div className="space-y-4">
+      {/* ---------- PESTAÑAS DEL ANÁLISIS MULTI-HERRAMIENTA (mock del míster:
+          DIRECTO & VIDEO · ESTADÍSTICAS · PLANTILLA & CAP · MÓDULO A.B.P.)
+          — en OSCURO, pestaña activa ámbar como en el mock ---------- */}
+      <nav
+        aria-label="Módulos del análisis"
+        className="flex flex-wrap items-center gap-1 rounded-2xl border border-[#1c3a26] bg-[#0f2317] p-1.5 w-fit"
+        data-testid="analisis-modulos"
+      >
+        {ANALISIS_VIEWS.map((v) => {
+          const Icon = v.icon;
+          const active = analisisView === v.id;
+          return (
+            <button
+              key={v.id}
+              type="button"
+              onClick={() => setAnalisisView(v.id)}
+              aria-pressed={active}
+              data-testid={`analisis-tab-${v.id.toLowerCase()}`}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-black tracking-wide transition ${
+                active
+                  ? "bg-[#e3a93c] text-[#0a1a10] shadow"
+                  : "text-[#a9bca9] hover:bg-[#1c3a26] hover:text-cream"
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" aria-hidden />
+              {v.label}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* ---------- VISTA DIRECTO & VIDEO (todo el tablón de siempre; las
+          demás vistas quedan MONTADAS hidden para no perder estado) ---------- */}
+      <div className={analisisView === "DIRECTO" ? "space-y-4" : "hidden"}>
+
       {/* ---------- RELOJ AUTORITATIVO + HECHOS COLECTIVOS ---------- */}
       <section
         className="rounded-3xl border border-[#1c3a26] bg-[#0f2317] p-4"
@@ -1200,6 +1302,12 @@ export function LiveMatchBoard({
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="hidden rounded-lg bg-[#1c3a26] px-2 py-1 font-mono text-[10px] font-black tracking-[0.25em] text-[#e3a93c] sm:inline"
+              data-testid="crono-label"
+            >
+              CRONO
+            </span>
             <span
               className={`font-black tabular-nums leading-none text-5xl sm:text-6xl ${
                 session?.status === "LIVE"
@@ -1355,6 +1463,34 @@ export function LiveMatchBoard({
               <Layers className="w-4 h-4" aria-hidden />
               Suite
             </button>
+            {/* VELOCIDADES x1/x2/x4/x8 del mock — sincronizadas con el panel
+                Suite (un solo estado para todo el análisis) */}
+            <div
+              className="flex items-center gap-0.5 rounded-xl border border-[#1c3a26] bg-[#0a1a10] p-1"
+              role="group"
+              aria-label="Velocidad del vídeo sincronizada con el cronómetro"
+              data-testid="crono-speeds"
+            >
+              {SUITE_LIVE_SPEEDS.map((sp) => {
+                const active = suiteSpeed === sp;
+                return (
+                  <button
+                    key={sp}
+                    type="button"
+                    onClick={() => setSuiteSpeed(sp)}
+                    aria-pressed={active}
+                    data-testid={`crono-speed-${sp}`}
+                    className={`rounded-lg px-2 py-1 font-mono text-[11px] font-black transition ${
+                      active
+                        ? "bg-[#e3a93c] text-[#0a1a10] shadow-sm"
+                        : "text-[#a9bca9] hover:bg-[#1c3a26]"
+                    }`}
+                  >
+                    x{sp}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -1384,6 +1520,51 @@ export function LiveMatchBoard({
             </span>
           </div>
         )}
+      </section>
+
+      {/* ---------- CATEGORÍAS DEL ANÁLISIS (mock: 4 tarjetas, la elegida
+          con borde verde; al tocarla se abre la Suite en ESA sección) ---------- */}
+      <section
+        aria-label="Categorías del análisis: Ofensiva, Defensiva, A.B.P. y Transiciones"
+        className="grid grid-cols-2 gap-2 lg:grid-cols-4"
+        data-testid="analisis-categorias"
+      >
+        {ANALISIS_CATEGORIAS.map((c) => {
+          const active = suiteSection === c.id;
+          return (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => {
+                setSuiteSection(c.id);
+                setSuiteOpen(true);
+              }}
+              aria-pressed={active}
+              data-testid={`analisis-categoria-${c.id}`}
+              className={`rounded-2xl border p-3 text-left transition active:scale-[0.98] ${
+                active
+                  ? "border-2 border-brand-400 bg-brand-600/15 shadow-lg"
+                  : "border border-[#1c3a26] bg-[#0f2317] hover:border-[#2a4a34]"
+              }`}
+            >
+              <span className="flex items-center gap-1.5 text-sm font-black text-cream">
+                <span aria-hidden>{c.emoji}</span> {c.label}
+              </span>
+              <span className="mt-0.5 block text-[10px] font-semibold leading-snug text-[#8aa28d]">
+                {c.hint}
+              </span>
+              <span
+                className={`mt-1.5 inline-block rounded-md px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider ${
+                  active
+                    ? "bg-brand-600 text-cream"
+                    : "bg-[#1c3a26] text-[#a9bca9]"
+                }`}
+              >
+                {active ? "Suite abierta aquí" : "Abrir en la Suite"}
+              </span>
+            </button>
+          );
+        })}
       </section>
 
       <div className="flex flex-col lg:flex-row gap-4 p-4 rounded-3xl border border-[#1c3a26] bg-[#0a1a10]">
@@ -1962,6 +2143,10 @@ export function LiveMatchBoard({
           onSaveEvent={handleSuiteSave}
           localVideo={localVideo}
           onPickLocalVideo={() => localVideoInputRef.current?.click()}
+          activeSection={suiteSection}
+          onActiveSectionChange={setSuiteSection}
+          speed={suiteSpeed}
+          onSpeedChange={setSuiteSpeed}
         />
       )}
 
@@ -1981,6 +2166,59 @@ export function LiveMatchBoard({
           onClose={() => setVideoOpen(false)}
         />
       )}
+      </div>{/* ─ fin vista DIRECTO & VIDEO (montada siempre, oculta si otra pestaña) ─ */}
+
+      {/* ---------- VISTA ESTADÍSTICAS (mock: multi-análisis de partidos y
+          eventos — telemetría real + libreta de la Suite) ---------- */}
+      <div className={analisisView === "ESTADISTICAS" ? "" : "hidden"}>
+        <AnalisisEstadisticas
+          matchId={matchId}
+          events={events}
+          elapsedSeconds={elapsedSeconds}
+        />
+      </div>
+
+      {/* ---------- VISTA PLANTILLA & CAP (mock: ficha vigente por la misma
+          ruta que /dashboard/analisis-cualitativo) ---------- */}
+      <div className={analisisView === "CAP" ? "" : "hidden"}>
+        <section
+          className="rounded-3xl border border-[#1c3a26] bg-[#0a1a10] p-4"
+          aria-label="Plantilla y CAP del análisis en directo"
+          data-testid="analisis-cap-tab"
+        >
+          <h2 className="mb-3 text-sm font-bold text-[#dfe9d8]">
+            Plantilla &amp; CAP
+            <span className="text-[#8aa28d]">// capacidades del jugador, ficha vigente</span>
+          </h2>
+          <SuiteCapModule suitePlayers={suitePlayers} />
+        </section>
+      </div>
+
+      {/* ---------- VISTA MÓDULO A.B.P. (mock: CÓRNER/BANDA/FALTA favor-contra
+          × 6 resultados; el registro sale por el MISMO cauce del tablón) ---------- */}
+      <div className={analisisView === "ABP" ? "" : "hidden"}>
+        <section
+          className="rounded-3xl border border-[#1c3a26] bg-[#0a1a10] p-4"
+          aria-label="Módulo A.B.P. del análisis en directo"
+          data-testid="analisis-abp-tab"
+        >
+          <h2 className="mb-3 text-sm font-bold text-[#dfe9d8]">
+            MÓDULO A.B.P.
+            <span className="text-[#8aa28d]">// balón parado · CÓRNER, BANDA y FALTA</span>
+          </h2>
+          <SuiteAbpModule
+            elapsedSeconds={elapsedSeconds}
+            saving={savingSuite}
+            onRegister={handleAbpTabRegister}
+          />
+          <p className="mt-2 px-1 text-[10px] text-[#6d8070]">
+            Cada registro entra en la línea temporal como ACTION con el minuto
+            del CRONO y cae en la libreta en directo del partido (la misma del
+            panel Suite). El clip de vídeo se ancla desde el panel, con el
+            fotograma delante.
+          </p>
+        </section>
+      </div>
     </div>
   );
 }
