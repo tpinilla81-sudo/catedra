@@ -411,8 +411,14 @@ function IconoFichas() {
 // ============================================================================
 export function PizarraFisica({
   partidos = [],
+  partidoInicial = null,
 }: {
   partidos?: PartidoPizarra[];
+  /** Pizarra DENTRO de Partidos (míster 23-12-2026): id del partido desde
+      cuyo botón «Pizarra» se abrió la herramienta (?tab=pizarra&g=). Con él,
+      SU partido encabeza la tarjeta de guardar y queda marcado («Tu
+      partido») — el tablero es EXACTAMENTE el mismo que /dashboard/pizarra. */
+  partidoInicial?: string | null;
 }) {
   const [modo, setModo] = useState<Modo>("mano");
   const [tinta, setTinta] = useState<(typeof ROTULADORES)[number]["id"]>("negro");
@@ -438,6 +444,17 @@ export function PizarraFisica({
     texto: string;
     tipo: "verde" | "rojo";
   } | null>(null);
+
+  // El partido del que viene el míster (botón «Pizarra» de su tarjeta en
+  // Partidos): se fija al primer montaje y manda el orden + el marcaje.
+  const [inicial] = useState(partidoInicial);
+  const partidosOrdenados =
+    inicial && partidos.some((p) => p.id === inicial)
+      ? [
+          ...partidos.filter((p) => p.id === inicial),
+          ...partidos.filter((p) => p.id !== inicial),
+        ]
+      : partidos;
 
   const tapizRef = useRef<HTMLDivElement | null>(null);
   const envoltorioRef = useRef<HTMLDivElement | null>(null);
@@ -1405,24 +1422,39 @@ export function PizarraFisica({
                       vuelve a guardar.
                     </p>
                   )}
-                  {partidos.map((p) => {
+                  {partidosOrdenados.map((p) => {
                     const enCurso = guardandoId === p.id;
+                    const esTuPartido = p.id === inicial;
                     return (
                       <div
                         key={p.id}
-                        className={`mb-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 transition ${
-                          enCurso ? "opacity-60" : ""
+                        className={`mb-1.5 rounded-xl border bg-white px-3 py-2.5 transition ${
+                          enCurso
+                            ? "opacity-60"
+                            : esTuPartido
+                              ? "border-brand-600/60 ring-2 ring-brand-600/25"
+                              : "border-slate-200"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="min-w-0">
-                            <span className="block truncate text-[13px] font-bold text-peel">
-                              {p.nombre}
+                          <span className="min-w-0 flex items-center gap-2">
+                            <span className="min-w-0">
+                              <span className="block truncate text-[13px] font-bold text-peel">
+                                {p.nombre}
+                              </span>
+                              <span className="block truncate text-[10px] text-[#6c8070]">
+                                {p.fecha}
+                                {p.competencia ? ` · ${p.competencia}` : ""}
+                              </span>
                             </span>
-                            <span className="block truncate text-[10px] text-[#6c8070]">
-                              {p.fecha}
-                              {p.competencia ? ` · ${p.competencia}` : ""}
-                            </span>
+                            {esTuPartido && (
+                              <span
+                                className="shrink-0 rounded-full border border-emerald-500/40 bg-brand-600/15 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-brand-600"
+                                title="Abro la pizarra desde la tarjeta de este partido en Partidos"
+                              >
+                                Tu partido
+                              </span>
+                            )}
                           </span>
                           <button
                             type="button"
@@ -1479,13 +1511,14 @@ export function PizarraFisica({
                       con el icono de guardar.
                     </p>
                   )}
-                  {partidos
+                  {partidosOrdenados
                     .flatMap((p) => p.guardadas.map((g) => ({ partido: p, guardada: g })))
                     .sort((a, b) => b.guardada.iso.localeCompare(a.guardada.iso))
                     .map(({ partido: p, guardada: g }) => {
                       const id = g.id;
                       const enCurso = abriendoId === id;
                       const borrando = borradoId === id;
+                      const esTuPartido = p.id === inicial;
                       return (
                         <div
                           key={id}
@@ -1498,7 +1531,11 @@ export function PizarraFisica({
                             disabled={abriendoId != null}
                             onClick={() => void abrir(id, g.nombre)}
                             title={`Abrir «${g.nombre}» para seguir editándola`}
-                            className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left transition hover:border-brand-600/50 hover:bg-brand-600/5"
+                            className={`min-w-0 flex-1 rounded-xl border bg-white px-3 py-2.5 text-left transition hover:border-brand-600/50 hover:bg-brand-600/5 ${
+                              esTuPartido
+                                ? "border-brand-600/60 ring-2 ring-brand-600/25"
+                                : "border-slate-200"
+                            }`}
                           >
                             <span className="block truncate text-[13px] font-bold text-peel">
                               {g.nombre}

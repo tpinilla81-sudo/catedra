@@ -7,8 +7,7 @@
 // DEJAMOS ANÁLISIS AL LADO DE PARTIDOS» — el Análisis ya NO tiene entrada
 // propia: vive DENTRO de Partidos, en la pestaña «Análisis» al lado de
 // «Partidos»; las herramientas multi-analíticas se abren desde ahí):
-//   1. Plantilla · 2. Calendario · 3. Tareas ·
-//   4. Pizarra Táctica · 5. Partidos.
+//   1. Plantilla · 2. Hoy · 3. Tareas · 4. Partidos.
 //   Y ESTADÍSTICAS, DENTRO DE PARTIDOS — corrección del míster el mismo día
 //   («estadistica que la has sacado otra vez afuera, tiene que estar dentro
 //   de partidos y tiene que estar en cada partdo en el boton estadistica. al
@@ -19,6 +18,20 @@
 //   de /dashboard/estadisticas (KPIs + pizarra con heat map + reparto de
 //   goles + plantilla, CON TODO IGUAL, no quites nada). La ruta externa
 //   /dashboard/estadisticas sigue existiendo por URL, exactamente igual.
+//   RENOMBRADO DEL ÍNDICE (míster 23-12-2026: «renombrar en el indice
+//   calendario»): la entrada que decía «Calendario» ahora dice «HOY» — el
+//   nombre que la propia app le da a esa vista (HoyView, ruta alias
+//   /dashboard/today, chip «(Hoy)», AppShell active="today"): el verdadero
+//   calendario de temporada vive DENTRO de Partidos (ventana emergente con
+//   el PDF importado) y el nombre «Calendario» del índice se lo pisaba.
+//   LA PIZARRA TÁCTICA, DENTRO DE PARTIDOS (míster 23-12-2026: «meter
+//   pizarra tactica dentro de partidos, un boton en cada partido junto a
+//   analisis/estdistica y que sea igual. quitala del indice»): la entrada
+//   «Pizarra Táctica» SALE del menú; la herramienta (LA MISMA <PizarraFisica>
+//   de /dashboard/pizarra, idéntica) abre en la pestaña «Pizarra» de
+//   /dashboard/matches y desde el botón «Pizarra» de cada tarjeta analizada
+//   (?tab=pizarra&g=, con el partido ya elegido). La ruta externa
+//   /dashboard/pizarra sigue existiendo por URL, exactamente igual.
 //   La Cátedra aparece solo para PLATFORM_ADMIN (contexto de plataforma).
 //   (Biblioteca y Tareas UNIFICADAS en la única sección «Tareas» — petición
 //   del míster; /dashboard/library redirige a /dashboard/tareas.)
@@ -38,7 +51,6 @@ import {
   Landmark,
   LogOut,
   Menu,
-  Presentation,
   Users,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -77,12 +89,16 @@ const NAV_ITEMS: Array<{
   icon: typeof Users;
 }> = [
   { key: "players", href: "/dashboard/players", label: "Plantilla", icon: Users },
-  { key: "calendario", href: "/dashboard/calendario", label: "Calendario", icon: Calendar },
+  // «Hoy» — el planificador semanal (míster: «renombrar en el indice
+  // calendario»); la clave es "today", la que la vista ya usa, así que el
+  // subrayado del índice por fin la ilumina al entrar.
+  { key: "today", href: "/dashboard/calendario", label: "Hoy", icon: Calendar },
   { key: "tareas", href: "/dashboard/tareas", label: "Tareas", icon: CheckSquare },
-  { key: "pizarra", href: "/dashboard/pizarra", label: "Pizarra Táctica", icon: Presentation },
   { key: "matches", href: "/dashboard/matches", label: "Partidos", icon: CalendarDays },
-  // SIN «Análisis» y SIN «Estadísticas»: ambas viven DENTRO de Partidos
-  // (pestañas «Partidos | Análisis | Estadísticas» + botones de cada tarjeta).
+  // SIN «Análisis», SIN «Estadísticas» y SIN «Pizarra Táctica»: las tres
+  // viven DENTRO de Partidos (pestañas «Partidos | Análisis | Estadísticas
+  // | Pizarra» + botones de cada tarjeta). /dashboard/pizarra sigue viva
+  // por URL con la MISMA herramienta.
 ];
 
 function Wordmark({ compact = false }: { compact?: boolean }) {

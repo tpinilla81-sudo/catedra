@@ -466,6 +466,36 @@ if (coachSession2) {
     matchesPage.text.includes("/dashboard/matches?tab=estadisticas"),
   );
   check(
+    "matches: tarjeta analizada con botón «Pizarra» junto a «Análisis» y «Estadísticas» (míster: «un boton en cada partido»)",
+    matchesPage.text.includes('data-testid="btn-pizarra-partido"') &&
+      matchesPage.text.includes(`/dashboard/matches?tab=pizarra&amp;g=${analyzedMatch.id}`),
+  );
+  check(
+    "matches: pestaña «Pizarra» junto a «Partidos», «Análisis» y «Estadísticas»",
+    matchesPage.text.includes("/dashboard/matches?tab=pizarra"),
+  );
+  check(
+    "matches: el menú lateral ya NO enlaza /dashboard/pizarra (míster: «quitala del indice» → dentro de Partidos)",
+    !matchesPage.text.includes('href="/dashboard/pizarra"'),
+  );
+  // El menú lateral concreto (nav aria-label="Navegación principal") — la
+  // página contiene el botón legítimo «Calendario» del diálogo de temporada,
+  // así que el check se acota al nav del índice.
+  const navIndice =
+    matchesPage.text.split('aria-label="Navegación principal"')[1]?.split("</nav>")[0] ?? "";
+  check(
+    "matches: el menú lateral SIN «Calendario» y SIN «Pizarra Táctica»; con «Hoy» (míster: «renombrar en el indice calndario» + «quitala del indice»)",
+    navIndice.length > 0 &&
+      !navIndice.includes("Calendario") &&
+      !navIndice.includes("Pizarra Táctica") &&
+      !navIndice.includes("Análisis") &&
+      !navIndice.includes("Estadísticas") &&
+      navIndice.includes("Hoy") &&
+      navIndice.includes("Plantilla") &&
+      navIndice.includes("Tareas") &&
+      navIndice.includes("Partidos"),
+  );
+  check(
     "matches: el menú lateral ya NO enlaza /dashboard/estadisticas (la has sacado otra vez afuera → dentro de Partidos)",
     !matchesPage.text.includes('href="/dashboard/estadisticas"'),
   );
@@ -494,6 +524,26 @@ if (coachSession2) {
     estFuera.text.includes("Balance (V-E-D)") &&
       estFuera.text.includes("Reparto de goles, eventing y racha") &&
       estFuera.text.includes("Plantilla activa"),
+  );
+
+  // LA PIZARRA TÁCTICA, DENTRO DE PARTIDOS (míster 23-12-2026: «meter pizarra
+  // tactica dentro de partidos, un boton en cada partido junto a
+  // analisis/estdistica y que sea igual. quitala del indice»): la pestaña
+  // pinta LA MISMA <PizarraFisica> de /dashboard/pizarra y, si entra con
+  // ?g=, el partido de la tarjeta encabeza y sale marcado («Tu partido»).
+  const pizDentro = await http("GET", `/dashboard/matches?tab=pizarra&g=${analyzedMatch.id}`, coachSession2);
+  check("matches?tab=pizarra → 200", pizDentro.status === 200, `status=${pizDentro.status}`);
+  check(
+    "pizarra dentro de Partidos: LA MISMA herramienta (cabecera + sello + tablero físico propios de /dashboard/pizarra)",
+    pizDentro.text.includes('data-testid="pizarra-dentro-partidos"') &&
+      pizDentro.text.includes("Pizarra Táctica") &&
+      pizDentro.text.includes("Herramienta activa"),
+  );
+  const pizFuera = await http("GET", "/dashboard/pizarra", coachSession2);
+  check("/dashboard/pizarra → 200 (la ruta sigue existiendo por URL, LA MISMA herramienta)", pizFuera.status === 200, `status=${pizFuera.status}`);
+  check(
+    "ruta externa de la pizarra: SIN marca de partido (queda exactamente como siempre)",
+    pizFuera.text.includes("Pizarra Táctica") && !pizFuera.text.includes("Tu partido"),
   );
 
   await raw.user.update({ where: { id: coach.id }, data: { lastTeamId: originalLastTeam } });

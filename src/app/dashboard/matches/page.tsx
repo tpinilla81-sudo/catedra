@@ -30,12 +30,17 @@ import {
   ChevronRight,
   Clock,
   MapPin,
+  Presentation,
   Radio,
   TriangleAlert,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AppShell } from "@/components/dashboard/app-shell";
 import { EstadisticasView } from "@/components/dashboard/estadisticas-view";
+import {
+  PizarraFisica,
+  type PartidoPizarra,
+} from "@/components/dashboard/pizarra-fisica";
 import { NewMatchDialog } from "@/components/match/new-match-dialog";
 import { CalendarioDialog } from "@/components/match/calendario-dialog";
 import {
@@ -73,13 +78,25 @@ export default async function MatchesPage({
   // página (?tab=estadisticas&g=), que incrusta LA MISMA <EstadisticasView>
   // de /dashboard/estadisticas — no el módulo ESTADÍSTICAS del tablón (que
   // sigue existiendo como pestaña de la herramienta).
+  //
+  // Y LA PIZARRA TÁCTICA, DENTRO DE PARTIDOS (míster 23-12-2026: «meter
+  // pizarra tactica dentro de partidos, un boton en cada partido junto a
+  // analisis/estdistica y que sea igual. quitala del indice»): la pestaña
+  // «Pizarra» de esta página incrusta LA MISMA <PizarraFisica> de
+  // /dashboard/pizarra — el tablero físico entero, rotuladores, imanes,
+  // guardar/abrir — y el botón «Pizarra» de cada tarjeta analizada cae aquí
+  // (?tab=pizarra&g=<partido>) con SU partido marcado. «Pizarra Táctica» ya
+  // NO está en el menú lateral; la ruta externa sigue existiendo por URL con
+  // el mismo contenido, línea por línea.
   const { tab: tabRaw, g: gRaw, m: mRaw } = await searchParams;
-  const vista: "partidos" | "analisis" | "estadisticas" =
+  const vista: "partidos" | "analisis" | "estadisticas" | "pizarra" =
     tabRaw === "analisis"
       ? "analisis"
       : tabRaw === "estadisticas"
         ? "estadisticas"
-        : "partidos";
+        : tabRaw === "pizarra"
+          ? "pizarra"
+          : "partidos";
   // Módulo del análisis con el que entra el tablón (deep-link por URL; el
   // botón verde de las tarjetas ya abre la Estadística COMPLETA del índice).
   const moduloVista: AnalisisView =
@@ -90,7 +107,7 @@ export default async function MatchesPage({
         : mRaw === "abp"
           ? "ABP"
           : "DIRECTO";
-  const tabActual = (t: "partidos" | "analisis" | "estadisticas") =>
+  const tabActual = (t: "partidos" | "analisis" | "estadisticas" | "pizarra") =>
     vista === t ? "page" : undefined;
   const { db, team, user } = await requireTenantContext();
   const now = new Date();
@@ -123,6 +140,50 @@ export default async function MatchesPage({
     },
   });
   const calendario: CalendarEventoDTO[] = calendarioRows.map(toEventoDTO);
+
+  // ─── LA PIZARRA TÁCTICA EMBEBIDA ───
+  // MISMAS consultas y Mismo recorte que /dashboard/pizarra (los partidos de
+  // la app: los PRÓXIMOS primero, luego el histórico reciente, 20 al tope,
+  // cada uno con la lista de sus pizarras guardadas). La herramienta entera
+  // se pinta con esto y con NADA más — igual que fuera del índice.
+  let pizarraPartidos: PartidoPizarra[] = [];
+  if (vista === "pizarra") {
+    const filasPizarra = await db.match.findMany({
+      where: { teamId: team.id },
+      orderBy: { kickoffAt: "desc" },
+      take: 20,
+      select: {
+        id: true,
+        opponent: true,
+        isHome: true,
+        kickoffAt: true,
+        competition: true,
+        pizarrasGuardadas: {
+          select: { id: true, nombre: true, updatedAt: true },
+          orderBy: { updatedAt: "desc" },
+        },
+      },
+    });
+    const ahoraPizarra = new Date();
+    const ordenadosPizarra = [
+      ...filasPizarra
+        .filter((m) => m.kickoffAt >= ahoraPizarra)
+        .sort((a, b) => a.kickoffAt.getTime() - b.kickoffAt.getTime()),
+      ...filasPizarra.filter((m) => m.kickoffAt < ahoraPizarra),
+    ];
+    pizarraPartidos = ordenadosPizarra.map((m) => ({
+      id: m.id,
+      nombre: `${m.isHome ? "vs" : "@"} ${m.opponent}`,
+      fecha: format(m.kickoffAt, "EEE d MMM · HH:mm'h'", { locale: es }),
+      competencia: m.competition ?? null,
+      guardadas: m.pizarrasGuardadas.map((g) => ({
+        id: g.id,
+        nombre: g.nombre,
+        el: format(g.updatedAt, "d MMM · HH:mm", { locale: es }),
+        iso: g.updatedAt.toISOString(),
+      })),
+    }));
+  }
 
   // ─── SELECCIÓN DEL ANÁLISIS EMBEBIDO ───
   // Mismas consultas que /dashboard/match/live (el tablón de toda la vida):
@@ -317,6 +378,13 @@ export default async function MatchesPage({
               >
                 <BarChart3 className="w-3.5 h-3.5" aria-hidden /> Estadísticas
               </Link>
+              <Link
+                href="/dashboard/matches?tab=pizarra"
+                aria-current={tabActual("pizarra")}
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#8aa28d] transition hover:text-cream"
+              >
+                <Presentation className="w-3.5 h-3.5" aria-hidden /> Pizarra
+              </Link>
             </nav>
           </div>
           <div className="mt-1.5 flex items-center justify-between gap-3">
@@ -432,10 +500,88 @@ export default async function MatchesPage({
             >
               <BarChart3 className="w-3.5 h-3.5" aria-hidden /> Estadísticas
             </Link>
+            <Link
+              href="/dashboard/matches?tab=pizarra"
+              aria-current={tabActual("pizarra")}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
+            >
+              <Presentation className="w-3.5 h-3.5" aria-hidden /> Pizarra
+            </Link>
           </div>
         </nav>
       }
     />
+    ) : vista === "pizarra" ? (
+    <main className="h-full flex flex-col overflow-hidden bg-cream">
+      {/* ============ LA PIZARRA TÁCTICA, DENTRO DE PARTIDOS ============ */}
+      {/* El míster (23-12-2026): «meter pizarra tactica dentro de partidos,
+          un boton en cada partido junto a analisis/estdistica y que sea
+          igual. quitala del indice». Aquí dentro se pinta LA MISMA
+          <PizarraFisica> que /dashboard/pizarra — EL MISMO tablero físico:
+          marco de aluminio, campo verde/blanco, imanes, rotuladores, trazos
+          con regla, guardar/abrir por partido — y encima la barra «Partidos
+          | Análisis | Estadísticas | Pizarra» para moverse sin salir. Si el
+          míster entró desde el botón «Pizarra» de una tarjeta (?g=), SU
+          partido encabeza la tarjeta de guardar y sale marcado. */}
+      <div className="flex-none border-b border-cream-border bg-white/85 backdrop-blur z-10">
+        <header className="mx-auto max-w-5xl px-4 py-2 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-2xl bg-brand-600/10 border border-emerald-500/30 flex items-center justify-center shrink-0">
+              <Presentation className="w-5 h-5 text-brand-600" aria-hidden />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] text-[#6c8070] leading-tight truncate">Pilar 3 · {team.name}</p>
+              <h1 className="text-base font-black text-peel leading-tight truncate">Pizarra Táctica</h1>
+            </div>
+          </div>
+          <span
+            className="shrink-0 text-[10px] font-bold uppercase tracking-wide rounded-full bg-brand-600/15 text-brand-600 border border-emerald-500/40 px-2.5 py-1"
+            title="Guarda la pizarra con el nombre del partido y reábrela para seguir editándola"
+          >
+            Herramienta activa
+          </span>
+        </header>
+        <nav aria-label="Vistas de Partidos" className="mx-auto max-w-5xl px-4 pb-2">
+          <div className="flex items-center gap-1 rounded-xl border border-cream-border bg-cream-dark p-1 w-fit">
+            <Link
+              href="/dashboard/matches"
+              aria-current={tabActual("partidos")}
+              className="rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
+            >
+              Partidos
+            </Link>
+            <Link
+              href="/dashboard/matches?tab=analisis"
+              aria-current={tabActual("analisis")}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
+            >
+              <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis
+            </Link>
+            <Link
+              href="/dashboard/matches?tab=estadisticas"
+              aria-current={tabActual("estadisticas")}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
+            >
+              <BarChart3 className="w-3.5 h-3.5" aria-hidden /> Estadísticas
+            </Link>
+            <Link
+              href="/dashboard/matches?tab=pizarra"
+              aria-current={tabActual("pizarra")}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-black text-peel shadow-sm border border-cream-border"
+            >
+              <Presentation className="w-3.5 h-3.5" aria-hidden /> Pizarra
+            </Link>
+          </div>
+        </nav>
+      </div>
+
+      {/* ================= TABLERO FÍSICO (el de siempre) ================= */}
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+        <div className="mx-auto max-w-5xl px-4 py-4" data-testid="pizarra-dentro-partidos">
+          <PizarraFisica partidos={pizarraPartidos} partidoInicial={gRaw ?? null} />
+        </div>
+      </div>
+    </main>
     ) : (
     <main className="h-full flex flex-col overflow-hidden bg-cream">
       {/* ================= ZONA FIJA (sticky master) ================= */}
@@ -482,6 +628,13 @@ export default async function MatchesPage({
               className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
             >
               <BarChart3 className="w-3.5 h-3.5" aria-hidden /> Estadísticas
+            </Link>
+            <Link
+              href="/dashboard/matches?tab=pizarra"
+              aria-current={tabActual("pizarra")}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
+            >
+              <Presentation className="w-3.5 h-3.5" aria-hidden /> Pizarra
             </Link>
           </div>
         </nav>
@@ -651,6 +804,13 @@ export default async function MatchesPage({
                     className="shrink-0 inline-flex items-center gap-1.5 rounded-md bg-brand-600 px-3 py-1.5 text-xs font-black text-white shadow-sm transition hover:bg-brand-400 active:scale-[0.97]"
                   >
                     <BarChart3 className="w-3.5 h-3.5" aria-hidden /> Estadísticas
+                  </Link>
+                  <Link
+                    href={`/dashboard/matches?tab=pizarra&g=${m.id}`}
+                    data-testid="btn-pizarra-partido"
+                    className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-cream-dark px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-peel active:scale-[0.97]"
+                  >
+                    <Presentation className="w-3.5 h-3.5" aria-hidden /> Pizarra
                   </Link>
                 </div>
               );
