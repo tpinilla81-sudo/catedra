@@ -19,6 +19,7 @@
 // ============================================================================
 
 import type { Animacion, BalonAnim, Eq, FichaAnim, Fotograma } from "./animaciones-ejercicio";
+import { parseGrabacion, type GrabacionBoard } from "./board-grabacion";
 
 export const ANIM_LIMITES = {
   fotogramas: 40,
@@ -93,9 +94,25 @@ function parseAnimacionTablero(o: Record<string, unknown>): Animacion | null {
     }
   }
 
+  // La GRABACIÓN del tapiz (míster 24-12-2026: «grabarla moviendo y así se
+  // recrea») viaja con el payload y se valida en profundidad: si llega
+  // corrupta se DESCARTA (quedan las dos fases) y la tarea no se rompe.
+  let grabacion: GrabacionBoard | undefined;
+  if (o.grabacion !== undefined && o.grabacion !== null) {
+    const g = parseGrabacion(o.grabacion);
+    if (g) grabacion = g;
+  }
+
   // El tipo Animacion es el contrato de Task.animationData; el payload del
   // tablero viaja dentro de él de forma opaca y los lectores lo discriminan.
-  return o as unknown as Animacion;
+  // La grabación RAW se expulsa del resto: solo vuelve la VALIDADA (si llega
+  // corrupta, fuera — sin dejar la versión sin validar por el camino).
+  const { grabacion: _cruda, ...resto } = o as unknown as Animacion & { grabacion?: unknown };
+  void _cruda;
+  return {
+    ...(resto as unknown as Animacion),
+    ...(grabacion ? { grabacion } : {}),
+  };
 }
 
 const num = (v: unknown): number | null =>

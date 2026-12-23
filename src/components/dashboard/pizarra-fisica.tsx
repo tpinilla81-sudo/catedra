@@ -273,13 +273,18 @@ export type PartidoPizarra = {
 };
 
 // ---------- superficies ----------
-const ALUMINIO =
+// Exportadas (7ª·bis, 24-12-2026): el TAPIZ DE LAS TAREAS comparte el MISMO
+// estilo de diseño que la pizarra táctica — marco de aluminio, bandeja de la
+// línea única de herramientas y superficies verde/blanca (míster: «el tapiz
+// de las tareas tiene que tener el mismo estilo de diseño que la pizarra
+// táctica en cuanto al estilo como 3d de las fichas y herramientas»).
+export const ALUMINIO =
   "linear-gradient(135deg, #f2f4f6 0%, #c3c9d0 14%, #eef0f3 30%, #aeb4bc 47%, #f0f2f4 62%, #b7bdc4 78%, #e5e8eb 100%)";
-const BANDEJA =
+export const BANDEJA =
   "linear-gradient(180deg, #c9cdd3 0%, #eef0f3 18%, #bcc2c9 55%, #e8eaee 80%, #a9afb7 100%)";
-const FONDO_VERDE =
+export const FONDO_VERDE =
   "radial-gradient(ellipse at 50% 38%, #46875d 0%, #3a7a50 55%, #326b45 100%)";
-const FONDO_BLANCO =
+export const FONDO_BLANCO =
   "radial-gradient(ellipse at 50% 38%, #fbfaf6 0%, #f1efe8 60%, #e7e4dc 100%)";
 
 // ---------- un trazo con regla (flecha / recta / círculo) ----------

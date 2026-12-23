@@ -261,20 +261,31 @@ export function ToolPreviewIcon({ tool, size = 22 }: { tool: string; size?: numb
 /** Ficha (propio/rival/comodín) idéntica a la de la pizarra de tarea. El
  *  `sublabel` es ADITIVO y solo lo usa la Pizarra Táctica para poner el
  *  APELLIDO del jugador real debajo del dorsal (en la ficha de tarea las
- *  fichas son genéricas y no llevan nombre). */
+ *  fichas son genéricas y no llevan nombre).
+ *
+ *  MISMO ESTILO 3D QUE LA PIZARRA TÁCTICA FÍSICA (míster 24-12-2026: «el
+ *  tapiz de las tareas tiene que tener el mismo estilo de diseño que la
+ *  pizarra táctica en cuanto al estilo como 3d de las fichas»): brillo
+ *  radial en la esquina superior-izquierda (como el reflejo del metal del
+ *  imán) y, al despegarse (`levita`), la ficha CRECE y proyecta una sombra
+ *  separada — el mismo efecto de imán que se levanta del tablero. */
 export function ActorGlyph({
   actor,
   cy,
   isSelected,
   sublabel,
+  levita = false,
 }: {
   actor: BoardActor;
   cy: number;
   isSelected: boolean;
   sublabel?: string;
+  /** El imán está DESPEGADO (se está arrastrando): crece y sombrea aparte. */
+  levita?: boolean;
 }) {
   const scale = actor.scale ?? 1;
   const rot = actor.rotation ?? 0;
+  const levanta = levita ? 1.16 : 1;
 
   if (actor.kind === "herramienta") {
     return (
@@ -303,16 +314,18 @@ export function ActorGlyph({
   const glossId = `token-gloss-${safeId}`;
 
   return (
-    <g transform={`translate(${actor.x},${cy}) rotate(${rot}) scale(${scale})`}>
+    <g transform={`translate(${actor.x},${cy}) rotate(${rot}) scale(${scale * levanta})`}>
       <defs>
         <clipPath id={clipId}>
           <circle r="2.2" />
         </clipPath>
-        <linearGradient id={glossId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.42" />
-          <stop offset="48%" stopColor="#ffffff" stopOpacity="0.06" />
-          <stop offset="100%" stopColor="#0f172a" stopOpacity="0.22" />
-        </linearGradient>
+        {/* Brillo del imán: reflejo radial en la esquina — el mismo del disco
+            de la pizarra física (circle at 32% 28%, blanco 34% → nada). */}
+        <radialGradient id={glossId} cx="32%" cy="28%" r="52%">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.4" />
+          <stop offset="46%" stopColor="#ffffff" stopOpacity="0.1" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+        </radialGradient>
       </defs>
 
       {isSelected && (
@@ -325,7 +338,12 @@ export function ActorGlyph({
         />
       )}
 
-      <ellipse cx="0" cy="0.58" rx="2.35" ry="2.18" fill="rgba(0,0,0,0.34)" />
+      {/* Sombra: al despegarse, se SEPARA y crece (el imán levita del tablero) */}
+      {levita ? (
+        <ellipse cx="0.5" cy="1.05" rx="2.75" ry="2.5" fill="rgba(0,0,0,0.42)" />
+      ) : (
+        <ellipse cx="0" cy="0.58" rx="2.35" ry="2.18" fill="rgba(0,0,0,0.34)" />
+      )}
 
       <g clipPath={`url(#${clipId})`}>
         <rect x="-2.4" y="-2.4" width="4.8" height="4.8" fill={primaryHex} />

@@ -1,5 +1,22 @@
 "use client";
 
+// ============================================================================
+// PIZARRA ANIMADA — la vista de la animación de la tarea (tarjeta y detalle)
+// ----------------------------------------------------------------------------
+// Dos orígenes de movimiento:
+//   1 · LA GRABACIÓN (míster 24-12-2026: «para hacer la animación lo que vamos
+//       hacer es grabarla moviendo y así se recrea») — si el payload del tapiz
+//       trae `grabacion`, se RECREA el movimiento tal cual se hizo: mismas
+//       fichas, mismos tiempos, mismo recorrido (interpolación a 60 fps entre
+//       muestras). Es el modo por defecto cuando existe.
+//   2 · LAS DOS FASES (formato de siempre): interpolación Fase 1 ↔ Fase 2 —
+//       sigue viva para las tareas antiguas y para comparar.
+// ----------------------------------------------------------------------------
+// Las fichas se pintan con el MISMO glifo 3D del tapiz de tareas
+// (ActorGlyph de board-glyphs): brillo radial en la esquina, anillo y sombra,
+// el mismo estilo que la pizarra táctica física.
+// ============================================================================
+
 import { useEffect, useMemo, useState } from "react";
 import { Pause, Play, RotateCcw } from "lucide-react";
 import {
@@ -12,18 +29,18 @@ import {
   type BoardFieldShape,
   type BoardFrame,
 } from "@/lib/board-animation";
+import {
+  aplicarEstado,
+  construirEstados,
+  estadoEn,
+  type EstadoGrabado,
+} from "@/lib/board-grabacion";
 import { seleccionarAnimacion } from "@/lib/animaciones-ejercicio";
 import { arrowStyleDashArray, isDottedArrowStyle, isLineArrowStyle } from "@/lib/board-tools";
+import { ActorGlyph } from "@/components/library/board-glyphs";
 import type { TaskCard } from "@/components/library/types";
 
-const KIT_HEX: Record<string, { fill: string; stroke: string; text: string }> = {
-  azul: { fill: "#1d4ed8", stroke: "#0f172a", text: "#ffffff" },
-  rojo: { fill: "#ef2323", stroke: "#0f172a", text: "#ffffff" },
-  amarillo: { fill: "#facc15", stroke: "#0f172a", text: "#0f172a" },
-  negro: { fill: "#111317", stroke: "#0f172a", text: "#ffffff" },
-  blanco: { fill: "#ffffff", stroke: "#0f172a", text: "#0f172a" },
-  verde: { fill: "#15803d", stroke: "#0f172a", text: "#ffffff" },
-};
+const PAUSA_FIN_MS = 400; // recreación: pequeña pausa antes de repetir
 
 function FieldLines({ shape }: { shape: BoardFieldShape }) {
   if (shape === "rect" || shape === "square") {
@@ -57,44 +74,7 @@ function FieldLines({ shape }: { shape: BoardFieldShape }) {
   return null;
 }
 
-function ActorNode({ actor }: { actor: BoardActor }) {
-  const cy = (actor.y / 100) * 62;
-  const scale = actor.scale ?? 1;
-  const rot = actor.rotation ?? 0;
-
-  if (actor.kind === "herramienta") {
-    return (
-      <g transform={`translate(${actor.x},${cy}) rotate(${rot}) scale(${scale})`}>
-        <rect x="-1.6" y="-0.9" width="3.2" height="1.8" rx="0.35" fill="#f97316" stroke="#0f172a" strokeWidth="0.18" />
-        <text y="0.32" textAnchor="middle" fontSize="0.95" fontWeight="900" fill="#ffffff">
-          {(actor.tool ?? actor.label).slice(0, 3).toUpperCase()}
-        </text>
-      </g>
-    );
-  }
-
-  const palette = KIT_HEX[actor.color ?? "azul"] ?? KIT_HEX.azul;
-  const dorsal = (actor.jerseyNumber ?? actor.label ?? "").trim().slice(0, 3);
-
-  return (
-    <g transform={`translate(${actor.x},${cy}) rotate(${rot}) scale(${scale})`}>
-      <ellipse cx="0" cy="0.55" rx="2.3" ry="2.1" fill="rgba(0,0,0,0.3)" />
-      <circle r="2.2" fill={palette.fill} stroke={palette.stroke} strokeWidth="0.32" />
-      <circle r="1.9" fill="none" stroke="rgba(255,255,255,0.65)" strokeWidth="0.16" />
-      {dorsal && (
-        <text
-          y="0.58"
-          textAnchor="middle"
-          fontSize={dorsal.length > 2 ? "1.3" : dorsal.length === 2 ? "1.58" : "1.8"}
-          fontWeight="900"
-          fill={palette.text}
-        >
-          {dorsal}
-        </text>
-      )}
-    </g>
-  );
-}
+type Mode = "rec" | "anim" | "step0" | "step1";
 
 export function PizarraAnimada({
   animacion,
@@ -110,6 +90,7 @@ export function PizarraAnimada({
   zoneLabel?: string;
 }) {
   const isBoardSource = isBoardAnimationPayload(animacion);
+  const grabacion = isBoardSource && animacion.grabacion ? animacion.grabacion : null;
 
   const fallbackLegacy = useMemo(() => {
     if (isBoardSource) return null;
@@ -147,12 +128,50 @@ export function PizarraAnimada({
     return frames[0]?.fieldShape ?? "rect";
   }, [isBoardSource, animacion, frames]);
 
-  const [mode, setMode] = useState<"anim" | "step0" | "step1">("anim");
+  // ---------- LA RECREACIÓN de la grabación ----------
+  const baseRec: BoardFrame | null = useMemo(() => {
+    if (!grabacion) return null;
+    return frames[grabacion.base.step] ?? frames[0];
+  }, [grabacion, frames]);
+
+  const estados: EstadoGrabado[] | null = useMemo(
+    () => (grabacion && baseRec ? construirEstados(baseRec, grabacion) : null),
+    [grabacion, baseRec],
+  );
+
+  const [mode, setMode] = useState<Mode>(grabacion ? "rec" : "anim");
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState<0.5 | 1 | 1.5>(1);
-  const [progress, setProgress] = useState(0); // 0..1 en sentido ida-vuelta o bucle
+  const [progress, setProgress] = useState(0); // 0..1 — interpolación por fases
+  const [recT, setRecT] = useState(0); // ms dentro de la recreación
+
+  // Si la animación pasa a tener grabación (ediciones en caliente), arranca
+  // en modo Recreación; si la pierden, vuelve al modo por fases.
+  useEffect(() => {
+    setMode(grabacion ? "rec" : "anim");
+  }, [grabacion]);
 
   useEffect(() => {
+    if (mode === "rec") {
+      // Recreación: avanza hacia delante, pausa al final y repite (como
+      // volver a contar la jugada). Pausa explícita: nada se mueve solo.
+      if (!estados || !playing || !grabacion) return;
+      let raf = 0;
+      let last = performance.now();
+      let t = recT;
+      const dur = grabacion.duracionMs;
+      const tick = (now: number) => {
+        const dt = (now - last) / 1000;
+        last = now;
+        t += dt * 1000 * speed;
+        if (t >= dur + PAUSA_FIN_MS) t = 0;
+        setRecT(t);
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+      return () => cancelAnimationFrame(raf);
+    }
+    // Interpolación por fases: ida y vuelta (el movimiento de siempre).
     if (!isBoardSource || !hasContent || mode !== "anim" || !playing) return;
     let raf = 0;
     let last = performance.now();
@@ -178,9 +197,13 @@ export function PizarraAnimada({
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [isBoardSource, hasContent, mode, playing, speed]);
+  }, [mode, playing, speed, estados, grabacion, isBoardSource, hasContent]); // recT deliberadamente fuera: el bucle lo lleva
 
   const renderedFrame = useMemo(() => {
+    if (mode === "rec" && estados && baseRec) {
+      const t = Math.min(recT, grabacion?.duracionMs ?? 0);
+      return aplicarEstado(baseRec, estadoEn(estados, t));
+    }
     if (mode === "step0") {
       return { actors: frames[0].actors, shapes: frames[0].shapes, arrows: frames[0].arrows };
     }
@@ -188,7 +211,7 @@ export function PizarraAnimada({
       return { actors: frames[1].actors, shapes: frames[1].shapes, arrows: frames[1].arrows };
     }
     return interpolateBoardFrame(frames[0], frames[1], progress);
-  }, [mode, frames, progress]);
+  }, [mode, frames, progress, estados, baseRec, recT, grabacion]);
 
   if (isBoardSource && !hasContent) {
     return (
@@ -197,7 +220,7 @@ export function PizarraAnimada({
           Sin elementos en el tapiz todavía
         </p>
         <p className="text-[11px] text-[#4b6050] max-w-md mx-auto">
-          Pulsa <strong>Sincronizar fichas</strong> o <strong>Incorporar al tapiz</strong>, coloca la disposición en <strong>Fase 1</strong>, mueve fichas/flechas en <strong>Fase 2</strong> y vuelve aquí: la animación se generará desde esos dos estados.
+          Pulsa <strong>Sincronizar fichas</strong> o <strong>Incorporar al tapiz</strong>, coloca la disposición en <strong>Fase 1</strong>, mueve fichas/flechas en <strong>Fase 2</strong> — o <strong>graba la jugada moviéndola</strong> — y vuelve aquí: la animación se generará desde esos estados.
         </p>
       </div>
     );
@@ -211,6 +234,16 @@ export function PizarraAnimada({
       {variante === "detalle" && isBoardSource && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#d6d0b8] bg-[#fcfaf3] px-2.5 py-1.5 text-[11px]">
           <div className="flex items-center gap-1">
+            {grabacion && (
+              <button
+                type="button"
+                onClick={() => { setMode("rec"); setRecT(0); }}
+                data-testid="anim-modo-rec"
+                className={`rounded px-2 py-0.5 font-bold ${mode === "rec" ? "bg-brand-600 text-white" : "bg-white border border-[#d6d0b8] text-[#2a4630]"}`}
+              >
+                Recreación
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setMode("anim")}
@@ -237,15 +270,20 @@ export function PizarraAnimada({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => { setMode("anim"); setPlaying((p) => !p); }}
+              onClick={() => { setPlaying((p) => !p); }}
+              data-testid="anim-play"
               className="rounded border border-[#d6d0b8] bg-white px-2 py-0.5 font-bold text-[#2a4630] inline-flex items-center gap-1"
             >
-              {playing && mode === "anim" ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-              {playing && mode === "anim" ? "Pausa" : "Reproducir"}
+              {playing && (mode === "anim" || mode === "rec") ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+              {playing && (mode === "anim" || mode === "rec") ? "Pausa" : "Reproducir"}
             </button>
             <button
               type="button"
-              onClick={() => { setMode("anim"); setProgress(0); setPlaying(true); }}
+              onClick={() => {
+                if (mode === "rec") setRecT(0);
+                else { setMode("anim"); setProgress(0); }
+                setPlaying(true);
+              }}
               className="rounded border border-[#d6d0b8] bg-white p-1 text-[#2a4630]"
               aria-label="Reiniciar animación"
             >
@@ -321,7 +359,7 @@ export function PizarraAnimada({
           })}
 
           {renderedFrame.actors.map((actor) => (
-            <ActorNode key={actor.id} actor={actor} />
+            <ActorGlyph key={actor.id} actor={actor} cy={(actor.y / 100) * 62} isSelected={false} />
           ))}
         </svg>
       </div>
@@ -329,23 +367,30 @@ export function PizarraAnimada({
       {variante === "detalle" && isBoardSource && (
         <div className="flex items-center justify-between gap-3 text-[10px] font-bold text-[#4b6050]">
           <span>
-            Origen: tapiz (Fase 1 ↔ Fase 2) · {totalActors} fichas · {totalArrows} flechas
+            {mode === "rec" && grabacion
+              ? `Recreación de la jugada grabada · ${(grabacion.duracionMs / 1000).toFixed(1)}s`
+              : `Origen: tapiz (Fase 1 ↔ Fase 2) · ${totalActors} fichas · ${totalArrows} flechas`}
           </span>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={Math.round(progress * 100)}
-            onChange={(e) => {
-              setMode("anim");
-              setPlaying(false);
-              setProgress(Number(e.target.value) / 100);
-            }}
-            aria-label="Progreso de interpolación"
-            className="w-36 accent-[#2a4630]"
-          />
+          {mode !== "rec" && (
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={Math.round(progress * 100)}
+              onChange={(e) => {
+                setMode("anim");
+                setPlaying(false);
+                setProgress(Number(e.target.value) / 100);
+              }}
+              aria-label="Progreso de interpolación"
+              className="w-36 accent-[#2a4630]"
+            />
+          )}
         </div>
       )}
     </div>
   );
 }
+
+// Guardado por compatibilidad: el tipo BoardActor se usa en la firma pública.
+export type { BoardActor };

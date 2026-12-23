@@ -1,16 +1,18 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   Circle,
   Download,
   FileText,
+  Hand,
   Loader2,
   Minus,
   MonitorPlay,
   Move,
   MoveRight,
+  Play,
   Plus,
   RectangleHorizontal,
   RotateCcw,
@@ -66,6 +68,27 @@ import {
   STROKE_LABELS,
   ToolPreviewIcon,
 } from "@/components/library/board-glyphs";
+// MISMO ESTILO QUE LA PIZARRA TÁCTICA FÍSICA (míster 24-12-2026: «el tapiz de
+// las tareas tiene que tener el mismo estilo de diseño que la pizarra táctica
+// en cuanto al estilo como 3d de las fichas y herramientas») + LA MISMA FÍSICA
+// («las fichas se mueven igual sin superponerse»).
+import { ALUMINIO, BANDEJA, FONDO_VERDE } from "@/components/dashboard/pizarra-fisica";
+import { aCampoY, aPctAlto, resolverChoques, type PiezaFisica } from "@/lib/pizarra-fisica";
+import {
+  GRABACION_LIMITES,
+  apuntarDibujo,
+  apuntarFicha,
+  apuntarFlecha,
+  aplicarEstado,
+  cerrarMuestra,
+  construirEstados,
+  estadoEn,
+  pendienteVacia,
+  parseGrabacion,
+  type GrabacionBoard,
+  type MuestraGrabacion,
+  type PendienteGrabacion,
+} from "@/lib/board-grabacion";
 
 const GAME_PHASES = [
   { id: "OFFENSIVE", label: "Fase Ofensiva" },
@@ -396,6 +419,197 @@ export function TaskEditor({
 
   const boardSvgRef = useRef<SVGSVGElement | null>(null);
 
+  // -----------------------------------------------------------------------
+  // TAPIZ COMO LA PIZARRA TÁCTICA (míster 24-12-2026): fichas 3D que se
+  // mueven IGUAL (sin superponerse), se quitan y se ponen igual, y la
+  // animación se GRABA moviendo y se RECREA tal cual.
+  // -----------------------------------------------------------------------
+  // Herramienta Fichas (como la pizarra física): tocar una ficha la QUITA y
+  // tocar espacio libre PONE una del color armado.
+  const [modoTapiz, setModoTapiz] = useState<"mano" | "fichas">("mano");
+  const [colorFichas, setColorFichas] = useState<BoardJerseyColor>("azul");
+
+  // LA GRABACIÓN: vive con el payload (Task.animationData) y se RECREA.
+  const [grabacion, setGrabacion] = useState<GrabacionBoard | null>(() => {
+    const raw = task?.animationData as
+      | { grabacion?: unknown; source?: string }
+      | null
+      | undefined;
+    if (raw?.source !== "board-frames-v1" || raw.grabacion === undefined) return null;
+    return parseGrabacion(raw.grabacion);
+  });
+  const [grabando, setGrabando] = useState(false);
+  const [grabMs, setGrabMs] = useState(0);
+  const grabRef = useRef<{
+    base: BoardFrame;
+    t0: number;
+    muestras: MuestraGrabacion[];
+    pendiente: PendienteGrabacion;
+  } | null>(null);
+
+  // LA RECREACIÓN en el propio tapiz: reproduce la grabación a 60 fps.
+  const [recreando, setRecreando] = useState(false);
+  const [frameRecreado, setFrameRecreado] = useState<{
+    actors: BoardActor[];
+    shapes: BoardShape[];
+    arrows: BoardArrow[];
+  } | null>(null);
+  const recrearRef = useRef<{
+    t0: number;
+    raf: number;
+    estados: ReturnType<typeof construirEstados>;
+    base: BoardFrame;
+    dur: number;
+  } | null>(null);
+
+  /** Radio físico de un actor en unidades de tapiz (100×62): las fichas son
+   *  discos duros como los imanes de la pizarra; el material pesa según su
+   *  tamaño (un cono aparta menos que una valla). */
+  const radioActor = (a: BoardActor): number => {
+    const esc = a.scale ?? 1;
+    if (a.kind === "herramienta") {
+      const id = resolveBoardToolId(a.tool ?? a.label);
+      const base =
+        id === "balones"
+          ? 0.5
+          : id === "conos" || id === "platillos"
+            ? 0.65
+            : id === "picas"
+              ? 0.6
+              : id === "maniquies"
+                ? 0.9
+                : id === "vallas"
+                  ? 1.25
+                  : id === "porterias_plegables"
+                    ? 1.8
+                    : id === "escalera"
+                      ? 2.7
+                      : 1.0;
+      return Math.max(0.35, base * esc);
+    }
+    return 2.2 * esc; // ficha (propio/rival/comodín) — el disco del ActorGlyph
+  };
+
+  /** FÍSICA REAL de la pizarra táctica: el actor agarrado manda y los demás
+   *  SE APARTAN (cadena de empuje); nada queda superpuesto ni fuera. Devuelve
+   *  la lista de actores corregida. */
+  const resolverActores = (actores: BoardActor[], idArrastrada: string, destino: { x: number; y: number }): BoardActor[] => {
+    const piezas: PiezaFisica[] = actores.map((a) => ({
+      id: a.id,
+      r: radioActor(a),
+      fx: a.x,
+      fy: aCampoY(a.y),
+    }));
+    const resuelto = resolverChoques(idArrastrada, { fx: destino.x, fy: aCampoY(destino.y) }, piezas);
+    return actores.map((a) => {
+      const p = resuelto.find((q) => q.id === a.id);
+      return p ? { ...a, x: Math.round(p.fx * 10) / 10, y: Math.round(aPctAlto(p.fy) * 10) / 10 } : a;
+    });
+  };
+
+  const pararRecreacion = useCallback(() => {
+    if (recrearRef.current) {
+      cancelAnimationFrame(recrearRef.current.raf);
+      recrearRef.current = null;
+    }
+    setRecreando(false);
+    setFrameRecreado(null);
+  }, []);
+
+  /** RECREAR (míster: «grabarla moviendo y así se recrea»): repite sobre el
+   *  tapiz el movimiento grabado, interpolando entre muestras a 60 fps. */
+  const recrearGrabacion = useCallback(() => {
+    const g = grabacion;
+    if (!g) return;
+    const base = boardFrames[g.base.step] ?? boardFrames[0];
+    if (!base) return;
+    setSelectedId(null);
+    setDragTarget(null);
+    setModoTapiz("mano");
+    recrearRef.current = {
+      t0: performance.now(),
+      raf: 0,
+      estados: construirEstados(base, g),
+      base,
+      dur: g.duracionMs,
+    };
+    setRecreando(true);
+    // Bucle: recorre la grabación y deja una pequeña pausa al final (400 ms)
+    // antes de repetirla — como volver a contar la jugada desde el principio.
+    const tick = () => {
+      const r = recrearRef.current;
+      if (!r) return;
+      const transcurrido = (performance.now() - r.t0) % (r.dur + 400);
+      setFrameRecreado(aplicarEstado(r.base, estadoEn(r.estados, Math.min(transcurrido, r.dur))));
+      r.raf = requestAnimationFrame(tick);
+    };
+    recrearRef.current.raf = requestAnimationFrame(tick);
+  }, [grabacion, boardFrames]);
+
+  /** GRABAR: congela el estado actual (la fase activa) y apunta TODO lo que
+   *  se mueva a partir de ahora, en muestras cada 50 ms (20 Hz). Mientras se
+   *  graba no se añade ni se quita nada: el conjunto es fijo y la recreación
+   *  interpola por id sin ambigüedad. */
+  const iniciarGrabacion = useCallback(() => {
+    if (!boardFrames[activeStep]) return;
+    pararRecreacion();
+    setSelectedId(null);
+    setDragTarget(null);
+    setModoTapiz("mano");
+    grabRef.current = {
+      base: boardFrames[activeStep],
+      t0: performance.now(),
+      muestras: [],
+      pendiente: pendienteVacia(),
+    };
+    setGrabMs(0);
+    setGrabando(true);
+  }, [boardFrames, activeStep, pararRecreacion]);
+
+  const pararGrabacion = useCallback(() => {
+    const g = grabRef.current;
+    if (!g) return;
+    // Última muestra con lo que quede pendiente de cerrar.
+    const t = performance.now() - g.t0;
+    const ultima = cerrarMuestra(g.pendiente, t);
+    if (ultima) g.muestras.push(ultima);
+    grabRef.current = null;
+    setGrabando(false);
+    const dur = Math.max(300, Math.round(t));
+    setGrabacion({
+      version: 1,
+      duracionMs: dur,
+      base: { step: activeStep },
+      muestras: g.muestras,
+    });
+  }, [activeStep]);
+
+  // Cortador de la grabación: cada 50 ms cierra el delta pendiente en una
+  // muestra (y actualiza el cronómetro de la cápsula REC).
+  useEffect(() => {
+    if (!grabando) return;
+    const id = window.setInterval(() => {
+      const g = grabRef.current;
+      if (!g) return;
+      const t = performance.now() - g.t0;
+      const m = cerrarMuestra(g.pendiente, t);
+      if (m) g.muestras.push(m);
+      g.pendiente = pendienteVacia();
+      setGrabMs(Math.round(t));
+      if (g.muestras.length >= GRABACION_LIMITES.muestras || t >= GRABACION_LIMITES.duracionMsMax) {
+        // Tope alcanzado: se corta sola (defensa en profundidad del JSON).
+        pararGrabacion();
+      }
+    }, 50);
+    return () => window.clearInterval(id);
+  }, [grabando, pararGrabacion]);
+
+  useEffect(() => () => {
+    if (recrearRef.current) cancelAnimationFrame(recrearRef.current.raf);
+  }, []);
+  // -----------------------------------------------------------------------
+
+
   const [selectedRecipes] = useState<
     Array<{ subPrincipleId: string; relevance: number; usageNote?: string }>
   >(
@@ -533,6 +747,9 @@ export function TaskEditor({
         teamAPlayers: teamSizes[0],
         teamBPlayers: teamSizes[1] ?? teamSizes[0],
         jokers,
+        // LA GRABACIÓN (míster 24-12-2026) viaja con la pizarra: se guarda en
+        // Task.animationData y la recrea el tapiz y la ficha de la tarea.
+        grabacion: grabacion ?? undefined,
       }),
     [
       boardFrames,
@@ -544,6 +761,7 @@ export function TaskEditor({
       spaceWidthM,
       teamSizes,
       jokers,
+      grabacion,
     ],
   );
 
@@ -776,6 +994,7 @@ export function TaskEditor({
   };
 
   const addColoredPlayer = (color: BoardJerseyColor) => {
+    if (grabando || recreando) return; // grabando: el conjunto es fijo
     const id = `player-${color}-${Date.now()}`;
     const nextNum = String(
       boardFrames[activeStep].actors.filter((a) => a.kind !== "herramienta").length + 1,
@@ -801,6 +1020,79 @@ export function TaskEditor({
         ],
     );
     setSelectedId(id);
+  };
+
+  // -----------------------------------------------------------------------
+  // HERRAMIENTA FICHAS — IGUAL QUE LA PIZARRA TÁCTICA (míster 24-12-2026:
+  // «se borran y se ponen igual»): tocar una ficha la QUITA; tocar espacio
+  // libre PONE una del color armado. El material (conos, vallas…) queda
+  // protegido, como el portero y el balón en la pizarra física.
+  // -----------------------------------------------------------------------
+  const maxFichasTapiz = 56; // presupuesto del payload (parseAnimacionTablero: 60)
+
+  const ponerFichaEn = (color: BoardJerseyColor, x: number, y: number) => {
+    const frame = boardFrames[activeStep];
+    if (!frame || grabando || recreando) return;
+    if (frame.actors.filter((a) => a.kind !== "herramienta").length >= maxFichasTapiz) return;
+    const id = `player-${color}-${Date.now()}-${Math.floor(Math.random() * 1e4)}`;
+    const nextNum = String(frame.actors.filter((a) => a.kind !== "herramienta").length + 1);
+    const actor: BoardActor = {
+      id,
+      kind: color === "rojo" ? "rival" : color === "amarillo" ? "comodin" : "propio",
+      color,
+      secondaryColor: color === "blanco" ? "negro" : "blanco",
+      pattern: "solid",
+      jerseyNumber: nextNum,
+      label: nextNum,
+      x,
+      y,
+      scale: 1,
+      rotation: 0,
+    };
+    // FÍSICA REAL: colocar una ficha APARTA a las vecinas (dos discos nunca
+    // ocupan el mismo sitio), como al poner un imán en la pizarra física.
+    const corregidos = resolverActores([...frame.actors, actor], id, { x, y });
+    setBoardFrames(
+      (prev) =>
+        prev.map((f) => (f.step !== activeStep ? f : { ...f, actors: corregidos })) as [
+          BoardFrame,
+          BoardFrame,
+        ],
+    );
+    setSelectedId(id);
+  };
+
+  const quitarFicha = (id: string) => {
+    if (grabando || recreando) return;
+    const a = boardFrames[activeStep].actors.find((q) => q.id === id);
+    if (!a || a.kind === "herramienta") return; // el material queda protegido
+    setBoardFrames(
+      (prev) =>
+        prev.map((f) =>
+          f.step !== activeStep ? f : { ...f, actors: f.actors.filter((q) => q.id !== id) },
+        ) as [BoardFrame, BoardFrame],
+    );
+    setSelectedId(null);
+  };
+
+  /** Toque sobre el FONDO del tapiz: en modo Mano deselecciona; con la
+   *  herramienta Fichas PONE una ficha del color armado en ese punto. */
+  const enFondoTapiz = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (recreando) return;
+    if (grabando) {
+      setSelectedId(null);
+      setDragTarget(null);
+      return;
+    }
+    setSelectedId(null);
+    setDragTarget(null);
+    if (modoTapiz !== "fichas") return;
+    const { x, y } = toSvgCoords(e.clientX, e.clientY);
+    ponerFichaEn(
+      colorFichas,
+      Math.min(95, Math.max(5, x)),
+      Math.min(94, Math.max(6, (y / 62) * 100)),
+    );
   };
 
   const updateSelectedActorKit = (
@@ -883,16 +1175,28 @@ export function TaskEditor({
     const pctX = Math.min(95, Math.max(5, svgX));
     const pctY = Math.min(94, Math.max(6, (svgY / 62) * 100));
 
+    // Delta pendiente de la GRABACIÓN (se cierra cada 50 ms por el cortador).
+    const pend = grabando ? grabRef.current?.pendiente : undefined;
+
     setBoardFrames(
       (prev) =>
         prev.map((frame) => {
           if (frame.step !== activeStep) return frame;
 
           if (dragTarget.type === "actor") {
-            return {
-              ...frame,
-              actors: frame.actors.map((a) => (a.id === dragTarget.id ? { ...a, x: pctX, y: pctY } : a)),
-            };
+            // FÍSICA REAL (míster: «las fichas se mueven igual sin
+            // superponerse»): el agarrado manda y los demás SE APARTAN, como
+            // imanes de verdad — y lo empujado también queda grabado.
+            const corregidos = resolverActores(frame.actors, dragTarget.id, { x: pctX, y: pctY });
+            if (pend) {
+              for (const a of corregidos) {
+                const antes = frame.actors.find((q) => q.id === a.id);
+                if (antes && (antes.x !== a.x || antes.y !== a.y)) {
+                  apuntarFicha(pend, a.id, a.x, a.y);
+                }
+              }
+            }
+            return { ...frame, actors: corregidos };
           }
           if (dragTarget.type === "actor-scale") {
             const delta = (svgX - dragTarget.startX + (dragTarget.startY - svgY)) * 0.06;
@@ -915,6 +1219,7 @@ export function TaskEditor({
           }
 
           if (dragTarget.type === "shape") {
+            if (pend) apuntarDibujo(pend, dragTarget.id, pctX, pctY);
             return {
               ...frame,
               shapes: frame.shapes.map((s) => (s.id === dragTarget.id ? { ...s, x: pctX, y: pctY } : s)),
@@ -950,6 +1255,7 @@ export function TaskEditor({
                 if (s.id !== dragTarget.id) return s;
                 const cy = (s.y / 100) * 62;
                 const deg = (Math.atan2(svgY - cy, svgX - s.x) * 180) / Math.PI + 90;
+                if (pend) apuntarDibujo(pend, s.id, s.x, s.y, Math.round(deg));
                 return { ...s, rotation: Math.round(deg) };
               }),
             };
@@ -962,26 +1268,32 @@ export function TaskEditor({
             dragTarget.lastY = pctY;
             return {
               ...frame,
-              arrows: frame.arrows.map((ar) =>
-                ar.id === dragTarget.id
-                  ? {
-                      ...ar,
-                      x1: Math.min(96, Math.max(4, ar.x1 + dxPct)),
-                      y1: Math.min(96, Math.max(4, ar.y1 + dyPct)),
-                      x2: Math.min(96, Math.max(4, ar.x2 + dxPct)),
-                      y2: Math.min(96, Math.max(4, ar.y2 + dyPct)),
-                    }
-                  : ar,
-              ),
+              arrows: frame.arrows.map((ar) => {
+                if (ar.id !== dragTarget.id) return ar;
+                const nx1 = Math.min(96, Math.max(4, ar.x1 + dxPct));
+                const ny1 = Math.min(96, Math.max(4, ar.y1 + dyPct));
+                const nx2 = Math.min(96, Math.max(4, ar.x2 + dxPct));
+                const ny2 = Math.min(96, Math.max(4, ar.y2 + dyPct));
+                if (pend) apuntarFlecha(pend, ar.id, nx1, ny1, nx2, ny2);
+                return { ...ar, x1: nx1, y1: ny1, x2: nx2, y2: ny2 };
+              }),
             };
           }
           if (dragTarget.type === "arrow-start") {
+            if (pend) {
+              const ar = frame.arrows.find((q) => q.id === dragTarget.id);
+              if (ar) apuntarFlecha(pend, ar.id, pctX, pctY, ar.x2, ar.y2);
+            }
             return {
               ...frame,
               arrows: frame.arrows.map((ar) => (ar.id === dragTarget.id ? { ...ar, x1: pctX, y1: pctY } : ar)),
             };
           }
           if (dragTarget.type === "arrow-end") {
+            if (pend) {
+              const ar = frame.arrows.find((q) => q.id === dragTarget.id);
+              if (ar) apuntarFlecha(pend, ar.id, ar.x1, ar.y1, pctX, pctY);
+            }
             return {
               ...frame,
               arrows: frame.arrows.map((ar) => (ar.id === dragTarget.id ? { ...ar, x2: pctX, y2: pctY } : ar)),
@@ -1127,7 +1439,17 @@ export function TaskEditor({
     });
   }
 
-  const currentFrame = boardFrames[activeStep];
+  // El fotograma VISIBLE del tapiz: mientras se RECREA la grabación, las
+  // posiciones vienen de la recreación (misma fichas, otras coordenadas).
+  const currentFrame =
+    recreando && frameRecreado
+      ? {
+          ...boardFrames[activeStep],
+          actors: frameRecreado.actors,
+          shapes: frameRecreado.shapes,
+          arrows: frameRecreado.arrows,
+        }
+      : boardFrames[activeStep];
   const selectedActor = currentFrame.actors.find((a) => a.id === selectedId) ?? null;
   const selectedPlayerActor = selectedActor && selectedActor.kind !== "herramienta" ? selectedActor : null;
   const selectedShape = currentFrame.shapes.find((s) => s.id === selectedId) ?? null;
@@ -2025,20 +2347,60 @@ export function TaskEditor({
                 )}
 
                 {drawingOpen && (
-                  <div className="flex-1 min-h-[360px] flex rounded-xl border-2 border-[#1c2b36] bg-[#00a600] overflow-hidden">
+                  <div
+                    className="relative flex-1 min-h-[360px] flex flex-col rounded-[20px] p-[10px] overflow-hidden"
+                    style={{
+                      // MARCO DE ALUMINIO — el mismo de la pizarra táctica física
+                      background: ALUMINIO,
+                      boxShadow:
+                        "0 24px 48px -20px rgba(15,23,42,0.55), 0 4px 10px rgba(15,23,42,0.18)",
+                    }}
+                  >
+                    {/* Cápsula REC sobre el tapiz: mientras se graba se ve lo
+                        que dura, como en una cámara — la jugada se cuenta sola. */}
+                    {grabando && (
+                      <span
+                        data-testid="tapiz-rec-capsula"
+                        className="absolute right-4 top-4 z-30 inline-flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1 text-[11px] font-black text-white shadow-lg"
+                      >
+                        <span className="h-2 w-2 animate-pulse rounded-full bg-white" />
+                        REC · {(grabMs / 1000).toFixed(1)}s
+                      </span>
+                    )}
+                    {recreando && (
+                      <span
+                        data-testid="tapiz-recreando-capsula"
+                        className="absolute right-4 top-4 z-30 inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-2.5 py-1 text-[11px] font-black text-white shadow-lg"
+                      >
+                        <Play className="h-3 w-3" aria-hidden />
+                        Recreando la jugada
+                      </span>
+                    )}
+                    <div
+                      className="flex min-h-0 flex-1 rounded-[10px] overflow-hidden"
+                      style={{
+                        // SUPERFICIE VERDE — la misma que la pizarra física
+                        background: FONDO_VERDE,
+                        boxShadow:
+                          "inset 0 2px 16px rgba(0,0,0,0.30), inset 0 0 0 1px rgba(0,0,0,0.22)",
+                      }}
+                    >
                     <svg
                       ref={boardSvgRef}
                       viewBox="0 0 100 62"
                       preserveAspectRatio="xMidYMid meet"
-                      onPointerDown={() => {
-                        setSelectedId(null);
-                        setDragTarget(null);
-                      }}
+                      onPointerDown={enFondoTapiz}
                       onPointerMove={handlePointerMoveBoard}
                       onPointerUp={() => setDragTarget(null)}
                       onPointerLeave={() => setDragTarget(null)}
                       onWheel={handleWheelBoard}
-                      className="w-full h-full touch-none select-none cursor-grab active:cursor-grabbing"
+                      className={`w-full h-full touch-none select-none ${
+                        recreando
+                          ? ""
+                          : modoTapiz === "fichas"
+                            ? "cursor-pointer"
+                            : "cursor-grab active:cursor-grabbing"
+                      }`}
                       aria-label="Tapiz interactivo de realización de la tarea"
                     >
                       <defs>
@@ -2270,12 +2632,25 @@ export function TaskEditor({
                           <g key={actor.id}>
                             <g
                               onPointerDown={(e) => {
+                                if (recreando) return;
                                 e.stopPropagation();
+                                // Herramienta Fichas (como la pizarra táctica):
+                                // tocar una ficha la QUITA — el material queda
+                                // protegido y grabando no se quita nada.
+                                if (modoTapiz === "fichas" && !grabando) {
+                                  quitarFicha(actor.id);
+                                  return;
+                                }
                                 setSelectedId(actor.id);
                                 setDragTarget({ type: "actor", id: actor.id });
                               }}
                             >
-                              <ActorGlyph actor={actor} cy={cy} isSelected={isSel} />
+                              <ActorGlyph
+                                actor={actor}
+                                cy={cy}
+                                isSelected={isSel}
+                                levita={dragTarget?.type === "actor" && dragTarget.id === actor.id}
+                              />
                             </g>
                             {isSel && (
                               <>
@@ -2315,6 +2690,166 @@ export function TaskEditor({
                         );
                       })}
                     </svg>
+                    </div>
+
+                    {/* LÍNEA ÚNICA DE HERRAMIENTAS — la bandeja de aluminio de la
+                        pizarra táctica: Mano + Fichas (con el color armado) y, a
+                        la derecha, GRABAR/RECREAR (la animación se hace moviendo). */}
+                    <div
+                      data-testid="tapiz-banda-herramientas"
+                      className="mt-2 flex flex-none items-center gap-x-1.5 overflow-x-auto rounded-[12px] px-2 py-1.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                      style={{
+                        background: BANDEJA,
+                        boxShadow:
+                          "inset 0 1px 3px rgba(0,0,0,0.35), inset 0 -1px 0 rgba(255,255,255,0.55)",
+                      }}
+                    >
+                      {/* Mano — modo mover (por defecto) */}
+                      <button
+                        type="button"
+                        onClick={() => setModoTapiz("mano")}
+                        title="Mano — mover fichas (se apartan sin superponerse, como imanes)"
+                        className={`relative flex h-9 shrink-0 items-center justify-center rounded-xl transition-all duration-150 ${
+                          modoTapiz === "mano"
+                            ? "-translate-y-1 bg-white/75 shadow-md ring-2 ring-slate-500/50"
+                            : "hover:bg-white/40"
+                        }`}
+                      >
+                        <Hand className="h-4 w-4 text-slate-700" />
+                        <span className="text-[8px] font-black uppercase leading-none tracking-wide text-slate-600">
+                          Mano
+                        </span>
+                      </button>
+
+                      <span className="h-6 w-px shrink-0 bg-black/15" aria-hidden />
+
+                      {/* Fichas — tocar una ficha la QUITA · tocar espacio libre PONE */}
+                      <button
+                        type="button"
+                        onClick={() => setModoTapiz(modoTapiz === "fichas" ? "mano" : "fichas")}
+                        disabled={grabando}
+                        title="Fichas — tocar una ficha la quita · tocar espacio libre pone una del color armado"
+                        className={`relative flex h-9 shrink-0 items-center justify-center rounded-xl transition-all duration-150 disabled:opacity-40 ${
+                          modoTapiz === "fichas"
+                            ? "-translate-y-1 bg-white/75 shadow-md ring-2 ring-slate-500/50"
+                            : "hover:bg-white/40"
+                        }`}
+                      >
+                        <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden>
+                          <circle cx="8.2" cy="14" r="4.8" fill={KIT_PALETTE.rojo.hex} stroke="rgba(0,0,0,0.35)" strokeWidth="1.1" />
+                          <circle cx="15.8" cy="10" r="4.8" fill={KIT_PALETTE.azul.hex} stroke="rgba(0,0,0,0.35)" strokeWidth="1.1" />
+                        </svg>
+                        <span className="text-[8px] font-black uppercase leading-none tracking-wide text-slate-600">
+                          Fichas
+                        </span>
+                      </button>
+
+                      {/* Chips del color armado (como los rojo/azul de la física) */}
+                      {modoTapiz === "fichas" && (
+                        <span className="flex shrink-0 items-center gap-1 px-0.5">
+                          {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as BoardJerseyColor[]).map(
+                            (col) => (
+                              <button
+                                key={col}
+                                type="button"
+                                onClick={() => setColorFichas(col)}
+                                title={
+                                  colorFichas === col
+                                    ? `Armadas: fichas ${KIT_PALETTE[col].label} — toca la pizarra para ponerlas`
+                                    : `Armar fichas ${KIT_PALETTE[col].label}`
+                                }
+                                className={`h-4 w-4 rounded-full transition-all ${
+                                  colorFichas === col
+                                    ? "scale-110 ring-2 ring-slate-600 ring-offset-1"
+                                    : "opacity-60 hover:opacity-100"
+                                }`}
+                                style={{
+                                  background: KIT_PALETTE[col].hex,
+                                  border: "1.5px solid rgba(0,0,0,0.30)",
+                                  boxShadow: "0 2px 3px rgba(0,0,0,0.30)",
+                                }}
+                              />
+                            ),
+                          )}
+                        </span>
+                      )}
+
+                      <span className="min-w-[6px] flex-1" aria-hidden />
+
+                      {/* GRABAR / PARAR / RECREAR — la animación se hace MOVIENDO */}
+                      {grabando ? (
+                        <button
+                          type="button"
+                          onClick={pararGrabacion}
+                          data-testid="btn-parar-grabacion"
+                          title="Parar la grabación — la jugada queda grabada"
+                          className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-red-600 px-3 text-xs font-black text-white shadow-md transition hover:bg-red-500"
+                        >
+                          <span className="h-2 w-2 animate-pulse rounded-full bg-white" aria-hidden />
+                          <span className="font-mono tabular-nums">{(grabMs / 1000).toFixed(1)}s</span>
+                          <Square className="h-3.5 w-3.5" aria-hidden />
+                          Parar
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={iniciarGrabacion}
+                          disabled={recreando}
+                          data-testid="btn-grabar-tapiz"
+                          title="GRABAR la jugada: muévelo todo con la mano y la animación queda hecha"
+                          className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-red-300 bg-white px-3 text-xs font-black text-red-600 shadow-sm transition hover:bg-red-50 disabled:opacity-40"
+                        >
+                          <span className="h-2.5 w-2.5 rounded-full bg-red-600" aria-hidden />
+                          Grabar
+                        </button>
+                      )}
+
+                      {grabacion && !grabando && (
+                        <>
+                          {recreando ? (
+                            <button
+                              type="button"
+                              onClick={pararRecreacion}
+                              data-testid="btn-parar-recreacion"
+                              title="Parar la recreación"
+                              className="flex h-9 shrink-0 items-center gap-1 rounded-xl bg-brand-600 px-3 text-xs font-black text-white shadow-md transition hover:bg-brand"
+                            >
+                              <Square className="h-3.5 w-3.5" aria-hidden />
+                              Parar
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={recrearGrabacion}
+                              data-testid="btn-recrear-grabacion"
+                              title="RECREAR la jugada grabada: se repite el movimiento tal cual se hizo"
+                              className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-brand-600 px-3 text-xs font-black text-white shadow-md transition hover:bg-brand"
+                            >
+                              <Play className="h-3.5 w-3.5" aria-hidden />
+                              Recrear
+                            </button>
+                          )}
+                          <span
+                            data-testid="tapiz-grabacion-duracion"
+                            className="shrink-0 rounded-lg bg-white/70 px-1.5 py-1 text-[10px] font-black tabular-nums text-slate-600 ring-1 ring-slate-400/60"
+                            title="Duración de la jugada grabada"
+                          >
+                            {(grabacion.duracionMs / 1000).toFixed(1)}s
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              pararRecreacion();
+                              setGrabacion(null);
+                            }}
+                            title="Tirar la grabación (las dos fases siguen ahí)"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-600 transition hover:bg-black/10 active:bg-black/20"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden />
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>

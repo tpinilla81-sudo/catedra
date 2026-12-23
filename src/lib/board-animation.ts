@@ -73,6 +73,11 @@ export interface BoardAnimationPayload {
   equipment: string[];
   equipmentCounts: Record<string, number>;
   frames: [BoardFrame, BoardFrame];
+  /** LA GRABACIÓN (míster 24-12-2026: «para hacer la animación lo que vamos
+   *  hacer es grabarla moviendo y así se recrea») — la jugada grabada en vivo
+   *  sobre el tapiz, que RECREA el movimiento de las fichas tal cual se hizo.
+   *  Opcional: las tareas antiguas siguen animándose por sus dos fases. */
+  grabacion?: import("./board-grabacion").GrabacionBoard;
 }
 
 export function normalizeBoardStrokeWidth(width?: number): number {
@@ -139,6 +144,9 @@ export function compileBoardAnimation(params: {
   teamAPlayers: number;
   teamBPlayers: number;
   jokers: number | "libre";
+  /** La grabación en vivo del tapiz (opcional): viaja tal cual al payload.
+   *  La validación de verdad la hace parseGrabacion al guardar. */
+  grabacion?: import("./board-grabacion").GrabacionBoard;
 }): BoardAnimationPayload {
   const hasContent = hasBoardFrameContent(params.frames);
   const dims = {
@@ -191,6 +199,7 @@ export function compileBoardAnimation(params: {
     equipment: params.equipment,
     equipmentCounts: params.equipmentCounts,
     frames: normalizedFrames,
+    ...(params.grabacion ? { grabacion: params.grabacion } : {}),
   };
 }
 
