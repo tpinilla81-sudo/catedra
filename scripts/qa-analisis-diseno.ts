@@ -43,7 +43,10 @@
 //      listado con su botón «Análisis» (deep-link al tablón del partido) y
 //      su botón verde «Estadísticas» (cae en el módulo ESTADÍSTICAS del
 //      mismo partido); «Pizarra en directo» y «Directo» siguen FUERA del
-//      listado; el menú lateral SIN «Análisis» y SIN «Estadísticas».
+//      listado; el menú lateral SIN «Análisis» y CON «Estadísticas» vuelta
+//      (míster 23-12-2026: «estadísticas como antes, con todo igual, mapa de
+//      calor… etc, NO QUITES NADA» — la página /dashboard/estadisticas
+//      COMPLETA: KPIs + pizarra + paneles de siempre).
 // Ejecutar:  bun scripts/qa-analisis-diseno.ts
 // ============================================================================
 import { readFileSync } from "node:fs";
@@ -71,6 +74,7 @@ const partidos = leer("src/app/dashboard/matches/page.tsx");
 const panel = leer("src/components/match/suite-master-panel.tsx");
 const modulos = leer("src/components/match/suite-modules.tsx");
 const estadisticas = leer("src/components/match/analisis-estadisticas.tsx");
+const paginaEst = leer("src/app/dashboard/estadisticas/page.tsx");
 const shell = leer("src/components/dashboard/app-shell.tsx");
 const motor = leer("src/lib/suite-live.ts");
 const cap = leer("src/lib/suite-players.ts");
@@ -532,16 +536,32 @@ ok(tablero.includes("notifySuiteLiveRowsChanged()"), "tablón: el cauce avisa a 
 ok(panel.includes("onSuiteLiveRowsChanged"), "panel: la libreta se refresca en vivo cuando otra vista registra");
 
 // MOCK TACHADO: fuera del menú lateral; el Análisis SOLO al lado de Partidos.
-// Y «estadísticas dentro» (23-12-2026): la imagen del míster manda el menú
-// sin «Estadísticas» — las estadísticas viven en el botón de cada tarjeta.
+// Y «estadísticas como antes, con todo igual, NO QUITES NADA» (23-12-2026):
+// «Estadísticas» VUELVE al menú lateral (detrás de Partidos, BarChart3) y la
+// estadística del partido TAMBIÉN vive en el botón verde de cada tarjeta.
+// La página /dashboard/estadisticas vuelve a estar COMPLETA: KPIs + pizarra
+// (heat map, gráficos) + reparto de goles/eventing/racha + plantilla semáforos.
 ok(!shell.includes('label: "Análisis"'), "mock tachado: «Análisis» ya NO está en el menú lateral");
 ok(!shell.includes('/dashboard/analisis-cualitativo", label'), "mock tachado: la entrada al cualitativo fuera del NAV_ITEMS");
-ok(!shell.includes('label: "Estadísticas"'), "estadísticas dentro: «Estadísticas» ya NO está en el menú lateral");
-ok(!shell.includes('href: "/dashboard/estadisticas"'), "estadísticas dentro: sin entrada al NAV_ITEMS (la página sigue por URL)");
-ok(shell.includes('label: "Plantilla"') && shell.includes('label: "Calendario"') && shell.includes('label: "Tareas"') && shell.includes('label: "Pizarra Táctica"') && shell.includes('label: "Partidos"'), "menú lateral como el mock: Plantilla, Calendario, Tareas, Pizarra Táctica y Partidos");
+ok(shell.includes('label: "Estadísticas"'), "como antes: «Estadísticas» VUELVE al menú lateral");
+ok(shell.includes('{ key: "estadisticas", href: "/dashboard/estadisticas", label: "Estadísticas", icon: BarChart3 }'), "como antes: entrada con BarChart3 detrás de Partidos, EXACTA a la de siempre");
+ok(shell.includes('label: "Plantilla"') && shell.includes('label: "Calendario"') && shell.includes('label: "Tareas"') && shell.includes('label: "Pizarra Táctica"') && shell.includes('label: "Partidos"') && shell.includes('label: "Estadísticas"'), "menú lateral completo: Plantilla, Calendario, Tareas, Pizarra Táctica, Partidos y Estadísticas");
 ok(shell.includes("ESTADÍSTICAS DENTRO"), "estadísticas dentro: la decisión del míster queda documentada en el shell");
 ok(shell.includes("QUITAR DEL MENÚ LATERAL ANÁLISIS"), "menú lateral: la decisión del míster queda documentada en el shell");
+ok(shell.includes("NO QUITES NADA"), "estadísticas como antes: la corrección del míster queda documentada en el shell");
 ok(partidos.includes('href="/dashboard/matches?tab=analisis"'), "Análisis SOLO al lado de Partidos: pestaña dentro de la sección");
+
+// ESTADÍSTICAS COMO ANTES: la página completa, NADA fuera.
+ok(paginaEst.includes("Balance (V-E-D)"), "estadísticas como antes: KPI Balance (V-E-D) en la página");
+ok(paginaEst.includes("Goles (GF - GC)"), "estadísticas como antes: KPI Goles (GF - GC) en la página");
+ok(paginaEst.includes("Ejecución / Carga"), "estadísticas como antes: KPI Ejecución / Carga en la página");
+ok(paginaEst.includes("Pulso vestuario"), "estadísticas como antes: KPI Pulso vestuario en la página");
+ok(paginaEst.includes("Reparto de goles, eventing y racha"), "estadísticas como antes: panel Reparto de goles, eventing y racha");
+ok(paginaEst.includes("Plantilla activa"), "estadísticas como antes: panel Plantilla activa con semáforos");
+ok(paginaEst.includes("<EstadisticaBoard"), "estadísticas como antes: la pizarra de registro (heat map, gráficos) SIGUE en la página");
+ok(paginaEst.includes("teamPulse.findFirst"), "estadísticas como antes: la query del pulso del vestuario vuelve");
+ok(paginaEst.includes('status: { in: ["PLAYED", "ANALYZED"] }'), "estadísticas como antes: partidos jugados/analizados para los KPIs");
+ok(paginaEst.includes("const [matches, pulse, players, boardMatchesRaw] = await Promise.all(["), "estadísticas como antes: la Promise.all completa SIN la línea corrupta de la subida a mano");
 
 // ─────────────── RESUMEN ───────────────
 console.log("\n════════════════════════════════════════");

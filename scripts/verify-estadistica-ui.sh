@@ -11,9 +11,10 @@
 #   Zona 4 - Jugador 5» y «Pérdidas - Error decisión - Zona 6 - Jugador 8»
 #   EXACTOS al mock
 # · ZONAS del campo: 12 CUADRADOS IGUALES (campo 3:4, petición del míster)
-# · la página queda SOLO con la pizarra: sin KPIs del encabezado (balance/
-#   goles/ejecución/pulso vestuario) ni paneles antiguos (reparto de goles/
-#   eventing/racha y plantilla), petición del míster
+# · la página COMPLETA como antes (míster 23-12-2026: «estadísticas como
+#   antes, con todo igual, mapa de calor… etc, NO QUITES NADA»): KPIs del
+#   encabezado (balance/goles/ejecución/pulso vestuario) + paneles de abajo
+#   (reparto de goles/eventing/racha y plantilla con semáforos) + pizarra
 # · HEAT MAP: matices de color por zona sobre el registro filtrado (solo lectura)
 # · GRÁFICOS: paneles recharts del registro filtrado
 # · filtros compartidos (tipo de acción + A/R) · ✕ por fila · auto-limpieza BD
@@ -66,14 +67,18 @@ pick_partido() {
 LINEA_CON() { ev "(()=>{const ls=Array.from(document.querySelectorAll('[data-testid^=estadistica-linea-]'));return ls.some(l=>l.textContent.toLowerCase().includes('$1'))})()"; }
 
 # ---------- partido efímero de la batería (se borra al final, cascada) ----------
+# El partido se crea en el EQUIPO QUE VE EL MÍSTER (lastTeamId de la demo),
+# no en el primero por createdAt — si no, el selector de la página nunca lo
+# mostraría cuando hay varias siembras en la BD local.
 export DATABASE_URL="$DBURL"; node -e "
 const{PrismaClient}=require('@prisma/client');const p=new PrismaClient();
 (async()=>{
-  const team=await p.team.findFirst({orderBy:{createdAt:'asc'}});
+  const coach=await p.user.findUnique({where:{email:'mister@cfmetodo.es'}});
+  const team=(coach&&coach.lastTeamId)?await p.team.findUnique({where:{id:coach.lastTeamId}}):await p.team.findFirst({orderBy:{createdAt:'asc'}});
   if(!team){console.log('NOTEAM');process.exit(1);}
   await p.match.deleteMany({where:{opponent:'$RIVAL'}});
   await p.match.create({data:{clubId:team.clubId,teamId:team.id,opponent:'$RIVAL',isHome:true,kickoffAt:new Date(),status:'SCHEDULED'}});
-  console.log('OK');
+  console.log('OK equipo:',team.name);
   await p.\$disconnect();
 })().catch(e=>{console.error(e.message);process.exit(1)})" >/dev/null 2>&1 || true
 
@@ -112,7 +117,7 @@ check "los 17 botones de acción/complemento presentes" "$(ev "(()=>{const c=['D
 check "GOLES encabeza los grises (el otro extremo de donde estaba)" "$(ev "(()=>{const col=document.querySelector('[data-testid=estadistica-col-acciones]');if(!col)return false;const b=col.querySelectorAll('button')[0];return !!b&&b.getAttribute('data-testid')==='estadistica-accion-GOLES'})()")"
 check "errores ejecución/decisión en BLANCO (sin gris)" "$(ev "(()=>{const e=document.querySelector('[data-testid=estadistica-comp-ERROR_EJECUCION]');const d=document.querySelector('[data-testid=estadistica-comp-ERROR_DECISION]');if(!e||!d)return false;return getComputedStyle(e).backgroundColor==='rgb(255, 255, 255)'&&getComputedStyle(d).backgroundColor==='rgb(255, 255, 255)'})()")"
 check "las 12 zonas del campo son cuadrados IGUALES" "$(ev "(()=>{const zs=Array.from(document.querySelectorAll('[data-testid=estadistica-pitch] [data-testid^=estadistica-zona-]'));if(zs.length!==12)return false;const r0=zs[0].getBoundingClientRect();return zs.every(z=>{const r=z.getBoundingClientRect();return Math.abs(r.width-r0.width)<1.5&&Math.abs(r.height-r0.height)<1.5&&Math.abs(r.width-r.height)<2})})()")"
-check "la página queda SOLO con la pizarra (sin KPIs ni paneles antiguos)" "$(ev "(()=>{const t=document.body.textContent||'';return !t.includes('Balance (V-E-D)')&&!t.includes('Reparto de goles')&&!t.includes('Plantilla activa')&&!t.includes('Pulso vestuario')&&!t.includes('Ejecución / Carga')})()")"
+check "la página COMPLETA como antes (KPIs + pizarra + paneles, NADA fuera)" "$(ev "(()=>{const t=document.body.textContent||'';return t.includes('Balance (V-E-D)')&&t.includes('Goles (GF - GC)')&&t.includes('Reparto de goles')&&t.includes('Plantilla activa')&&t.includes('Pulso vestuario')&&t.includes('Ejecución / Carga')})()")"
 check "8 tramos de partido (0 A 15 … DESCUENTO 2)" "$(ev "(()=>{const c=['0-15','16-30','31-45','46-60','61-75','76-90','D1','D2'];return c.every(x=>!!document.querySelector('[data-testid=estadistica-periodo-'+x+']'))})()")"
 check "registro vacío al empezar" "$([ "$(lineas)" = "0" ] && echo 1)"
 

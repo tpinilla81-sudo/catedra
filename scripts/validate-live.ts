@@ -459,8 +459,8 @@ if (coachSession2) {
       matchesPage.text.includes(`/dashboard/matches?tab=analisis&amp;g=${analyzedMatch.id}&amp;m=estadisticas`),
   );
   check(
-    "matches: el menú lateral ya NO enlaza /dashboard/estadisticas (estadísticas dentro)",
-    !matchesPage.text.includes('href="/dashboard/estadisticas"'),
+    "matches: el menú lateral vuelve a enlazar /dashboard/estadisticas (como antes, no quites nada)",
+    matchesPage.text.includes('href="/dashboard/estadisticas"'),
   );
   check("matches: el enlace canónico a la ingesta sigue intacto", matchesPage.text.includes(`/dashboard/match?g=${testMatch.id}`));
 
