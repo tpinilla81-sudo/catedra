@@ -472,23 +472,23 @@ export function SpatialEventWhiteboard({
 
   return (
     <section
-      className="rounded-3xl border border-[#1c3a26] bg-[#0f2317] p-4"
+      className="rounded-3xl border border-cream-border bg-white p-4"
       aria-label="Pizarra espacial causa a efecto"
       data-testid="spatial-board"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h4 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-[#a9bca9]">
+        <h4 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-[#5d7263]">
           <span aria-hidden>⚽</span> Pizarra espacial · causa → efecto
           {events.length > 0 && (
-            <span className="rounded-full border border-[#2a4a34] px-2 py-0.5 text-[10px] font-bold text-[#dfe9d8]">
+            <span className="rounded-full border border-cream-border-strong px-2 py-0.5 text-[10px] font-bold text-peel">
               {events.length}
             </span>
           )}
         </h4>
-        <span className="flex items-center gap-2 text-[10px] text-[#6d8070]">
+        <span className="flex items-center gap-2 text-[10px] text-[#8a9a8d]">
           {localVideo && (
             <span
-              className="max-w-[170px] truncate rounded-full border border-brand-500/30 bg-brand-500/10 px-2 py-0.5 font-mono text-brand-400"
+              className="max-w-[170px] truncate rounded-full border border-brand-500/30 bg-brand-500/10 px-2 py-0.5 font-mono text-brand-600"
               data-testid="local-video-name"
               title={localVideo.name}
             >
@@ -496,17 +496,17 @@ export function SpatialEventWhiteboard({
             </span>
           )}
           {effectiveVideo ? (
-            <span className="rounded-full border border-brand-500/30 bg-brand-500/10 px-2 py-0.5 font-mono text-brand-400">
+            <span className="rounded-full border border-brand-500/30 bg-brand-500/10 px-2 py-0.5 font-mono text-brand-600">
               vídeo T: {videoTime.toFixed(1)}s
             </span>
           ) : (
-            <span className="rounded-full border border-[#2a4a34] px-2 py-0.5 font-mono">
+            <span className="rounded-full border border-cream-border-strong px-2 py-0.5 font-mono">
               pizarra pura · {formatClock(elapsedSeconds)}
             </span>
           )}
           <button
             onClick={onPickLocalVideo}
-            className="rounded-full border border-[#2a4a34] bg-[#0f2317] px-2.5 py-1 font-bold text-[#dfe9d8] transition hover:border-brand-500 hover:bg-[#1c3a26]"
+            className="rounded-full border border-cream-border-strong bg-white px-2.5 py-1 font-bold text-peel transition hover:border-brand-500 hover:bg-cream-dark"
             aria-label="Cargar vídeo MP4 desde el ordenador"
             data-testid="btn-local-video-board"
           >
@@ -517,7 +517,7 @@ export function SpatialEventWhiteboard({
 
       {/* ---------- 🎙️ Modo voz en directo (manos libres) ---------- */}
       <div
-        className="mb-3 rounded-xl border border-[#1c3a26] bg-[#0a1a10] p-2.5"
+        className="mb-3 rounded-xl border border-cream-border bg-cream p-2.5"
         data-testid="voice-panel"
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -527,25 +527,25 @@ export function SpatialEventWhiteboard({
               className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
                 listening
                   ? "animate-pulse bg-red-600 text-white hover:bg-red-500"
-                  : "bg-[#1c3a26] text-[#dfe9d8] hover:bg-[#2a4a34]"
+                  : "bg-cream-dark text-peel hover:bg-cream-border-strong"
               }`}
               data-testid="voice-toggle"
             >
               {listening ? "⏹️ Parar voz" : "🎙️ Hablar"}
             </button>
           ) : (
-            <span className="text-[11px] text-[#6d8070]">
+            <span className="text-[11px] text-[#8a9a8d]">
               🎙️ Voz no disponible en este navegador — usa Chrome o Safari actualizado.
             </span>
           )}
           {listening && (
-            <span className="flex items-center gap-1.5 text-[11px] text-[#a9bca9]">
+            <span className="flex items-center gap-1.5 text-[11px] text-[#5d7263]">
               <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" aria-hidden />
               Escuchando en español…
             </span>
           )}
           {voiceMsg && (
-            <span className="text-[11px] text-[#dfe9d8]" data-testid="voice-msg">
+            <span className="text-[11px] text-peel" data-testid="voice-msg">
               {voiceMsg}
             </span>
           )}
@@ -553,14 +553,14 @@ export function SpatialEventWhiteboard({
 
         {(interim || pendingVoice) && (
           <div className="mt-2 space-y-2">
-            {interim && <p className="px-1 text-[11px] italic text-[#6d8070]">«{interim}»</p>}
+            {interim && <p className="px-1 text-[11px] italic text-[#8a9a8d]">«{interim}»</p>}
             {pendingVoice && (
               <div className="flex flex-wrap gap-1.5" data-testid="voice-chips">
                 {VOICE_ZONE_CHIPS.map((z) => (
                   <button
                     key={z.label}
                     onClick={() => void handleChipZone(z)}
-                    className="rounded-full border border-[#2a4a34] bg-[#0f2317] px-2.5 py-1 text-[11px] font-semibold text-[#dfe9d8] transition hover:border-brand-500"
+                    className="rounded-full border border-cream-border-strong bg-white px-2.5 py-1 text-[11px] font-semibold text-peel transition hover:border-brand-500"
                     data-testid={`voice-chip-${z.label.replace(/\s+/g, "-")}`}
                   >
                     {z.label}
@@ -571,7 +571,7 @@ export function SpatialEventWhiteboard({
                     setPendingVoice(null);
                     setVoiceMsg("Cancelado.");
                   }}
-                  className="rounded-full bg-[#1c3a26] px-2.5 py-1 text-[11px] text-[#8aa28d] transition hover:bg-[#2a4a34]"
+                  className="rounded-full bg-cream-dark px-2.5 py-1 text-[11px] text-[#6c8070] transition hover:bg-cream-border-strong"
                 >
                   Descartar
                 </button>
@@ -581,11 +581,11 @@ export function SpatialEventWhiteboard({
         )}
 
         <details className="mt-1.5">
-          <summary className="cursor-pointer px-1 text-[10px] uppercase tracking-wider text-[#6d8070]">
+          <summary className="cursor-pointer px-1 text-[10px] uppercase tracking-wider text-[#8a9a8d]">
             Comandos de voz
           </summary>
-          <p className="mt-1 px-1 text-[11px] leading-relaxed text-[#8aa28d]">
-            La voz <strong className="text-[#a9bca9]">solo</strong> reconoce los 3 eventos de la
+          <p className="mt-1 px-1 text-[11px] leading-relaxed text-[#6c8070]">
+            La voz <strong className="text-[#5d7263]">solo</strong> reconoce los 3 eventos de la
             botonera: 🎯 disparo rival · ⚡ transición/contra · 🛡️ balón recuperado — más las zonas
             («banda derecha», «medio campo», «área rival»…). Ej.: «recuperamos banda derecha». Si
             falta la zona, elige el chip.
@@ -596,7 +596,7 @@ export function SpatialEventWhiteboard({
       <div className="grid gap-4 lg:grid-cols-2">
         {/* ---------- Vídeo sincronizado (si la sesión lo tiene) ---------- */}
         <div className="flex flex-col gap-2">
-          <div className="relative aspect-video overflow-hidden rounded-xl border border-[#1c3a26] bg-black">
+          <div className="relative aspect-video overflow-hidden rounded-xl border border-cream-border bg-black">
             {effectiveVideo?.kind === "direct" ? (
               <video
                 ref={videoRef}
@@ -619,7 +619,7 @@ export function SpatialEventWhiteboard({
                 />
               </div>
             ) : (
-              <div className="flex h-full flex-col items-center justify-center gap-2.5 px-6 text-center text-xs text-[#6d8070]">
+              <div className="flex h-full flex-col items-center justify-center gap-2.5 px-6 text-center text-xs text-[#8a9a8d]">
                 <span className="text-2xl" aria-hidden>📺</span>
                 <p>
                   Ningún vídeo cargado — pizarra pura: los vectores se sellan con
@@ -627,7 +627,7 @@ export function SpatialEventWhiteboard({
                 </p>
                 <button
                   onClick={onPickLocalVideo}
-                  className="rounded-full bg-brand-600 px-3 py-1.5 text-[11px] font-bold text-[#0a1a10] transition hover:bg-brand-500"
+                  className="rounded-full bg-brand-600 px-3 py-1.5 text-[11px] font-bold text-[#4a2f04] transition hover:bg-brand-500"
                   aria-label="Cargar vídeo MP4 desde el ordenador"
                   data-testid="btn-local-video-empty"
                 >
@@ -639,14 +639,14 @@ export function SpatialEventWhiteboard({
 
           {/* ---------- Registros con auto-clip ---------- */}
           <div
-            className="max-h-56 space-y-2 overflow-y-auto rounded-xl border border-[#1c3a26] bg-[#0a1a10] p-2.5"
+            className="max-h-56 space-y-2 overflow-y-auto rounded-xl border border-cream-border bg-cream p-2.5"
             data-testid="spatial-list"
           >
-            <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#6d8070]">
+            <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#8a9a8d]">
               Registros (causa → efecto)
             </span>
             {events.length === 0 ? (
-              <p className="text-xs italic text-[#6d8070]">
+              <p className="text-xs italic text-[#8a9a8d]">
                 Pulsa y arrastra sobre la pizarra para registrar el primer vector.
               </p>
             ) : (
@@ -655,15 +655,15 @@ export function SpatialEventWhiteboard({
                 return (
                   <div
                     key={ev.id}
-                    className="flex items-center justify-between rounded-lg border border-[#1c3a26] bg-[#0f2317] px-2.5 py-1.5 text-xs transition hover:border-[#2a4a34]"
+                    className="flex items-center justify-between rounded-lg border border-cream-border bg-white px-2.5 py-1.5 text-xs transition hover:border-cream-border-strong"
                     data-testid="spatial-row"
                   >
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="w-2 h-2 shrink-0 animate-pulse rounded-full bg-red-500" aria-hidden />
-                      <span className="truncate font-semibold text-[#dfe9d8]">
+                      <span className="truncate font-semibold text-peel">
                         {meta ? `${meta.emoji} ${meta.label}` : ev.value}
                       </span>
-                      <span className="shrink-0 font-mono text-[10px] text-[#6d8070]">
+                      <span className="shrink-0 font-mono text-[10px] text-[#8a9a8d]">
                         {ev.minute}&prime;
                       </span>
                     </div>
@@ -675,7 +675,7 @@ export function SpatialEventWhiteboard({
                             videoSecondsForEvent(ev.minute, videoOffset) + 2,
                           )
                         }
-                        className="ml-2 shrink-0 rounded-md bg-brand-600 px-2 py-1 text-[10px] font-bold text-[#0a1a10] transition hover:bg-brand-500"
+                        className="ml-2 shrink-0 rounded-md bg-brand-600 px-2 py-1 text-[10px] font-bold text-[#4a2f04] transition hover:bg-brand-500"
                         aria-label={`Ver clip del minuto ${ev.minute}`}
                       >
                         ▶ clip −3s/+2s
@@ -700,7 +700,7 @@ export function SpatialEventWhiteboard({
                   className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
                     active
                       ? `${TONE_CLASSES[o.tone]} text-white ring-2 ring-white/60`
-                      : "border border-[#2a4a34] bg-[#0f2317] text-[#dfe9d8] hover:border-[#3a5a44]"
+                      : "border border-cream-border-strong bg-white text-peel hover:border-brand-600/50"
                   }`}
                   data-testid={`spatial-quick-${o.value}`}
                 >
@@ -708,7 +708,7 @@ export function SpatialEventWhiteboard({
                 </button>
               );
             })}
-            <span className="text-[10px] text-[#6d8070]">
+            <span className="text-[10px] text-[#8a9a8d]">
               {armed
                 ? "→ toca o arrastra en el campo y se guarda"
                 : "elige un evento y toca el campo — o arrastra directo"}
@@ -823,7 +823,7 @@ export function SpatialEventWhiteboard({
               <div
                 onPointerDown={(e) => e.stopPropagation()}
                 onPointerUp={(e) => e.stopPropagation()}
-                className="absolute z-30 flex w-60 -translate-x-1/2 -translate-y-1/2 flex-col gap-1.5 rounded-xl border border-[#2a4a34] bg-[#0a1a10]/95 p-2 shadow-2xl backdrop-blur-md"
+                className="absolute z-30 flex w-60 -translate-x-1/2 -translate-y-1/2 flex-col gap-1.5 rounded-xl border border-cream-border-strong bg-cream/95 p-2 shadow-2xl backdrop-blur-md"
                 style={{
                   // El selector es más alto que el campo en móvil: sin
                   // overflow-hidden en el campo puede desbordar por encima
@@ -833,18 +833,18 @@ export function SpatialEventWhiteboard({
                 }}
                 data-testid="spatial-menu"
               >
-                <div className="flex items-center justify-between border-b border-[#1c3a26] px-1 pb-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#8aa28d]">
+                <div className="flex items-center justify-between border-b border-cream-border px-1 pb-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#6c8070]">
                     Seleccionar evento:
                   </span>
                   {pendingOutcome && (
-                    <span className="text-[10px] text-[#a9bca9]">guardando…</span>
+                    <span className="text-[10px] text-[#5d7263]">guardando…</span>
                   )}
                 </div>
 
                 {/* Filtro de categorías (mock: Pérdida · Robo · Tiro · Falta) */}
                 <div
-                  className="grid grid-cols-4 gap-1 rounded-lg border border-[#1c3a26] bg-[#0a1a10] p-1"
+                  className="grid grid-cols-4 gap-1 rounded-lg border border-cream-border bg-cream p-1"
                   data-testid="spatial-cats"
                 >
                   {SPATIAL_CATEGORIES.map((cat) => (
@@ -854,7 +854,7 @@ export function SpatialEventWhiteboard({
                       className={`rounded py-1 text-[10px] font-bold transition ${
                         menuCategory === cat.id
                           ? cat.activeClass
-                          : "text-[#8aa28d] hover:text-[#dfe9d8]"
+                          : "text-[#6c8070] hover:text-peel"
                       }`}
                       data-testid={`spatial-cat-${cat.id}`}
                     >
@@ -870,7 +870,7 @@ export function SpatialEventWhiteboard({
                       key={d.value}
                       onClick={() => void handleSelectOutcome(d.value)}
                       disabled={busy}
-                      className="flex w-full items-center justify-between rounded-md bg-[#0f2317] px-2.5 py-1.5 text-left text-[11px] font-semibold text-[#dfe9d8] transition hover:bg-[#1c3a26] disabled:opacity-50"
+                      className="flex w-full items-center justify-between rounded-md bg-white px-2.5 py-1.5 text-left text-[11px] font-semibold text-peel transition hover:bg-cream-dark disabled:opacity-50"
                       data-testid={`spatial-detail-${d.value}`}
                     >
                       <span className="truncate">
@@ -883,7 +883,7 @@ export function SpatialEventWhiteboard({
 
                 <button
                   onClick={() => setMenu(null)}
-                  className="mt-1 rounded-md bg-[#1c3a26] py-1 text-center text-[10px] text-[#8aa28d] transition hover:bg-[#2a4a34]"
+                  className="mt-1 rounded-md bg-cream-dark py-1 text-center text-[10px] text-[#6c8070] transition hover:bg-cream-border-strong"
                 >
                   Cancelar
                 </button>
