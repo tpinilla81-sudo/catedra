@@ -7,7 +7,7 @@
 // DEJAMOS ANÁLISIS AL LADO DE PARTIDOS» — el Análisis ya NO tiene entrada
 // propia: vive DENTRO de Partidos, en la pestaña «Análisis» al lado de
 // «Partidos»; las herramientas multi-analíticas se abren desde ahí):
-//   1. Plantilla · 2. Hoy · 3. Tareas · 4. Partidos.
+//   1. Plantilla · 2. Entreno · 3. Tareas · 4. Partidos.
 //   Y ESTADÍSTICAS, DENTRO DE PARTIDOS — corrección del míster el mismo día
 //   («estadistica que la has sacado otra vez afuera, tiene que estar dentro
 //   de partidos y tiene que estar en cada partdo en el boton estadistica. al
@@ -19,8 +19,10 @@
 //   goles + plantilla, CON TODO IGUAL, no quites nada). La ruta externa
 //   /dashboard/estadisticas sigue existiendo por URL, exactamente igual.
 //   RENOMBRADO DEL ÍNDICE (míster 23-12-2026: «renombrar en el indice
-//   calendario»): la entrada que decía «Calendario» ahora dice «HOY» — el
-//   nombre que la propia app le da a esa vista (HoyView, ruta alias
+//   calendario» + corrección del mismo día «HOY no se tiene qeu llamar, te
+//   dije Entreno»): la entrada que decía «Calendario» pasó por «HOY» y
+//   queda en «ENTRENO» — el nombre que el míster le da a esa vista (el
+//   planificador semanal del día a día; HoyView, ruta alias
 //   /dashboard/today, chip «(Hoy)», AppShell active="today"): el verdadero
 //   calendario de temporada vive DENTRO de Partidos (ventana emergente con
 //   el PDF importado) y el nombre «Calendario» del índice se lo pisaba.
@@ -89,10 +91,11 @@ const NAV_ITEMS: Array<{
   icon: typeof Users;
 }> = [
   { key: "players", href: "/dashboard/players", label: "Plantilla", icon: Users },
-  // «Hoy» — el planificador semanal (míster: «renombrar en el indice
-  // calendario»); la clave es "today", la que la vista ya usa, así que el
-  // subrayado del índice por fin la ilumina al entrar.
-  { key: "today", href: "/dashboard/calendario", label: "Hoy", icon: Calendar },
+  // «Entreno» — el planificador semanal (míster: «renombrar en el indice
+  // calendario» y corrección final «HOY no se tiene qeu llamar, te dije
+  // Entreno»); la clave es "today", la que la vista ya usa, así que el
+  // subrayado del índice la ilumina al entrar.
+  { key: "today", href: "/dashboard/calendario", label: "Entreno", icon: Calendar },
   { key: "tareas", href: "/dashboard/tareas", label: "Tareas", icon: CheckSquare },
   { key: "matches", href: "/dashboard/matches", label: "Partidos", icon: CalendarDays },
   // SIN «Análisis», SIN «Estadísticas» y SIN «Pizarra Táctica»: las tres

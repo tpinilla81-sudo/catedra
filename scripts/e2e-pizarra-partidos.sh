@@ -55,24 +55,27 @@ for i in $(seq 1 30); do
 done
 check "login completado" "$L"
 
-echo "=== 2 · el ÍNDICE: 4 entradas, «Calendario» renombrado a «Hoy», «Pizarra Táctica» fuera ==="
+echo "=== 2 · el ÍNDICE: 4 entradas, «Calendario» renombrado a «Entreno», «Pizarra Táctica» fuera ==="
 $AB open "$BASE/dashboard/matches" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 1.5
 NAVTXT=$(ev "document.querySelector('nav[aria-label=\"Navegación principal\"]')?.textContent||''")
 echo "  · índice: $NAVTXT"
 check "índice sin «Calendario» ni «Pizarra Táctica»" "$(ev "(()=>{const t=document.querySelector('nav[aria-label=\"Navegación principal\"]')?.textContent||'';return !t.includes('Calendario')&&!t.includes('Pizarra Táctica')&&!t.includes('Análisis')&&!t.includes('Estadísticas')})()")"
-check "índice con Plantilla · Hoy · Tareas · Partidos" "$(ev "(()=>{const t=document.querySelector('nav[aria-label=\"Navegación principal\"]')?.textContent||'';return t.includes('Plantilla')&&t.includes('Hoy')&&t.includes('Tareas')&&t.includes('Partidos')})()")"
-check "la entrada «Hoy» apunta a /dashboard/calendario (el planificador semanal)" "$(ev "(()=>{const a=Array.from(document.querySelectorAll('nav[aria-label=\"Navegación principal\"] a')).find(l=>l.textContent.trim()==='Hoy');return !!a&&a.getAttribute('href')==='/dashboard/calendario'})()")"
+check "índice con Plantilla · Entreno · Tareas · Partidos" "$(ev "(()=>{const t=document.querySelector('nav[aria-label=\"Navegación principal\"]')?.textContent||'';return t.includes('Plantilla')&&t.includes('Entreno')&&t.includes('Tareas')&&t.includes('Partidos')&&!t.includes('Hoy')})()")"
+check "la entrada «Entreno» apunta a /dashboard/calendario (el planificador semanal; «HOY no se tiene qeu llamar, te dije Entreno»)" "$(ev "(()=>{const a=Array.from(document.querySelectorAll('nav[aria-label=\"Navegación principal\"] a')).find(l=>l.textContent.trim()==='Entreno');return !!a&&a.getAttribute('href')==='/dashboard/calendario'})()")"
 
-echo "=== 3 · la tarjeta analizada: botón «Pizarra» junto a «Análisis» y «Estadísticas» ==="
+echo "=== 3 · cada tarjeta con sus 3 botones: pizarra AZUL, análisis/estadísticas ROJO/VERDE ==="
 HREF=$(ev "(()=>{const b=document.querySelector('a[data-testid=btn-pizarra-partido]');return b?b.getAttribute('href'):''})()")
 check "existe el botón «Pizarra» (btn-pizarra-partido)" "$([ -n "$HREF" ] && echo 1)"
 echo "  · href: $HREF"
 check "el botón cae en ?tab=pizarra&g=<partido>" "$(echo "$HREF" | grep -q 'tab=pizarra&g=' && echo 1)"
+check "el botón «Pizarra» está en AZUL (bg-blue-600, «la pizarra tactica estara en azul»)" "$(ev "(()=>{const bs=Array.from(document.querySelectorAll('a[data-testid=btn-pizarra-partido]'));return bs.length>=1&&bs.every(b=>b.className.includes('bg-blue-600'))})()")"
 ANALISIS=$(ev "!!document.querySelector('a[data-testid=btn-analisis-partido]')")
 ESTADIST=$(ev "!!document.querySelector('a[data-testid=btn-estadisticas-partido]')")
-check "los tres botones conviven en la tarjeta (Análisis + Estadísticas + Pizarra)" "$([ "$ANALISIS" = "true" ] && [ "$ESTADIST" = "true" ] && [ -n "$HREF" ] && echo 1)"
+check "los tres botones conviven en cada tarjeta (Pizarra + Análisis + Estadísticas)" "$([ "$ANALISIS" = "true" ] && [ "$ESTADIST" = "true" ] && [ -n "$HREF" ] && echo 1)"
+check "«Análisis» pinta su estado: ROJO sin analizar / VERDE analizado (la estadística a la par)" "$(ev "(()=>{const as=Array.from(document.querySelectorAll('a[data-testid=btn-analisis-partido]'));const es=Array.from(document.querySelectorAll('a[data-testid=btn-estadisticas-partido]'));const estado=b=>b.className.includes('bg-red-600')||b.className.includes('bg-brand-600');return as.length&&es.length&&as.every(estado)&&es.every(estado)&&(as.some(b=>b.className.includes('bg-brand-600'))||as.some(b=>b.className.includes('bg-red-600')))})()")"
+check "el trío sale en VARIAS tarjetas (pendiente/destacado/próximos/analizados)" "$(ev "(()=>{return Array.from(document.querySelectorAll('a[data-testid=btn-pizarra-partido]')).length>=2})()")"
 
 echo "=== 4 · al pinchar: LA MISMA pizarra táctica, aquí dentro ==="
 $AB open "$BASE$HREF" >/dev/null 2>&1
@@ -89,17 +92,34 @@ $AB eval "(()=>{const b=document.querySelector('[data-testid=pizarra-dentro-part
 sleep 2.5
 PANEL=$(ev "(()=>{const w=document.querySelector('[data-testid=pizarra-dentro-partidos]');return w&&w.textContent.includes('Guardar nueva')?'si':'no'})()")
 check "la tarjeta de guardar se abre" "$([ "$PANEL" = "si" ] && echo 1)"
-PRIMERO=$(ev "(()=>{const w=document.querySelector('[data-testid=pizarra-dentro-partidos]');if(!w)return '';const cards=Array.from(w.querySelectorAll('div')).filter(d=>d.className.includes('rounded-xl')&&d.textContent.includes('Guardar nueva'));return cards.length?cards[0].textContent.includes('vs CD Almansa')&&cards[0].textContent.includes('Tu partido')?'ok':'no':'nocards'})()")
-check "«vs CD Almansa» es la PRIMERA tarjeta y lleva «Tu partido»" "$([ "$PRIMERO" = "ok" ] && echo 1)"
-check "marcaje visual (anillo brand) en el partido de la tarjeta" "$(ev "(()=>{const w=document.querySelector('[data-testid=pizarra-dentro-partidos]');if(!w)return false;const c=Array.from(w.querySelectorAll('div')).find(d=>d.className.includes('ring-2')&&d.className.includes('ring-brand-600'));return !!c&&c.textContent.includes('vs CD Almansa')})()")"
+PRIMERO=$(ev "(()=>{const w=document.querySelector('[data-testid=pizarra-dentro-partidos]');if(!w)return '';const cards=Array.from(w.querySelectorAll('div')).filter(d=>d.className.includes('rounded-xl')&&d.textContent.includes('Guardar nueva'));return cards.length&&cards[0].textContent.includes('Tu partido')?'ok':'no'})()")
+check "la PRIMERA tarjeta de guardar es SU partido (el del botón azul, con «Tu partido»)" "$([ "$PRIMERO" = "ok" ] && echo 1)"
+check "marcaje visual (anillo brand) en el partido de la tarjeta" "$(ev "(()=>{const w=document.querySelector('[data-testid=pizarra-dentro-partidos]');if(!w)return false;const c=Array.from(w.querySelectorAll('div')).find(d=>d.className.includes('ring-2')&&d.className.includes('ring-brand-600'));return !!c&&c.textContent.includes('Tu partido')})()")"
+GUARDAR=$(ev "(()=>{const w=document.querySelector('[data-testid=pizarra-dentro-partidos]');if(!w)return 'no';const c=Array.from(w.querySelectorAll('div')).find(d=>d.className.includes('ring-2')&&d.className.includes('ring-brand-600'));const b=c&&Array.from(c.querySelectorAll('button')).find(b=>b.textContent.includes('Guardar nueva'));if(!b)return 'no';b.click();return 'ok'})()")
+check "«Guardar nueva» sobre SU partido dispara el guardado" "$([ "$GUARDAR" = "ok" ] && echo 1)"
+sleep 3
+# Recarga completa: la pizarra guardada vive en el servidor (prop RSC), así
+# que la prueba definitiva es volver a abrir la herramienta y ver SU chip.
+$AB open "$BASE$HREF" >/dev/null 2>&1
+waitfor "document.querySelector('[data-testid=pizarra-dentro-partidos]')" 20
+sleep 2
+$AB eval "(()=>{const b=document.querySelector('[data-testid=pizarra-dentro-partidos] button[title^=\"Guardar pizarra\"]');b&&b.click();return 'ok'})()" >/dev/null 2>&1
+for i in $(seq 1 10); do
+  EST=$(ev "(()=>{const w=document.querySelector('[data-testid=pizarra-dentro-partidos]');if(!w)return 'x';if(!w.textContent.includes('Guardar nueva')){const b=w.querySelector('button[title^=\"Guardar pizarra\"]');b&&b.click();return 'reabriendo'}return w.textContent.includes('Reemplazar «')?'si':'no'})()")
+  [ "$EST" = "si" ] && break
+  sleep 1
+done
+CHIP=$(ev "(()=>{const w=document.querySelector('[data-testid=pizarra-dentro-partidos]');return w&&w.textContent.includes('Reemplazar «')?'si':'no'})()")
+check "la pizarra QUEDA guardada para SU partido (chip «Reemplazar ·» tras recargar)" "$([ "$CHIP" = "si" ] && echo 1)"
 
-echo "=== 6 · abrir: las pizarras guardadas de ese partido, con su marcaje ==="
+echo "=== 6 · abrir: la pizarra guardada de ese partido, con su marcaje ==="
 $AB eval "(()=>{const w=document.querySelector('[data-testid=pizarra-dentro-partidos]');const x=w?Array.from(w.querySelectorAll('button')).find(b=>b.getAttribute('title')==='Cerrar'):null;x&&x.click();return 'ok'})()" >/dev/null 2>&1
 sleep 0.5
 $AB eval "(()=>{const b=document.querySelector('[data-testid=pizarra-dentro-partidos] button[title^=\"Abrir una pizarra guardada\"]');if(!b)return 'no';b.click();return 'ok'})()" >/dev/null 2>&1
 sleep 1
-ABRE=$(ev "(()=>{const w=document.querySelector('[data-testid=pizarra-dentro-partidos]');if(!w)return '';const bs=Array.from(w.querySelectorAll('button')).filter(b=>b.textContent.includes('Guardada ·'));return bs.length?bs[0].textContent.includes('vs CD Almansa')?'ok':'no':'nada'})()")
-check "la pizarra guardada «vs CD Almansa» está (y marcada con el anillo)" "$([ "$ABRE" = "ok" ] && echo 1)"
+ABRE=$(ev "(()=>{const w=document.querySelector('[data-testid=pizarra-dentro-partidos]');if(!w)return '';const bs=Array.from(w.querySelectorAll('button')).filter(b=>b.textContent.includes('Guardada ·'));return bs.length?'ok':'nada'})()")
+check "la pizarra guardada de SU partido está (chip «Guardada ·»)" "$([ "$ABRE" = "ok" ] && echo 1)"
+check "en el panel de abrir, SU partido sale marcado con el anillo" "$(ev "(()=>{const w=document.querySelector('[data-testid=pizarra-dentro-partidos]');if(!w)return false;const c=Array.from(w.querySelectorAll('button')).find(d=>d.className.includes('ring-2')&&d.className.includes('ring-brand-600'));return !!c&&c.textContent.includes('Guardada ·')})()")"
 $AB eval "(()=>{const w=document.querySelector('[data-testid=pizarra-dentro-partidos]');const x=w?Array.from(w.querySelectorAll('button')).find(b=>b.getAttribute('title')==='Cerrar'):null;x&&x.click();return 'ok'})()" >/dev/null 2>&1
 
 echo "=== 7 · la ruta externa /dashboard/pizarra queda EXACTA (sin marca de partido) ==="

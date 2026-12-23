@@ -452,14 +452,26 @@ if (coachSession2) {
     matchesPage.text.includes("/dashboard/matches?tab=analisis"),
   );
   check(
-    "matches: tarjeta analizada con botón «Análisis» (imagen del míster)",
+    "matches: tarjeta analizada con botón «Análisis» VERDE (míster: «verde si si»)",
     matchesPage.text.includes('data-testid="btn-analisis-partido"') &&
       matchesPage.text.includes(`/dashboard/matches?tab=analisis&amp;g=${analyzedMatch.id}`),
   );
   check(
-    "matches: tarjeta analizada con botón verde «Estadísticas» → estadística EXACTA del índice dentro de Partidos",
+    "matches: tarjeta analizada con botón «Estadísticas» a la par del análisis → estadística EXACTA del índice dentro de Partidos",
     matchesPage.text.includes('data-testid="btn-estadisticas-partido"') &&
       matchesPage.text.includes(`/dashboard/matches?tab=estadisticas&amp;g=${analyzedMatch.id}`),
+  );
+  check(
+    "matches: los TRES botones también en la tarjeta del próximo partido (pizarra/analisis/estadisticas)",
+    matchesPage.text.includes(`/dashboard/matches?tab=pizarra&amp;g=${upcomingMatch.id}`) &&
+      matchesPage.text.includes(`/dashboard/matches?tab=analisis&amp;g=${upcomingMatch.id}`) &&
+      matchesPage.text.includes(`/dashboard/matches?tab=estadisticas&amp;g=${upcomingMatch.id}`),
+  );
+  check(
+    "matches: pizarra AZUL + estado ROJO/VERDE (míster: «pizarra tactica estara en azul… analisis rojo… verde si si… estadisticas rojo como el analisis, va a la par»)",
+    matchesPage.text.includes("bg-blue-600") &&
+      matchesPage.text.includes("bg-red-600") &&
+      matchesPage.text.includes("bg-brand-600"),
   );
   check(
     "matches: pestaña «Estadísticas» junto a «Partidos» y «Análisis»",
@@ -484,13 +496,14 @@ if (coachSession2) {
   const navIndice =
     matchesPage.text.split('aria-label="Navegación principal"')[1]?.split("</nav>")[0] ?? "";
   check(
-    "matches: el menú lateral SIN «Calendario» y SIN «Pizarra Táctica»; con «Hoy» (míster: «renombrar en el indice calndario» + «quitala del indice»)",
+    "matches: el menú lateral SIN «Calendario», SIN «Hoy» y SIN «Pizarra Táctica»; con «Entreno» (míster: «HOY no se tiene qeu llamar, te dije Entreno»)",
     navIndice.length > 0 &&
       !navIndice.includes("Calendario") &&
       !navIndice.includes("Pizarra Táctica") &&
       !navIndice.includes("Análisis") &&
       !navIndice.includes("Estadísticas") &&
-      navIndice.includes("Hoy") &&
+      !navIndice.includes("Hoy") &&
+      navIndice.includes("Entreno") &&
       navIndice.includes("Plantilla") &&
       navIndice.includes("Tareas") &&
       navIndice.includes("Partidos"),

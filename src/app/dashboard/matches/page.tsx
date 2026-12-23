@@ -15,9 +15,23 @@
 // <EstadisticasView> de /dashboard/estadisticas — los 4 KPIs, la pizarra de
 // estadística (heat map, 12 zonas, crono+tramos), el reparto de
 // goles/eventing/racha y la plantilla activa, EXACTAMENTE IGUAL — y el botón
-// verde «Estadísticas» de CADA tarjeta analizada cae aquí dentro
+// «Estadísticas» de CADA tarjeta cae aquí dentro
 // (?tab=estadisticas&g=<partido>). «Estadísticas» ya NO está en el menú
 // lateral; la ruta externa sigue existiendo por URL con el mismo contenido.
+//
+// LOS TRES BOTONES DE CADA PARTIDO (míster 23-12-2026: «al lado de cada
+// partido, en partidos, tienen qeu estar 3 botones. pizarra tactica/
+// analisis/estadisticas. la pizarra tactica estara en azul para pinchar y
+// utizarla en el partido insitu, habra una opcion para guardar esas
+// pizarras. el analisis estara en rojo si no se ha analizado el partido con
+// la herramienta de analisis, verde si si. Estadisticas estara en rojo como
+// el analisis, va a la par»): TODAS las tarjetas — ingesta pendiente,
+// destacado, otros próximos y analizados — llevan EL MISMO trío
+// <BotonesPartido>: «Pizarra» AZUL SIEMPRE (la herramienta táctica in situ
+// con su opción de guardar las pizarras), «Análisis» ROJO→VERDE (verde solo
+// con el partido ANALYZED) y «Estadísticas» ROJO→VERDE a la par.
+// Y EL ÍNDICE: «HOY no se tiene qeu llamar, te dije Entreno» — la entrada
+// del menú lateral pasa a decir «Entreno» (app-shell).
 // ============================================================================
 import Link from "next/link";
 import { format } from "date-fns";
@@ -61,6 +75,74 @@ import {
 } from "@/lib/pilar3";
 
 export const dynamic = "force-dynamic";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// LOS TRES BOTONES DE CADA PARTIDO — UNA SOLA PIEZA para las cuatro secciones
+// (míster 23-12-2026: «al lado de cada partido, en partidos, tienen qeu estar
+// 3 botones. pizarra tactica/analisis/estadisticas…»). En ESTE orden y con
+// ESTOS colores:
+//   • «Pizarra» en AZUL SIEMPRE — la pizarra táctica para pinchar y usarla
+//     EN EL PARTIDO, IN SITU (?tab=pizarra&g=), con su opción de guardar
+//     esas pizarras (guardar/abrir por partido, la de la herramienta).
+//   • «Análisis» en ROJO si el partido NO se ha analizado con la herramienta
+//     de análisis; VERDE (brand) si sí (?tab=analisis&g=).
+//   • «Estadísticas» en ROJO como el análisis, A LA PAR: verde cuando el
+//     partido está ANALYZED (?tab=estadisticas&g=).
+// ANALIZADO = status "ANALYZED" (la ingesta del partido completada).
+// ─────────────────────────────────────────────────────────────────────────────
+function BotonesPartido({
+  id,
+  isHome,
+  opponent,
+  analizado,
+}: {
+  id: string;
+  isHome: boolean;
+  opponent: string;
+  analizado: boolean;
+}) {
+  const rivo = `${isHome ? "vs" : "@"} ${opponent}`;
+  const colorEstado = analizado
+    ? "bg-brand-600 hover:bg-brand-400"
+    : "bg-red-600 hover:bg-red-500";
+  const tituloAnalisis = analizado
+    ? "Partido analizado con la herramienta de análisis"
+    : "Aún sin análisis — pínchalo para analizarlo";
+  const tituloEstadisticas = analizado
+    ? "Estadísticas del partido listas"
+    : "Sin estadísticas aún — a la par del análisis";
+  return (
+    <>
+      <Link
+        href={`/dashboard/matches?tab=pizarra&g=${id}`}
+        data-testid="btn-pizarra-partido"
+        title="Pizarra táctica — úsala en el partido, in situ (se pueden guardar)"
+        aria-label={`Pizarra táctica del partido ${rivo}`}
+        className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-3 py-1.5 text-xs font-black text-white shadow-sm transition hover:bg-blue-500 active:scale-[0.97]"
+      >
+        <Presentation className="w-3.5 h-3.5" aria-hidden /> Pizarra
+      </Link>
+      <Link
+        href={`/dashboard/matches?tab=analisis&g=${id}`}
+        data-testid="btn-analisis-partido"
+        title={tituloAnalisis}
+        aria-label={`Análisis del partido ${rivo}${analizado ? " (analizado)" : " (sin analizar)"}`}
+        className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black text-white shadow-sm transition active:scale-[0.97] ${colorEstado}`}
+      >
+        <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis
+      </Link>
+      <Link
+        href={`/dashboard/matches?tab=estadisticas&g=${id}`}
+        data-testid="btn-estadisticas-partido"
+        title={tituloEstadisticas}
+        aria-label={`Estadísticas del partido ${rivo}${analizado ? " (analizado)" : " (sin analizar)"}`}
+        className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black text-white shadow-sm transition active:scale-[0.97] ${colorEstado}`}
+      >
+        <BarChart3 className="w-3.5 h-3.5" aria-hidden /> Estadísticas
+      </Link>
+    </>
+  );
+}
 
 export default async function MatchesPage({
   searchParams,
@@ -652,12 +734,15 @@ export default async function MatchesPage({
                 Ingesta pendiente · regístrala en menos de 3 min
               </h2>
               {pending.map((m) => (
-                <Link
+                <div
                   key={m.id}
-                  href={`/dashboard/match?g=${m.id}`}
-                  className="block rounded-2xl border-2 border-amber-500/50 bg-amber-500/5 p-3 transition hover:border-amber-400 active:scale-[0.99]"
+                  className="rounded-2xl border-2 border-amber-500/50 bg-amber-500/5 p-3 transition hover:border-amber-400"
                 >
-                  <div className="flex items-center justify-between gap-3">
+                  <Link
+                    href={`/dashboard/match?g=${m.id}`}
+                    className="flex items-center justify-between gap-3"
+                    aria-label={`Ficha e ingesta del partido ${m.isHome ? "vs" : "@"} ${m.opponent}`}
+                  >
                     <div className="min-w-0">
                       <p className="text-sm font-black text-peel truncate">
                         {m.isHome ? "vs" : "@"} {m.opponent}
@@ -673,43 +758,58 @@ export default async function MatchesPage({
                       </Badge>
                       <ChevronRight className="w-4 h-4 text-[#8a6206]" aria-hidden />
                     </div>
+                  </Link>
+                  {/* LOS TRES BOTONES también en la ingesta pendiente: el
+                      análisis y la estadística en ROJO (aún sin analizar) y
+                      la pizarra táctica en AZUL, usable in situ. */}
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <BotonesPartido id={m.id} isHome={m.isHome} opponent={m.opponent} analizado={false} />
                   </div>
-                </Link>
+                </div>
               ))}
             </section>
           )}
 
           {/* ---------- Partido destacado (VS, estilo pizarra) ---------- */}
           {featured && (
-            <Link
-              href={`/dashboard/match?g=${featured.id}`}
-              className="block rounded-2xl border-2 border-brand-600/40 bg-gradient-to-r from-brand-600/10 to-white px-3 py-2.5 transition hover:border-brand-600/60 active:scale-[0.99]"
-            >
-              <div className="flex justify-between items-center mb-1.5 gap-2">
-                <span className="text-[9px] bg-brand-600 text-white px-2 py-0.5 rounded font-bold uppercase tracking-wide shrink-0">
-                  {featuredLabel}
-                </span>
-                <span className="text-[10px] text-brand-600 font-bold text-right">
-                  {format(featured.kickoffAt, "EEE d MMM · HH:mm'h'", { locale: es })} · {featured.isHome ? "En casa" : "A domicilio"}
-                </span>
+            <div className="rounded-2xl border-2 border-brand-600/40 bg-gradient-to-r from-brand-600/10 to-white px-3 py-2.5 transition hover:border-brand-600/60">
+              <Link
+                href={`/dashboard/match?g=${featured.id}`}
+                className="block active:scale-[0.99] transition"
+                aria-label={`Ficha del partido ${featured.isHome ? "vs" : "@"} ${featured.opponent}`}
+              >
+                <div className="flex justify-between items-center mb-1.5 gap-2">
+                  <span className="text-[9px] bg-brand-600 text-white px-2 py-0.5 rounded font-bold uppercase tracking-wide shrink-0">
+                    {featuredLabel}
+                  </span>
+                  <span className="text-[10px] text-brand-600 font-bold text-right">
+                    {format(featured.kickoffAt, "EEE d MMM · HH:mm'h'", { locale: es })} · {featured.isHome ? "En casa" : "A domicilio"}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center px-1 gap-2">
+                  <span className="text-sm font-black text-peel truncate">
+                    {featured.isHome ? team.name : featured.opponent}
+                  </span>
+                  <span className="text-[10px] text-[#8a9a8d] font-black shrink-0">VS</span>
+                  <span className="text-sm font-black text-peel truncate text-right">
+                    {featured.isHome ? featured.opponent : team.name}
+                  </span>
+                </div>
+                {(featured.competition || featured.location) && (
+                  <p className="text-[10px] text-[#6c8070] text-center mt-1 truncate">
+                    {featured.competition}
+                    {featured.competition && featured.location ? " · " : ""}
+                    {featured.location}
+                  </p>
+                )}
+              </Link>
+              {/* LOS TRES BOTONES también en el destacado: el próximo partido
+                  aún sin analizar → «Análisis» y «Estadísticas» en ROJO y la
+                  pizarra táctica en AZUL, lista para el in situ. */}
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <BotonesPartido id={featured.id} isHome={featured.isHome} opponent={featured.opponent} analizado={featured.status === "ANALYZED"} />
               </div>
-              <div className="flex justify-between items-center px-1 gap-2">
-                <span className="text-sm font-black text-peel truncate">
-                  {featured.isHome ? team.name : featured.opponent}
-                </span>
-                <span className="text-[10px] text-[#8a9a8d] font-black shrink-0">VS</span>
-                <span className="text-sm font-black text-peel truncate text-right">
-                  {featured.isHome ? featured.opponent : team.name}
-                </span>
-              </div>
-              {(featured.competition || featured.location) && (
-                <p className="text-[10px] text-[#6c8070] text-center mt-1 truncate">
-                  {featured.competition}
-                  {featured.competition && featured.location ? " · " : ""}
-                  {featured.location}
-                </p>
-              )}
-            </Link>
+            </div>
           )}
 
           {/* ---------- Otros próximos (filas compactas) ---------- */}
@@ -719,27 +819,38 @@ export default async function MatchesPage({
                 <Clock className="w-3.5 h-3.5" aria-hidden /> Otros próximos
               </h2>
               {upcoming.slice(1).map((m) => (
-                <Link
+                <div
                   key={m.id}
-                  href={`/dashboard/match?g=${m.id}`}
-                  className="min-w-0 rounded-xl border border-cream-border bg-white px-3 py-2 transition hover:border-[#b9b49c] active:scale-[0.99] flex items-center justify-between gap-2"
+                  className="min-w-0 rounded-xl border border-cream-border bg-white px-3 py-2 transition hover:border-[#b9b49c]"
                 >
-                  <div className="min-w-0">
-                    <p className="text-[13px] font-bold text-peel truncate">
-                      {m.isHome ? "vs" : "@"} {m.opponent}
-                    </p>
-                    <p className="text-[10px] text-[#6c8070] flex items-center gap-1.5 flex-wrap">
-                      <span>{format(m.kickoffAt, "EEE d MMM · HH:mm'h'", { locale: es })}</span>
-                      {m.competition && <span className="text-[#8a9a8d]">· {m.competition}</span>}
-                      {m.location && (
-                        <span className="text-[#8a9a8d] inline-flex items-center gap-0.5">
-                          <MapPin className="w-2.5 h-2.5" aria-hidden /> {m.location}
-                        </span>
-                      )}
-                    </p>
+                  <Link
+                    href={`/dashboard/match?g=${m.id}`}
+                    className="flex items-center justify-between gap-2"
+                    aria-label={`Ficha del partido ${m.isHome ? "vs" : "@"} ${m.opponent}`}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-bold text-peel truncate">
+                        {m.isHome ? "vs" : "@"} {m.opponent}
+                      </p>
+                      <p className="text-[10px] text-[#6c8070] flex items-center gap-1.5 flex-wrap">
+                        <span>{format(m.kickoffAt, "EEE d MMM · HH:mm'h'", { locale: es })}</span>
+                        {m.competition && <span className="text-[#8a9a8d]">· {m.competition}</span>}
+                        {m.location && (
+                          <span className="text-[#8a9a8d] inline-flex items-center gap-0.5">
+                            <MapPin className="w-2.5 h-2.5" aria-hidden /> {m.location}
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-[#8a9a8d] shrink-0" aria-hidden />
+                  </Link>
+                  {/* LOS TRES BOTONES en cada próximo: «Análisis» y
+                      «Estadísticas» en ROJO (sin analizar, «va a la par») y
+                      la pizarra táctica en AZUL, preparada para el in situ. */}
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <BotonesPartido id={m.id} isHome={m.isHome} opponent={m.opponent} analizado={m.status === "ANALYZED"} />
                   </div>
-                  <ChevronRight className="w-4 h-4 text-[#8a9a8d] shrink-0" aria-hidden />
-                </Link>
+                </div>
               ))}
             </section>
           )}
@@ -760,58 +871,39 @@ export default async function MatchesPage({
               return (
                 <div
                   key={m.id}
-                  className="min-w-0 flex items-center justify-between gap-2 rounded-xl border border-cream-border bg-white px-3 py-2 transition hover:border-[#b9b49c]"
+                  className="min-w-0 rounded-xl border border-cream-border bg-white px-3 py-2 transition hover:border-[#b9b49c]"
                 >
-                  <Link
-                    href={`/dashboard/match?g=${m.id}`}
-                    className="min-w-0 flex flex-1 items-center gap-2.5"
-                    aria-label={`Ficha e ingesta del partido ${m.isHome ? "vs" : "@"} ${m.opponent}`}
-                  >
-                    <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${sem.dot}`} title={`Sensación: ${sem.label}`} aria-label={`Sensación ${sem.label}`} />
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-bold text-peel truncate">
-                        {m.isHome ? "vs" : "@"} {m.opponent}
-                      </p>
-                      <p className="text-[10px] text-[#6c8070]">
-                        {format(m.kickoffAt, "d MMM · HH:mm'h'", { locale: es })}
-                        {m.competition ? ` · ${m.competition}` : ""}
-                      </p>
-                    </div>
-                  </Link>
-                  <p className="text-sm font-black text-peel shrink-0" aria-label={`Resultado ${m.goalsFor}-${m.goalsAgainst}`}>
-                    {m.goalsFor ?? 0}-{m.goalsAgainst ?? 0}
-                  </p>
-                  {/* ESTADÍSTICAS DENTRO DE PARTIDOS (míster 23-12-2026:
-                      «la has sacado otra vez afuera, tiene que estar dentro
-                      de partidos y tiene que estar en cada partdo en el
-                      boton estadistica. al pinchar se tiene que abrir la
-                      estadistica justo y exactamente igual al que esta fuera
-                      en el indice»): cada analizado abre aquí, en Partidos,
-                      su herramienta multi-analítica en oscuro («Análisis» al
-                      tablón en directo) y LA ESTADÍSTICA COMPLETA del índice
-                      («Estadísticas» → ?tab=estadisticas, la MISMA
-                      <EstadisticasView> de /dashboard/estadisticas). */}
-                  <Link
-                    href={`/dashboard/matches?tab=analisis&g=${m.id}`}
-                    data-testid="btn-analisis-partido"
-                    className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-cream-dark px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-peel active:scale-[0.97]"
-                  >
-                    <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis
-                  </Link>
-                  <Link
-                    href={`/dashboard/matches?tab=estadisticas&g=${m.id}`}
-                    data-testid="btn-estadisticas-partido"
-                    className="shrink-0 inline-flex items-center gap-1.5 rounded-md bg-brand-600 px-3 py-1.5 text-xs font-black text-white shadow-sm transition hover:bg-brand-400 active:scale-[0.97]"
-                  >
-                    <BarChart3 className="w-3.5 h-3.5" aria-hidden /> Estadísticas
-                  </Link>
-                  <Link
-                    href={`/dashboard/matches?tab=pizarra&g=${m.id}`}
-                    data-testid="btn-pizarra-partido"
-                    className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-cream-dark px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-peel active:scale-[0.97]"
-                  >
-                    <Presentation className="w-3.5 h-3.5" aria-hidden /> Pizarra
-                  </Link>
+                  <div className="flex items-center justify-between gap-2">
+                    <Link
+                      href={`/dashboard/match?g=${m.id}`}
+                      className="min-w-0 flex flex-1 items-center gap-2.5"
+                      aria-label={`Ficha e ingesta del partido ${m.isHome ? "vs" : "@"} ${m.opponent}`}
+                    >
+                      <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${sem.dot}`} title={`Sensación: ${sem.label}`} aria-label={`Sensación ${sem.label}`} />
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-bold text-peel truncate">
+                          {m.isHome ? "vs" : "@"} {m.opponent}
+                        </p>
+                        <p className="text-[10px] text-[#6c8070]">
+                          {format(m.kickoffAt, "d MMM · HH:mm'h'", { locale: es })}
+                          {m.competition ? ` · ${m.competition}` : ""}
+                        </p>
+                      </div>
+                    </Link>
+                    <p className="text-sm font-black text-peel shrink-0" aria-label={`Resultado ${m.goalsFor}-${m.goalsAgainst}`}>
+                      {m.goalsFor ?? 0}-{m.goalsAgainst ?? 0}
+                    </p>
+                  </div>
+                  {/* LOS TRES BOTONES DE CADA PARTIDO (míster 23-12-2026:
+                      «al lado de cada partido, en partidos, tienen qeu estar
+                      3 botones. pizarra tactica/analisis/estadisticas»):
+                      analizados → la pizarra táctica en AZUL y «Análisis» +
+                      «Estadísticas» EN VERDE («verde si si»; la estadística
+                      «va a la par» del análisis). Fila propia para que la
+                      tarjeta respire igual en móvil que en desktop. */}
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <BotonesPartido id={m.id} isHome={m.isHome} opponent={m.opponent} analizado />
+                  </div>
                 </div>
               );
             })}

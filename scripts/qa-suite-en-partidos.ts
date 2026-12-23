@@ -776,10 +776,10 @@ ok(
 ok(
   leer("src/app/dashboard/matches/page.tsx").includes('data-testid="btn-analisis-partido"') &&
     leer("src/app/dashboard/matches/page.tsx").includes('data-testid="btn-estadisticas-partido"'),
-  "imagen del míster («pantalla de partidos así, estadísticas dentro»): cada tarjeta analizada con «Análisis» y «Estadísticas»",
+  "imagen del míster («pantalla de partidos así, estadísticas dentro»): cada tarjeta con «Análisis» y «Estadísticas» (rojo/verde a la par)",
 );
 ok(
-  leer("src/app/dashboard/matches/page.tsx").includes("href={`/dashboard/matches?tab=estadisticas&g=${m.id}`}") &&
+  leer("src/app/dashboard/matches/page.tsx").includes("href={`/dashboard/matches?tab=estadisticas&g=${id}`}") &&
     leer("src/components/dashboard/estadisticas-view.tsx").includes("export async function EstadisticasView"),
   "«Estadísticas» abre la estadística EXACTA del índice DENTRO de Partidos (?tab=estadisticas, EstadisticasView compartida)",
 );

@@ -238,10 +238,10 @@ ok(partidos.includes("SEMAPHORE_META"), "semáforo de sensación, intacto");
 // multi-analítica del partido («Análisis» entra al tablón ?tab=analisis&g=)
 // y LA ESTADÍSTICA COMPLETA del índice («Estadísticas» → ?tab=estadisticas,
 // la MISMA <EstadisticasView>); cero accesos al tablón externo.
-ok(partidos.includes('data-testid="btn-analisis-partido"'), "imagen del míster: botón «Análisis» en cada tarjeta analizada");
-ok(partidos.includes('data-testid="btn-estadisticas-partido"'), "imagen del míster: botón verde «Estadísticas» en cada tarjeta");
-ok(partidos.includes("href={`/dashboard/matches?tab=analisis&g=${m.id}`}"), "«Análisis» abre el tablón del partido, DENTRO de Partidos");
-ok(partidos.includes("href={`/dashboard/matches?tab=estadisticas&g=${m.id}`}"), "«Estadísticas» abre la estadística EXACTA del índice, DENTRO de Partidos (?tab=estadisticas&g=)");
+ok(partidos.includes('data-testid="btn-analisis-partido"'), "el trío del míster: botón «Análisis» en cada tarjeta (ROJO sin analizar / VERDE analizado)");
+ok(partidos.includes('data-testid="btn-estadisticas-partido"'), "el trío del míster: botón «Estadísticas» en cada tarjeta (a la par del análisis)");
+ok(partidos.includes("href={`/dashboard/matches?tab=analisis&g=${id}`}"), "«Análisis» abre el tablón del partido, DENTRO de Partidos");
+ok(partidos.includes("href={`/dashboard/matches?tab=estadisticas&g=${id}`}"), "«Estadísticas» abre la estadística EXACTA del índice, DENTRO de Partidos (?tab=estadisticas&g=)");
 ok(partidos.includes("BarChart3"), "botón «Estadísticas» con el icono de barras del mock");
 ok(partidos.includes("aria-label={`Ficha e ingesta del partido"), "la tarjeta conserva su enlace canónico a la ficha e ingesta");
 ok(!partidos.includes("Pizarra en directo"), "mock tachado: SIN botón «Pizarra en directo» en el listado");
@@ -562,17 +562,18 @@ ok(panel.includes("onSuiteLiveRowsChanged"), "panel: la libreta se refresca en v
 // Y LA PIZARRA TÁCTICA TAMBIÉN (míster 23-12-2026: «meter pizarra tactica
 // dentro de partidos, un boton en cada partido junto a analisis/estdistica y
 // que sea igual. quitala del indice») + «renombrar en el indice calndario»:
-// la entrada «Calendario» del índice pasa a decir «Hoy» (el nombre que la
-// propia app le da a esa vista) y «Pizarra Táctica» SALE del menú.
+// la entrada «Calendario» del índice pasa a decir «Entreno» (míster 23-12-2026:
+// «HOY no se tiene qeu llamar, te dije Entreno») y «Pizarra Táctica» SALE del menú.
 ok(!shell.includes('label: "Análisis"'), "mock tachado: «Análisis» ya NO está en el menú lateral");
 ok(!shell.includes('label: "Estadísticas"'), "el míster (23-12-2026): «la has sacado otra vez afuera» — «Estadísticas» ya NO está en el menú lateral");
 ok(!shell.includes('label: "Pizarra Táctica"'), "el míster (23-12-2026): «quitala del indice» — «Pizarra Táctica» ya NO está en el menú lateral");
 ok(!shell.includes('/dashboard/estadisticas", label'), "menú lateral: ninguna entrada apunta a /dashboard/estadisticas");
 ok(!shell.includes('/dashboard/analisis-cualitativo", label'), "mock tachado: la entrada al cualitativo fuera del NAV_ITEMS");
 ok(!shell.includes('/dashboard/pizarra", label'), "menú lateral: ninguna entrada apunta a /dashboard/pizarra (la herramienta vive dentro de Partidos)");
-ok(shell.includes('label: "Plantilla"') && shell.includes('label: "Hoy"') && shell.includes('label: "Tareas"') && shell.includes('label: "Partidos"'), "menú lateral COMPLETO con sus 4 entradas: Plantilla, Hoy, Tareas y Partidos");
+ok(shell.includes('label: "Plantilla"') && shell.includes('label: "Entreno"') && shell.includes('label: "Tareas"') && shell.includes('label: "Partidos"'), "menú lateral COMPLETO con sus 4 entradas: Plantilla, Entreno, Tareas y Partidos");
 ok(!shell.includes('label: "Calendario"'), "el míster (23-12-2026): «renombrar en el indice calndario» — la entrada «Calendario» ya NO existe");
-ok(shell.includes('{ key: "today", href: "/dashboard/calendario", label: "Hoy", icon: Calendar }'), "la entrada renombrada dice «Hoy» y sigue llevando al planificador semanal (/dashboard/calendario, AppShell active=\"today\")");
+ok(shell.includes('{ key: "today", href: "/dashboard/calendario", label: "Entreno", icon: Calendar }'), "la entrada renombrada dice «Entreno» (míster: «HOY no se tiene qeu llamar, te dije Entreno») y sigue llevando al planificador semanal (/dashboard/calendario, AppShell active=\"today\")");
+ok(!shell.includes('label: "Hoy"') && !shell.includes('label: "Calendario"'), "corrección del míster («HOY no se tiene qeu llamar, te dije Entreno»): la entrada NO se llama «Hoy» ni «Calendario»");
 ok(shell.includes("ESTADÍSTICAS, DENTRO DE PARTIDOS"), "estadísticas dentro: la decisión del míster queda documentada en el shell");
 ok(shell.includes("QUITAR DEL MENÚ LATERAL ANÁLISIS"), "menú lateral: la decisión del míster queda documentada en el shell");
 ok(shell.includes("PIZARRA TÁCTICA, DENTRO DE PARTIDOS"), "pizarra dentro: la decisión del míster queda documentada en el shell");
@@ -593,8 +594,8 @@ ok(partidos.includes('href="/dashboard/matches?tab=pizarra"'), "«Pizarra» al l
 ok(partidos.includes('tabRaw === "pizarra"'), "?tab=pizarra se parsea a la vista de la pizarra dentro de Partidos");
 ok(partidos.includes("<PizarraFisica"), "la pestaña «Pizarra» de Partidos pinta LA MISMA <PizarraFisica> de la ruta externa");
 ok(partidos.includes('from "@/components/dashboard/pizarra-fisica"') && paginaPizarra.includes('from "@/components/dashboard/pizarra-fisica"'), "EXACTAMENTE IGUAL por construcción: ruta externa y pestaña de Partidos comparten el MISMO componente");
-ok(partidos.includes('data-testid="btn-pizarra-partido"'), "el botón «Pizarra» vive en cada tarjeta analizada, junto a «Análisis» y «Estadísticas»");
-ok(partidos.includes("?tab=pizarra&g=${m.id}"), "el botón «Pizarra» de la tarjeta abre la pizarra DE ESE partido (?tab=pizarra&g=)");
+ok(partidos.includes('data-testid="btn-pizarra-partido"'), "el botón «Pizarra» vive en cada tarjeta, junto a «Análisis» y «Estadísticas»");
+ok(partidos.includes("?tab=pizarra&g=${id}"), "el botón «Pizarra» de la tarjeta abre la pizarra DE ESE partido (?tab=pizarra&g=)");
 ok(partidos.includes("Pizarra Táctica"), "la vista embebida conserva la cabecera «Pizarra Táctica» de la ruta externa");
 ok(partidos.includes("Herramienta activa"), "la vista embebida conserva el sello «Herramienta activa» de la ruta externa");
 ok(partidos.includes("pizarrasGuardadas"), "la vista embebida carga los partidos con SUS pizarras guardadas (mismas consultas que la ruta externa)");
@@ -603,6 +604,26 @@ ok(pizarraFisica.includes("partidosOrdenados"), "PizarraFisica: el partido de la
 ok(pizarraFisica.includes("Tu partido"), "PizarraFisica: el partido de la tarjeta sale marcado («Tu partido»)");
 ok(pizarraFisica.includes("@/app/dashboard/pizarra/actions"), "PizarraFisica: MISMAS server actions de guardar/abrir para la ruta externa y la pestaña");
 ok(paginaPizarra.includes("<PizarraFisica partidos={partidos} />"), "la ruta /dashboard/pizarra sigue existiendo por URL, EXACTA a la de siempre (la MISMA herramienta, sin partido inicial)");
+
+// LOS TRES BOTONES DE CADA PARTIDO (míster 23-12-2026: «al lado de cada
+// partido, en partidos, tienen qeu estar 3 botones. pizarra tactica/
+// analisis/estadisticas. la pizarra tactica estara en azul para pinchar y
+// utizarla en el partido insitu, habra una opcion para guardar esas
+// pizarras. el analisis estara en rojo si no se ha analizado el partido con
+// la herramienta de analisis, verde si si. Estadisticas estara en rojo como
+// el analisis, va a la par»).
+console.log("\n──────── 17 · TRES BOTONES EN CADA PARTIDO — AZUL / ROJO / VERDE ────────");
+ok(partidos.includes("function BotonesPartido"), "el trío vive en UNA sola pieza (<BotonesPartido>) compartida por las cuatro secciones");
+ok((partidos.match(/<BotonesPartido /g) ?? []).length >= 4, "3 botones en TODAS las tarjetas: ingesta pendiente, destacado, otros próximos y analizados");
+ok(partidos.includes("bg-blue-600") && partidos.includes("hover:bg-blue-500"), "PIZARRA TÁCTICA en AZUL (míster: «la pizarra tactica estara en azul para pinchar y utizarla en el partido insitu»)");
+ok(partidos.includes('title="Pizarra táctica — úsala en el partido, in situ (se pueden guardar)"'), "la pizarra azul avisa en el título: in situ Y con opción de guardar esas pizarras");
+ok(partidos.includes('href={`/dashboard/matches?tab=pizarra&g=${id}`}'), "la pizarra azul abre la herramienta de ESE partido (?tab=pizarra&g=), con guardar/abrir por partido");
+ok(partidos.includes("const colorEstado = analizado"), "el color de «Análisis»/«Estadísticas» depende del estado ANALYZED del partido");
+ok(partidos.includes('? "bg-brand-600 hover:bg-brand-400"') && partidos.includes(': "bg-red-600 hover:bg-red-500"'), "«Análisis» y «Estadísticas»: ROJO si no analizado, VERDE (brand) si sí — la estadística «va a la par»");
+ok((partidos.match(/data-testid="btn-pizarra-partido"/g) ?? []).length === 1 && (partidos.match(/data-testid="btn-analisis-partido"/g) ?? []).length === 1 && (partidos.match(/data-testid="btn-estadisticas-partido"/g) ?? []).length === 1, "los tres testids viven UNA vez (en la pieza compartida) y salen por tarjeta");
+ok((partidos.match(/aria-label=\{`Pizarra táctica del partido/g) ?? []).length >= 1, "aria por partido: la pizarra azul se anuncia con SU partido");
+ok(!partidos.includes("bg-cream-dark px-3 py-1.5"), "los botones beige de la entrega anterior quedan sustituidos por el trío con color");
+ok(partidos.includes("analizado={false}") && partidos.includes('analizado={m.status === "ANALYZED"}') && partidos.includes("analizado />"), "el estado llega bien: pendiente y próximos rojos, analizados verdes");
 
 // ESTADÍSTICAS COMO ANTES: UNA sola vista para la ruta externa y la pestaña.
 ok(paginaEst.includes("<EstadisticasView />") && paginaEst.includes('active="estadisticas"'), "la ruta /dashboard/estadisticas sigue existiendo, EXACTA a la de siempre (envoltorio de la vista compartida)");
