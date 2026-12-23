@@ -25,6 +25,12 @@
 // se importa y se EJECUTA con escenarios reales (empuje, cadena, atasco
 // contra el borde, balón apartado, colocación, acomodar al abrir,
 // determinismo y barrido completo del tablero).
+// 7ª (24-12-2026): «herramientas de la pizarra en una sola linea para poder
+// agrandar un poco la pizarra». → bloque ②·7: UNA única línea de controles
+// bajo el campo (superficie, mano, rotuladores, borrador, trazos, fichas Y
+// guardar/abrir/toda pantalla/reinicio — se acabó el riel superior), que
+// JAMÁS envuelve (overflow-x auto + shrink-0) y deja su altura al campo:
+// constante de marco 310 → 258, pizarra MÁS GRANDE.
 // ----------------------------------------------------------------------------
 // Verifica: ① la página /dashboard/pizarra no tiene ni sesiones en directo ni
 // texto descriptivo ni selector de alineación ni volcar once ni fases ni
@@ -102,16 +108,21 @@ CHECK("fondo verde mate con alternativa a blanco", /FONDO_VERDE/.test(fisica) &&
 CHECK("botón de superficie (Contrast) en el RIEL del marco, fuera del campo", /data-esquina/.test(fisica) && /Contrast/.test(fisica) && !/left-2\.5 top-2\.5/.test(fisicaCode));
 CHECK("bandeja inferior fija dentro del marco", /BANDEJA/.test(fisica) && /Bandeja inferior fija/.test(fisica));
 
-// Riel superior (5ª vuelta): los botones viven en el aluminio, fuera del campo
-console.log("   — riel superior del marco (botones fuera del campo) —");
-CHECK("riel superior ANTES del tapiz (botones fuera del campo)", (() => {
-  const riel = fisica.indexOf("Riel superior del marco");
+// UNA SOLA LÍNEA (7ª vuelta): todas las herramientas y acciones en UNA fila
+console.log("   — UNA SOLA LÍNEA bajo el campo (7ª vuelta) —");
+CHECK("SIN riel superior: se acabó la fila de arriba (todo en UNA línea)", !fisica.includes("Riel superior del marco"));
+CHECK("la línea única va DESPUÉS del tapiz (todo fuera del campo)", (() => {
+  const banda = fisica.indexOf("mt-2 flex flex-none items-center gap-x-1.5 overflow-x-auto");
   const tapiz = fisica.indexOf("ref={tapizRef}");
-  return riel >= 0 && tapiz > riel;
+  return banda >= 0 && tapiz >= 0 && tapiz < banda;
 })());
-CHECK("los 5 botones usan el estilo del riel (superficie, guardar, abrir, pantalla, reinicio)", (fisicaCode.match(/className=\{claseRiel\}/g) ?? []).length === 5);
+CHECK("los 5 botones de acción usan el estilo del riel (superficie, guardar, abrir, pantalla, reinicio)", (fisicaCode.match(/className=\{claseRiel\}/g) ?? []).length === 5);
 CHECK("el campo ya NO tiene botones de esquina absolutos encima", !/right-2\.5 top-2\.5/.test(fisicaCode) && !/left-2\.5 top-2\.5/.test(fisicaCode));
-CHECK("iconos del riel de 16 px (visibles, «que se vean bien»)", /<Save className="h-4 w-4" \/>/.test(fisica) && /<FolderOpen className="h-4 w-4" \/>/.test(fisica));
+CHECK("iconos de 16 px (visibles, «que se vean bien»)", /<Save className="h-4 w-4" \/>/.test(fisica) && /<FolderOpen className="h-4 w-4" \/>/.test(fisica));
+CHECK("la línea JAMÁS envuelve: overflow-x auto (se desliza de lado), sin flex-wrap en la banda", /mt-2 flex flex-none items-center gap-x-1\.5 overflow-x-auto/.test(fisica) && !/flex flex-none flex-wrap/.test(fisica));
+CHECK("los botones no se aplastan dentro de la línea (shrink-0 en herramientas y separadores)", (fisica.match(/shrink-0/g) ?? []).length >= 12);
+CHECK("botones compactos h-9 (antes h-12): la barra estrecha deja su altura al campo", (fisica.match(/h-9 /g) ?? []).length >= 5 && !/h-12/.test(fisica));
+CHECK("CAMPO MÁS GRANDE: constante de marco 310 → 258", /calc\(\(100dvh - 258px\) \* 1\.6129\)/.test(fisica) && !/100dvh - 310px/.test(fisica));
 
 // Imanes: inspección REAL del módulo (import ejecutable con bun)
 console.log("   — inventario de imanes (import real del módulo) —");
@@ -220,7 +231,7 @@ CHECK("sin tablero de proporción fija centrado (se acabó el tablero pequeño c
 CHECK("respeta las safe areas del iPhone (env(safe-area-inset-*))", (fisica.match(/env\(safe-area-inset-/g) ?? []).length === 4);
 CHECK("el marco es columna flexible que LLENA el viewport", /flex min-h-0 w-full flex-1 flex-col/.test(fisica));
 CHECK("el CAMPO se estira hasta llenar el hueco (h-full, sin aspect fijo a toda pantalla)", /todaPantalla \? "relative h-full w-full" : "relative aspect-\[100\/62\] w-full"/.test(fisica));
-CHECK("el hueco del campo es flexible (min-h-0 flex-1) y la bandeja conserva su tamaño (flex-none)", /min-h-0 flex-1 overflow-hidden/.test(fisica) && /flex flex-none flex-wrap/.test(fisica));
+CHECK("el hueco del campo es flexible (min-h-0 flex-1) y la línea única conserva su tamaño (flex-none)", /min-h-0 flex-1 overflow-hidden/.test(fisica) && /mt-2 flex flex-none items-center gap-x-1\.5 overflow-x-auto/.test(fisica));
 
 // ─────────── ⑥·5 FÍSICA REAL (6ª vuelta) ───────────
 console.log("\n⑥·5 — Física real: fichas que golpean y desplazan, sin solapes nunca");

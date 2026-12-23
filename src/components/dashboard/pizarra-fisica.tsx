@@ -87,6 +87,14 @@
 //     solapes. El motor es puro y determinista: src/lib/pizarra-fisica.ts
 //     (resolverChoques), verificado con escenarios reales en
 //     scripts/qa-pizarra-fisica.ts.
+//   · TODAS LAS HERRAMIENTAS EN UNA SOLA LÍNEA (7ª vuelta, 24-12-2026):
+//     «herramientas de la pizarra en una sola linea para poder agrandar un
+//     poco la pizarra». Se acabó el riel superior y la bandeja que envolvía
+//     en varias filas: superficie, mano, rotuladores, borrador, trazos,
+//     fichas Y las acciones (guardar, abrir, toda pantalla, reinicio) viven
+//     ahora en UNA única fila compacta bajo el campo — que en pantalla
+//     estrecha se desliza de lado y JAMÁS envuelve. Cada píxel que sobra de
+//     barra se lo gana el campo: la pizarra sale MÁS GRANDE.
 // ============================================================================
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -896,8 +904,10 @@ export function PizarraFisica({
   };
 
   // ---------- piezas de la bandeja ----------
+  // Herramientas de la línea única (7ª vuelta): compactas (h-9) y shrink-0
+  // — dentro de la fila que se desliza, ningún botón se aplasta.
   const claseHerramienta = (activa: boolean) =>
-    `relative flex items-center justify-center rounded-xl transition-all duration-150 ${
+    `relative flex shrink-0 items-center justify-center rounded-xl transition-all duration-150 ${
       activa
         ? "-translate-y-1 bg-white/75 shadow-md ring-2 ring-slate-500/50"
         : "hover:bg-white/40"
@@ -905,10 +915,12 @@ export function PizarraFisica({
 
   const lineaCampo = superficie === "verde" ? "rgba(255,255,255,0.78)" : "rgba(35,35,35,0.5)";
 
-  // Botones del riel superior: sobre el aluminio, oscuros y claros (5ª
-  // vuelta) — h-7, icono de 16 px, sin fondo salvo el hover.
+  // Botones de acción de la línea única (superficie, guardar, abrir, toda
+  // pantalla, reinicio): sobre el aluminio, oscuros y claros (5ª vuelta) —
+  // h-8, icono de 16 px, sin fondo salvo el hover; shrink-0 para que la
+  // línea se deslice sin aplastarlos.
   const claseRiel =
-    "flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 transition hover:bg-black/10 active:bg-black/20";
+    "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-600 transition hover:bg-black/10 active:bg-black/20";
 
   return (
     <div
@@ -927,12 +939,17 @@ export function PizarraFisica({
               padding:
                 "calc(5px + env(safe-area-inset-top)) calc(5px + env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) calc(5px + env(safe-area-inset-left))",
             }
-          : { width: "min(100%, calc((100dvh - 310px) * 1.6129))" }
+          : {
+              // 7ª vuelta: la barra única compacta libera 52 px de marco
+              // (310 → 258) y el campo los gana — pizarra más grande.
+              width: "min(100%, calc((100dvh - 258px) * 1.6129))",
+            }
       }
     >
       {/* Marco de aluminio fino — a toda pantalla LLENA el viewport (columna:
-          riel + campo flexible + bandeja) y el campo se estira hasta ocuparlo
-          todo: nada de tablero pequeño con negro alrededor. */}
+          campo flexible + bandeja única) y el campo se estira hasta ocupar
+          todo: nada de tablero pequeño con negro alrededor. 7ª vuelta: SIN
+          riel superior — el marco abre con el campo de una vez. */}
       <div
         className={
           todaPantalla
@@ -945,71 +962,9 @@ export function PizarraFisica({
             "0 24px 48px -20px rgba(15,23,42,0.55), 0 4px 10px rgba(15,23,42,0.18)",
         }}
       >
-        {/* Riel superior del marco (5ª vuelta): los botones viven FUERA del
-            campo, en el aluminio, «pero lo justo» — como la regleta de una
-            pizarra real. El campo queda LIMPIO, sin ningún botón encima. */}
-        <div className="mb-2 flex flex-none items-center justify-between gap-2 px-1">
-          <button
-            data-esquina
-            type="button"
-            onClick={() => setSuperficie((s) => (s === "verde" ? "blanca" : "verde"))}
-            title={
-              superficie === "verde"
-                ? "Cambiar a pizarra blanca"
-                : "Cambiar a pizarra verde"
-            }
-            className={claseRiel}
-          >
-            <Contrast className="h-4 w-4" />
-          </button>
-
-          <div className="flex items-center gap-1">
-            <button
-              data-esquina
-              type="button"
-              onClick={() => setPanel("guardar")}
-              title="Guardar pizarra — elige el partido; el nombre sale de la app de partidos"
-              className={claseRiel}
-            >
-              <Save className="h-4 w-4" />
-            </button>
-            <button
-              data-esquina
-              type="button"
-              onClick={() => setPanel("abrir")}
-              title="Abrir una pizarra guardada para seguir editándola"
-              className={claseRiel}
-            >
-              <FolderOpen className="h-4 w-4" />
-            </button>
-            <button
-              data-esquina
-              type="button"
-              onClick={alternarPantallaCompleta}
-              title={todaPantalla ? "Salir de pantalla completa" : "Pizarra a toda pantalla"}
-              className={claseRiel}
-            >
-              {todaPantalla ? (
-                <Minimize2 className="h-4 w-4" />
-              ) : (
-                <Maximize2 className="h-4 w-4" />
-              )}
-            </button>
-            <button
-              data-esquina
-              type="button"
-              onClick={resetTotal}
-              title="Reiniciar: formación inicial, sin tinta ni trazos"
-              className={claseRiel}
-            >
-              <RotateCcw className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
         {/* Tapiz: SOLO campo completo — a toda pantalla, estirado hasta llenar
-            el hueco entre el riel y la bandeja (las líneas del campo ya se
-            pintan con preserveAspectRatio none, así que estiran como tinta). */}
+            el hueco hasta la bandeja (las líneas del campo ya se pintan con
+            preserveAspectRatio none, así que estiran como tinta). */}
         <div
           className={
             todaPantalla
@@ -1195,30 +1150,55 @@ export function PizarraFisica({
           </div>
         </div>
 
-        {/* Bandeja inferior fija de herramientas (flex-none: a toda pantalla
-            el campo flexible manda y la bandeja conserva su tamaño justo) */}
+        {/* Bandeja inferior fija — UNA SOLA LÍNEA (7ª vuelta): «herramientas
+            de la pizarra en una sola linea para poder agrandar un poco la
+            pizarra». TODOS los controles viven en esta única fila compacta
+            bajo el campo — herramientas (superficie, mano, rotuladores,
+            borrador, trazos y fichas) y acciones (guardar, abrir, toda
+            pantalla, reinicio), que conservan su estilo de riel y siguen
+            FUERA del campo (5ª vuelta). La fila JAMÁS envuelve: overflow-x
+            auto la desliza de lado en pantalla estrecha, los botones no se
+            aplastan (shrink-0) y cada píxel de barra que sobra se lo gana
+            el campo (flex-none: a toda pantalla el campo flexible manda). */}
         <div
-          className="mt-[10px] flex flex-none flex-wrap items-center gap-x-2 gap-y-1 rounded-[12px] px-3 py-2"
+          className="mt-2 flex flex-none items-center gap-x-1.5 overflow-x-auto rounded-[12px] px-2 py-1.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           style={{
             background: BANDEJA,
             boxShadow:
               "inset 0 1px 3px rgba(0,0,0,0.35), inset 0 -1px 0 rgba(255,255,255,0.55)",
           }}
         >
+          {/* Superficie verde/blanca — abre la línea, donde antes abría el riel */}
+          <button
+            data-esquina
+            type="button"
+            onClick={() => setSuperficie((s) => (s === "verde" ? "blanca" : "verde"))}
+            title={
+              superficie === "verde"
+                ? "Cambiar a pizarra blanca"
+                : "Cambiar a pizarra verde"
+            }
+            className={claseRiel}
+          >
+            <Contrast className="h-4 w-4" />
+          </button>
+
+          <span className="h-6 w-px shrink-0 bg-black/15" />
+
           {/* Mano — modo mover imanes (por defecto) */}
           <button
             type="button"
             onClick={() => setModo("mano")}
             title="Mano — mover imanes (y tocar un trazo para seleccionarlo)"
-            className={`${claseHerramienta(modo === "mano")} h-12 flex-col gap-0.5 px-3`}
+            className={`${claseHerramienta(modo === "mano")} h-9 flex-col gap-0.5 px-2`}
           >
-            <Hand className="h-5 w-5 text-slate-700" />
-            <span className="text-[9px] font-black uppercase tracking-wide text-slate-600">
+            <Hand className="h-4 w-4 text-slate-700" />
+            <span className="text-[8px] font-black uppercase leading-none tracking-wide text-slate-600">
               Mano
             </span>
           </button>
 
-          <span className="mx-1 h-8 w-px bg-black/15" />
+          <span className="h-6 w-px shrink-0 bg-black/15" />
 
           {/* 3 rotuladores de borrado en seco */}
           {ROTULADORES.map((r) => {
@@ -1235,17 +1215,17 @@ export function PizarraFisica({
                   }
                 }}
                 title={`Rotulador ${r.nombre.toLowerCase()}${activo ? " — clic para volver a mover" : ""}`}
-                className={`${claseHerramienta(activo)} h-12 w-10 flex-col justify-end gap-0`}
+                className={`${claseHerramienta(activo)} h-9 w-8 flex-col justify-end gap-0`}
               >
                 <span
-                  className="block h-[26px] w-[13px] rounded-t-[6px] rounded-b-[2px]"
+                  className="block h-[20px] w-[11px] rounded-t-[5px] rounded-b-[2px]"
                   style={{
                     background: `linear-gradient(90deg, ${r.cuerpo} 58%, rgba(0,0,0,0.22))`,
                     boxShadow: "0 2px 3px rgba(0,0,0,0.3)",
                   }}
                 />
                 <span
-                  className="block h-[9px] w-[13px]"
+                  className="block h-[7px] w-[11px]"
                   style={{
                     background: r.punta,
                     clipPath: "polygon(0 0, 100% 0, 50% 100%)",
@@ -1255,7 +1235,7 @@ export function PizarraFisica({
             );
           })}
 
-          <span className="mx-1 h-8 w-px bg-black/15" />
+          <span className="h-6 w-px shrink-0 bg-black/15" />
 
           {/* Borrador de fieltro — doble clic: limpiar todo lo dibujado */}
           <button
@@ -1263,10 +1243,10 @@ export function PizarraFisica({
             onClick={() => setModo(modo === "borrador" ? "mano" : "borrador")}
             onDoubleClick={limpiarTinta}
             title="Borrador de fieltro — borra la tinta · doble clic: limpiar tinta y trazos"
-            className={`${claseHerramienta(modo === "borrador")} h-12 w-14 flex-col justify-center`}
+            className={`${claseHerramienta(modo === "borrador")} h-9 w-12 flex-col justify-center`}
           >
             <span
-              className="block h-[24px] w-[40px] overflow-hidden rounded-[4px]"
+              className="block h-[19px] w-[32px] overflow-hidden rounded-[3px]"
               style={{
                 background:
                   "linear-gradient(180deg, #4a5058 0%, #3a4048 62%, #2f343b 100%)",
@@ -1274,13 +1254,13 @@ export function PizarraFisica({
               }}
             >
               <span
-                className="mt-[16px] block h-[8px] w-full"
+                className="mt-[13px] block h-[6px] w-full"
                 style={{ background: "linear-gradient(180deg, #dde1e6, #b9bfc7)" }}
               />
             </span>
           </button>
 
-          <span className="mx-1 h-8 w-px bg-black/15" />
+          <span className="h-6 w-px shrink-0 bg-black/15" />
 
           {/* Flechas, recta y círculo — a continuación del borrador; trazos
               individuales que se quitan uno a uno desde el modo Mano */}
@@ -1300,7 +1280,7 @@ export function PizarraFisica({
                     ? `${h.nombre} — dibuja con la tinta del rotulador activo`
                     : `${h.nombre} — arrastra para marcar la zona (sin contorno)`
                 }
-                className={`${claseHerramienta(activo)} h-12 w-10`}
+                className={`${claseHerramienta(activo)} h-9 w-8`}
               >
                 <IconoTrazo tipo={h.id} />
                 {deTinta && (
@@ -1313,7 +1293,7 @@ export function PizarraFisica({
             );
           })}
 
-          <span className="mx-1 h-8 w-px bg-black/15" />
+          <span className="h-6 w-px shrink-0 bg-black/15" />
 
           {/* Herramienta Fichas (3ª vuelta): poner y quitar fichas rojas y
               azules — tocar una ficha la quita; tocar espacio libre pone una
@@ -1322,16 +1302,16 @@ export function PizarraFisica({
             type="button"
             onClick={() => setModo(modo === "fichas" ? "mano" : "fichas")}
             title="Fichas — tocar una ficha la quita · tocar espacio libre pone una del color armado"
-            className={`${claseHerramienta(modo === "fichas")} h-12 w-12 flex-col gap-0.5 px-1`}
+            className={`${claseHerramienta(modo === "fichas")} h-9 w-10 flex-col gap-0.5 px-1`}
           >
             <IconoFichas />
-            <span className="text-[9px] font-black uppercase tracking-wide text-slate-600">
+            <span className="text-[8px] font-black uppercase leading-none tracking-wide text-slate-600">
               Fichas
             </span>
           </button>
 
           {modo === "fichas" && (
-            <span className="flex items-center gap-1.5 px-0.5">
+            <span className="flex shrink-0 items-center gap-1 px-0.5">
               {(["rival", "propio"] as EquipoIman[]).map((eq) => (
                 <button
                   key={eq}
@@ -1342,7 +1322,7 @@ export function PizarraFisica({
                       ? "Armadas: fichas ROJAS — toca la pizarra para ponerlas"
                       : "Armadas: fichas AZULES — toca la pizarra para ponerlas"
                   }
-                  className={`h-5 w-5 rounded-full transition-all ${
+                  className={`h-4 w-4 rounded-full transition-all ${
                     colorFichas === eq
                       ? "scale-110 ring-2 ring-slate-600 ring-offset-1"
                       : "opacity-60 hover:opacity-100"
@@ -1357,7 +1337,52 @@ export function PizarraFisica({
             </span>
           )}
 
-          <div className="flex-1" />
+          {/* El hueco crece en pantallas anchas y cede en estrechas: las
+              acciones cierran SIEMPRE la misma línea, sin apartarse */}
+          <span className="min-w-[6px] flex-1" />
+
+          {/* Acciones de la pizarra — antes en el riel superior, ahora
+              cierran la ÚNICA línea (siguen fuera del campo, 5ª vuelta) */}
+          <button
+            data-esquina
+            type="button"
+            onClick={() => setPanel("guardar")}
+            title="Guardar pizarra — elige el partido; el nombre sale de la app de partidos"
+            className={claseRiel}
+          >
+            <Save className="h-4 w-4" />
+          </button>
+          <button
+            data-esquina
+            type="button"
+            onClick={() => setPanel("abrir")}
+            title="Abrir una pizarra guardada para seguir editándola"
+            className={claseRiel}
+          >
+            <FolderOpen className="h-4 w-4" />
+          </button>
+          <button
+            data-esquina
+            type="button"
+            onClick={alternarPantallaCompleta}
+            title={todaPantalla ? "Salir de pantalla completa" : "Pizarra a toda pantalla"}
+            className={claseRiel}
+          >
+            {todaPantalla ? (
+              <Minimize2 className="h-4 w-4" />
+            ) : (
+              <Maximize2 className="h-4 w-4" />
+            )}
+          </button>
+          <button
+            data-esquina
+            type="button"
+            onClick={resetTotal}
+            title="Reiniciar: formación inicial, sin tinta ni trazos"
+            className={claseRiel}
+          >
+            <RotateCcw className="h-4 w-4" />
+          </button>
         </div>
       </div>
 
