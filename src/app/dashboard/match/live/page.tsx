@@ -7,9 +7,6 @@
 // <LiveMatchBoard> (cliente): reloj de partido, pizarra con titulares,
 // banqueta, ficha 1-toque por jugador, hechos de juego y sync de vídeo.
 // La ruta se firma desde Partidos con ?g=<id> para máxima robustez.
-// DISEÑO: el aspecto es EL DE PARTIDOS (petición del míster 23-12-2026):
-// cabecera clara sticky con insignia de icono, fondo crema y tarjetas blancas
-// — el mismo lenguaje visual de la lista de partidos, sin borrar funciones.
 // ============================================================================
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -133,31 +130,26 @@ export default async function LiveMatchPage({
 
   return (
     <AppShell active="matches" userName={user.name} role={user.role}>
-    <main className="min-h-screen bg-cream pb-28">
-      <header className="sticky top-0 z-20 border-b border-cream-border bg-white/85 backdrop-blur">
-        <div className="mx-auto max-w-5xl px-4 py-3">
+    <main className="min-h-screen bg-[#0a1a10] pb-28">
+      <header className="sticky top-0 z-20 border-b border-[#1c3a26] bg-[#071509]/90 backdrop-blur">
+        <div className="mx-auto max-w-5xl px-4 py-4">
           <Link
             href="/dashboard/matches"
-            className="inline-flex items-center gap-1.5 text-xs text-[#6c8070] hover:text-[#3d5844] transition-colors min-h-[36px]"
+            className="inline-flex items-center gap-1.5 text-xs text-[#8aa28d] hover:text-[#c3d2c2] transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden /> Partidos
           </Link>
-          <div className="mt-1 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-2xl bg-brand-600/10 border border-emerald-500/30 flex items-center justify-center shrink-0">
-                <Radio className="w-5 h-5 text-brand-600" aria-hidden />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] text-[#6c8070] leading-tight truncate">
-                  Análisis en directo · {format(match.kickoffAt, "EEE d MMM · HH:mm'h'", { locale: es })}
-                  {match.competition ? ` · ${match.competition}` : ""}
-                </p>
-                <h1 className="text-base font-black text-peel leading-tight truncate">
-                  {match.isHome ? "vs" : "@"} {match.opponent}
-                </h1>
-              </div>
+          <div className="mt-1.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs text-[#8aa28d] leading-tight truncate">
+                {format(match.kickoffAt, "EEE d MMM · HH:mm'h'", { locale: es })}
+                {match.competition ? ` · ${match.competition}` : ""}
+              </p>
+              <h1 className="text-2xl font-black text-cream leading-tight truncate">
+                {match.isHome ? "vs" : "@"} {match.opponent}
+              </h1>
             </div>
-            <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-brand-600/50 bg-brand-600/10 px-3 py-1 text-xs font-bold text-brand-600">
+            <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-brand-600/50 bg-brand-600/10 px-3 py-1 text-xs font-bold text-brand-400">
               <Radio className="w-3.5 h-3.5 animate-pulse" aria-hidden /> Directo
             </span>
           </div>
@@ -172,7 +164,7 @@ export default async function LiveMatchPage({
           initialSession={sessionData}
           initialEvents={eventData}
         />
-        <p className="mt-3 text-xs text-[#8a9a8d] px-1">
+        <p className="mt-3 text-xs text-[#6d8070] px-1">
           Cada toque se guarda al instante con el minuto del reloj. Tras el
           pitido, registra la ingesta completa desde Partidos para alimentar al
           motor.

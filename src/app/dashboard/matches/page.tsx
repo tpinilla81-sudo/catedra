@@ -11,6 +11,7 @@ import Link from "next/link";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import {
+  ArrowLeft,
   CalendarDays,
   CheckCircle2,
   ChevronRight,
@@ -23,14 +24,38 @@ import { Badge } from "@/components/ui/badge";
 import { AppShell } from "@/components/dashboard/app-shell";
 import { NewMatchDialog } from "@/components/match/new-match-dialog";
 import { CalendarioDialog } from "@/components/match/calendario-dialog";
+import {
+  LiveMatchBoard,
+  type LiveEvaluationData,
+  type LivePlayerData,
+} from "@/components/match/live-match-board";
 import { mondayOf } from "@/lib/utils/dates";
 import { SEMAPHORE_META } from "@/lib/taxonomy";
 import { requireTenantContext } from "@/lib/session";
 import { toEventoDTO, type CalendarEventoDTO } from "@/lib/calendar-persist";
+import {
+  sessionElapsedSeconds,
+  type MatchSessionDTO,
+  type TelemetryEventDTO,
+} from "@/lib/pilar3";
 
 export const dynamic = "force-dynamic";
 
-export default async function MatchesPage() {
+export default async function MatchesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; g?: string }>;
+}) {
+  // EL ANÁLISIS, DENTRO DE PARTIDOS (míster 23-12-2026: «LA SECCIÓN ANÁLISIS
+  // HAY QUE METERLA EN PARTIDOS SIN BORRAR NADA… EL DISEÑO DE LA INTERFACE
+  // TIENE QUE SER EL QUE HABÍA ANTERIORMENTE EN PIZARRA EN DIRECTO»): la
+  // pestaña «Análisis» de esta página incrusta la pizarra en directo del
+  // partido elegido (?g=) aquí dentro, con el vestuario nocturno de siempre.
+  const { tab: tabRaw, g: gRaw } = await searchParams;
+  const vista: "partidos" | "analisis" =
+    tabRaw === "analisis" ? "analisis" : "partidos";
+  const tabActual = (t: "partidos" | "analisis") =>
+    vista === t ? "page" : undefined;
   const { db, team, user } = await requireTenantContext();
   const now = new Date();
 
@@ -63,6 +88,112 @@ export default async function MatchesPage() {
   });
   const calendario: CalendarEventoDTO[] = calendarioRows.map(toEventoDTO);
 
+  // ─── SELECCIÓN DEL ANÁLISIS EMBEBIDO ───
+  // Mismas consultas que /dashboard/match/live (el tablón de toda la vida):
+  // el partido con sus evaluaciones y tags, la plantilla activa, la SESIÓN EN
+  // DIRECTO (reloj autoritativo del servidor) y la telemetría grabada.
+  // <LiveMatchBoard> es EL MISMO componente; aquí sólo cambia el marco: vive
+  // DENTRO de la página de Partidos, y nada de fuera se toca ni se borra.
+  const seleccionado =
+    vista === "analisis" && gRaw
+      ? await db.match.findUnique({
+          where: { id: gRaw },
+          include: { liveEvaluations: { include: { tags: true } } },
+        })
+      : null;
+  const selValida =
+    seleccionado && seleccionado.teamId === team.id ? seleccionado : null;
+
+  let livePlayers: LivePlayerData[] = [];
+  let liveEvaluations: LiveEvaluationData[] = [];
+  let liveSession: MatchSessionDTO | null = null;
+  let liveEvents: TelemetryEventDTO[] = [];
+  if (selValida) {
+    const [players, session, events] = await Promise.all([
+      db.player.findMany({
+        where: { teamId: team.id, isActive: true },
+        orderBy: [{ shirtNumber: "asc" }, { lastName: "asc" }],
+      }),
+      db.matchSession.findUnique({ where: { matchId: selValida.id } }),
+      db.matchTelemetryEvent.findMany({
+        where: { matchId: selValida.id },
+        orderBy: [{ minute: "asc" }, { timestamp: "asc" }],
+        take: 300,
+        select: {
+          id: true,
+          playerId: true,
+          minute: true,
+          timestamp: true,
+          type: true,
+          value: true,
+          coordinatesX: true,
+          coordinatesY: true,
+          coordinatesX2: true,
+          coordinatesY2: true,
+        },
+      }),
+    ]);
+
+    livePlayers = players.map((p) => ({
+      id: p.id,
+      firstName: p.firstName,
+      lastName: p.lastName,
+      shirtNumber: p.shirtNumber,
+      primaryPosition: p.primaryPosition,
+      secondaryPositions: p.secondaryPositions,
+      fatigueRPE: p.fatigueRPE,
+      medicalNotes: p.medicalNotes,
+      academicStress: p.academicStress,
+      tacticalStrength: p.tacticalStrength || null,
+      status: p.status,
+      statusNote: p.statusNote,
+      technicalRating: p.technicalRating,
+      tacticalRating: p.tacticalRating,
+      physicalRating: p.physicalRating,
+    }));
+
+    liveEvaluations = selValida.liveEvaluations.map((e) => ({
+      playerId: e.playerId,
+      isStarter: e.isStarter,
+      fatigueFlag: e.fatigueFlag,
+      clinicalFlag: e.clinicalFlag,
+      tacticalFlag: e.tacticalFlag,
+      statusUpdatedAt: e.statusUpdatedAt?.toISOString() ?? null,
+      tags: e.tags.map((t) => ({
+        id: t.id,
+        code: t.code,
+        type: t.type,
+        createdAt: t.createdAt.toISOString(),
+      })),
+    }));
+
+    liveSession = session
+      ? {
+          id: session.id,
+          matchId: session.matchId,
+          status: session.status,
+          clockBaseSeconds: session.clockBaseSeconds,
+          clockStartedAt: session.clockStartedAt?.toISOString() ?? null,
+          videoUrl: session.videoUrl,
+          videoOffsetSeconds: session.videoOffsetSeconds,
+          elapsedSeconds: sessionElapsedSeconds(session),
+        }
+      : null;
+
+    liveEvents = events.map((e) => ({
+      id: e.id,
+      playerId: e.playerId,
+      minute: e.minute,
+      timestamp: e.timestamp.toISOString(),
+      type: e.type,
+      value: e.value,
+      coordinatesX: e.coordinatesX,
+      coordinatesY: e.coordinatesY,
+      coordinatesX2: e.coordinatesX2,
+      coordinatesY2: e.coordinatesY2,
+    }));
+  }
+
   const pending = matches.filter(
     (m) => m.kickoffAt < now && m.status !== "ANALYZED",
   );
@@ -87,6 +218,117 @@ export default async function MatchesPage() {
       role={user.role}
       pendingIngest={pending.length}
     >
+    {vista === "analisis" ? (
+    <main className="h-full flex flex-col overflow-hidden bg-[#0a1a10]">
+      {/* ============ PIZARRA EN DIRECTO, DENTRO DE PARTIDOS ============ */}
+      {/* El mismo tablón de siempre (<LiveMatchBoard>) con EL DISEÑO QUE
+          HABÍA ANTERIORMENTE en la Pizarra en directo dentro de Partidos:
+          vestuario nocturno #0a1a10/#0f2317/#1c3a26. Nada de esta página se
+          borra: la vista de partidos sigue entera en la otra pestaña. */}
+      <div className="flex-none border-b border-[#1c3a26] bg-[#071509]/90 backdrop-blur z-10">
+        <div className="mx-auto max-w-5xl px-4 py-3">
+          <div className="flex items-center justify-between gap-3">
+            <Link
+              href="/dashboard/matches"
+              className="inline-flex items-center gap-1.5 text-xs text-[#8aa28d] hover:text-[#c3d2c2] transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden /> Partidos
+            </Link>
+            <nav aria-label="Vistas de Partidos" className="flex items-center gap-1 rounded-xl border border-[#1c3a26] bg-[#071509]/60 p-1">
+              <Link
+                href="/dashboard/matches"
+                aria-current={tabActual("partidos")}
+                className="rounded-lg px-3 py-1.5 text-xs font-bold text-[#8aa28d] transition hover:text-cream"
+              >
+                Partidos
+              </Link>
+              <Link
+                href="/dashboard/matches?tab=analisis"
+                aria-current={tabActual("analisis")}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1c3a26] px-3 py-1.5 text-xs font-black text-cream"
+              >
+                <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis
+              </Link>
+            </nav>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs text-[#8aa28d] leading-tight truncate">
+                {selValida
+                  ? format(selValida.kickoffAt, "EEE d MMM · HH:mm'h'", { locale: es })
+                  : `Pilar 3 · ${team.name}`}
+                {selValida?.competition ? ` · ${selValida.competition}` : ""}
+              </p>
+              <h1 className="text-2xl font-black text-cream leading-tight truncate">
+                {selValida
+                  ? `${selValida.isHome ? "vs" : "@"} ${selValida.opponent}`
+                  : "Análisis en directo"}
+              </h1>
+            </div>
+            {selValida && (
+              <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-brand-600/50 bg-brand-600/10 px-3 py-1 text-xs font-bold text-brand-400">
+                <Radio className="w-3.5 h-3.5 animate-pulse" aria-hidden /> Directo
+              </span>
+            )}
+          </div>
+          {matches.length > 0 && (
+            <div className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-1" data-testid="analisis-partido-picker">
+              {matches.map((m) => (
+                <Link
+                  key={m.id}
+                  href={`/dashboard/matches?tab=analisis&g=${m.id}`}
+                  aria-current={m.id === selValida?.id ? "true" : undefined}
+                  className={
+                    m.id === selValida?.id
+                      ? "shrink-0 rounded-xl border border-brand-600/60 bg-brand-600/15 px-2.5 py-1 text-[11px] font-bold text-cream"
+                      : "shrink-0 rounded-xl border border-[#1c3a26] bg-[#0f2317] px-2.5 py-1 text-[11px] font-bold text-[#8aa28d] transition hover:border-[#2a4a34] hover:text-cream"
+                  }
+                >
+                  {m.isHome ? "vs" : "@"} {m.opponent}
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+        <div className="mx-auto max-w-5xl px-4 pt-5 pb-28">
+          {selValida ? (
+            <>
+              <LiveMatchBoard
+                matchId={selValida.id}
+                players={livePlayers}
+                initialEvaluations={liveEvaluations}
+                initialSession={liveSession}
+                initialEvents={liveEvents}
+              />
+              <p className="mt-3 text-xs text-[#6d8070] px-1">
+                Cada toque se guarda al instante con el minuto del reloj. Tras el
+                pitido, registra la ingesta completa desde Partidos para alimentar al
+                motor.
+              </p>
+            </>
+          ) : (
+            <div
+              className="rounded-3xl border border-[#1c3a26] bg-[#0f2317] p-6 text-center"
+              data-testid="analisis-vacio"
+            >
+              <Radio className="w-8 h-8 mx-auto text-brand-400" aria-hidden />
+              <h2 className="mt-2 text-lg font-black text-cream">
+                El análisis de cada partido, aquí dentro
+              </h2>
+              <p className="mt-1.5 text-sm text-[#8aa28d] leading-relaxed max-w-md mx-auto">
+                {gRaw
+                  ? "Ese partido ya no aparece aquí (o no es de este equipo). Elige otro arriba."
+                  : "Elige el partido arriba: su pizarra en directo se abre aquí, dentro de Partidos, con el diseño de siempre."}
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    </main>
+    ) : (
     <main className="h-full flex flex-col overflow-hidden bg-cream">
       {/* ================= ZONA FIJA (sticky master) ================= */}
       <div className="flex-none border-b border-cream-border bg-white/85 backdrop-blur z-10">
@@ -105,6 +347,27 @@ export default async function MatchesPage() {
             <NewMatchDialog />
           </div>
         </header>
+        {/* PESTAÑAS DE PARTIDOS — «Partidos» y «Análisis»: el análisis de cada
+            partido se abre aquí dentro (el tablón de toda la vida, con su
+            diseño de siempre), sin quitar ni una sola cosa de esta página. */}
+        <nav aria-label="Vistas de Partidos" className="mx-auto max-w-5xl px-4 pb-2">
+          <div className="flex items-center gap-1 rounded-xl border border-cream-border bg-cream-dark p-1 w-fit">
+            <Link
+              href="/dashboard/matches"
+              aria-current={tabActual("partidos")}
+              className="rounded-lg bg-white px-3 py-1.5 text-xs font-black text-peel shadow-sm border border-cream-border"
+            >
+              Partidos
+            </Link>
+            <Link
+              href="/dashboard/matches?tab=analisis"
+              aria-current={tabActual("analisis")}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
+            >
+              <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis
+            </Link>
+          </div>
+        </nav>
       </div>
 
       {/* ================= SCROLL: calendario ================= */}
@@ -277,6 +540,7 @@ export default async function MatchesPage() {
         </div>
       </div>
     </main>
+    )}
     </AppShell>
   );
 }

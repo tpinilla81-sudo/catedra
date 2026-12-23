@@ -13,7 +13,7 @@
 // persisten como ACTION (texto libre ≤140) en MatchTelemetryEvent: aparecen
 // en la línea temporal del tablón y los lee la ingesta post-partido.
 // El blob local manda sobre la URL de la sesión (mismo criterio que la
-// pizarra espacial). Paleta PARTIDOS de la casa (crema/blanco/verde marca),
+// pizarra espacial). Paleta vestuario nocturno de la casa (#0a1a10/#0f2317),
 // nada del slate del mock.
 // ============================================================================
 
@@ -54,15 +54,15 @@ const QUICK_SECTIONS: {
     label: "Ofensiva",
     hint: "Construcción & Ataque",
     emoji: "⚽",
-    active: "bg-brand-600 text-white border-brand-600 shadow-lg",
-    dot: "bg-brand-600",
+    active: "bg-brand-600 text-cream border-brand-600 shadow-lg",
+    dot: "bg-brand-400",
   },
   {
     id: "DEFENSIVA",
     label: "Defensiva",
     hint: "Pressing & Bloque",
     emoji: "🛡️",
-    active: "bg-[#c62f32] text-white border-[#c62f32] shadow-lg",
+    active: "bg-[#c62f32] text-cream border-[#c62f32] shadow-lg",
     dot: "bg-[#e05252]",
   },
   {
@@ -70,7 +70,7 @@ const QUICK_SECTIONS: {
     label: "A.B.P.",
     hint: "Balón Parado",
     emoji: "🚩",
-    active: "bg-[#e3a93c] text-[#4a2f04] border-[#e3a93c] shadow-lg",
+    active: "bg-[#e3a93c] text-[#0a1a10] border-[#e3a93c] shadow-lg",
     dot: "bg-[#e3a93c]",
   },
   {
@@ -78,7 +78,7 @@ const QUICK_SECTIONS: {
     label: "Transición",
     hint: "Ataque / Defensa",
     emoji: "⚡",
-    active: "bg-[#8b5cf6] text-white border-[#8b5cf6] shadow-lg",
+    active: "bg-[#8b5cf6] text-cream border-[#8b5cf6] shadow-lg",
     dot: "bg-[#a78bfa]",
   },
 ];
@@ -186,24 +186,24 @@ export function QuickChronoBoard({
 
   return (
     <section
-      className="rounded-3xl border border-cream-border bg-white p-4"
+      className="rounded-3xl border border-[#1c3a26] bg-[#0f2317] p-4"
       aria-label="Análisis dinámico en directo"
       data-testid="quick-board"
     >
       {/* cabecera: título + reloj del partido (autoritativo, sin controles duplicados) */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-brand-600" aria-hidden />
-          <h2 className="text-sm font-bold text-peel">
-            Análisis Dinámico <span className="text-[#6c8070]">// Cronómetro &amp; Secciones</span>
+          <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-brand-400" aria-hidden />
+          <h2 className="text-sm font-bold text-[#dfe9d8]">
+            Análisis Dinámico <span className="text-[#8aa28d]">// Cronómetro &amp; Secciones</span>
           </h2>
         </div>
-        <div className="flex items-center gap-2 rounded-xl border border-cream-border bg-cream px-3 py-1.5">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#6c8070]">
+        <div className="flex items-center gap-2 rounded-xl border border-[#1c3a26] bg-[#0a1a10] px-3 py-1.5">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#8aa28d]">
             Partido:
           </span>
           <span
-            className="font-mono text-sm font-bold tracking-wider text-brand-600"
+            className="font-mono text-sm font-bold tracking-wider text-brand-400"
             data-testid="quick-clock"
           >
             {formatClock(elapsedSeconds)}
@@ -214,7 +214,7 @@ export function QuickChronoBoard({
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
         {/* ---------- columna izquierda: vídeo + historial ---------- */}
         <div className="flex flex-col gap-3 lg:col-span-5">
-          <div className="relative w-full overflow-hidden rounded-xl border border-cream-border bg-black shadow-inner">
+          <div className="relative w-full overflow-hidden rounded-xl border border-[#1c3a26] bg-black shadow-inner">
             {directUrl ? (
               <video
                 ref={videoRef}
@@ -226,7 +226,7 @@ export function QuickChronoBoard({
               />
             ) : (
               <div
-                className="flex aspect-video w-full flex-col items-center justify-center gap-1 p-4 text-center text-[#6c8070]"
+                className="flex aspect-video w-full flex-col items-center justify-center gap-1 p-4 text-center text-[#8aa28d]"
                 data-testid="quick-video-empty"
               >
                 <span className="text-xl" aria-hidden>
@@ -241,7 +241,7 @@ export function QuickChronoBoard({
 
           <button
             onClick={onPickLocalVideo}
-            className="self-start rounded-lg border border-brand-600/60 bg-brand-600/10 px-3 py-1.5 text-xs font-bold text-brand-600 transition-colors hover:bg-brand-600/20 active:scale-95"
+            className="self-start rounded-lg border border-brand-600/60 bg-brand-600/10 px-3 py-1.5 text-xs font-bold text-brand-400 transition-colors hover:bg-brand-600/20 active:scale-95"
             aria-label="Cargar vídeo MP4 desde el ordenador"
             data-testid="btn-local-video-quick"
           >
@@ -249,7 +249,7 @@ export function QuickChronoBoard({
           </button>
           {localVideo && (
             <span
-              className="max-w-[220px] truncate rounded-lg border border-cream-border-strong bg-cream px-2 py-1 font-mono text-[10px] text-brand-600"
+              className="max-w-[220px] truncate rounded-lg border border-[#2a4a34] bg-[#0a1a10] px-2 py-1 font-mono text-[10px] text-brand-400"
               data-testid="quick-video-name"
             >
               📁 {localVideo.name}
@@ -257,13 +257,13 @@ export function QuickChronoBoard({
           )}
 
           {/* historial en directo */}
-          <div className="min-h-[120px] flex-1 rounded-xl border border-cream-border bg-cream/70 p-2">
-            <span className="mb-1 block text-[10px] font-semibold text-[#6c8070]">
+          <div className="min-h-[120px] flex-1 rounded-xl border border-[#1c3a26] bg-[#0a1a10]/60 p-2">
+            <span className="mb-1 block text-[10px] font-semibold text-[#8aa28d]">
               Eventos Registrados con Crono en Marcha
             </span>
             {rows.length === 0 ? (
               <p
-                className="px-1 text-[11px] italic text-[#8a9a8d]"
+                className="px-1 text-[11px] italic text-[#6d8070]"
                 data-testid="quick-empty"
               >
                 Elige una sección a la derecha y pulsa cualquier evento para
@@ -274,22 +274,22 @@ export function QuickChronoBoard({
                 {rows.map((r) => (
                   <li
                     key={r.id}
-                    className="flex items-center justify-between gap-2 rounded border border-cream-border bg-white px-2 py-1.5 text-[11px]"
+                    className="flex items-center justify-between gap-2 rounded border border-[#1c3a26] bg-[#0f2317] px-2 py-1.5 text-[11px]"
                     data-testid={`quick-row-${r.id}`}
                   >
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="shrink-0 font-mono font-bold text-brand-600">
+                      <span className="shrink-0 font-mono font-bold text-brand-400">
                         [{r.clockText}]
                       </span>
-                      <span className="truncate font-bold text-peel">{r.label}</span>
-                      <span className="shrink-0 rounded bg-cream-dark px-1 py-0.5 text-[9px] text-[#5d7263]">
+                      <span className="truncate font-bold text-[#dfe9d8]">{r.label}</span>
+                      <span className="shrink-0 rounded bg-[#1c3a26] px-1 py-0.5 text-[9px] text-[#a9bca9]">
                         {r.sectionLabel}
                       </span>
                     </div>
                     {r.videoSeconds != null && directUrl && (
                       <button
                         onClick={() => playClip(r.videoSeconds!)}
-                        className="shrink-0 rounded bg-brand-600 px-2 py-0.5 text-[10px] font-medium text-white transition-colors hover:bg-brand-500"
+                        className="shrink-0 rounded bg-brand-600 px-2 py-0.5 text-[10px] font-medium text-cream transition-colors hover:bg-brand-400"
                         aria-label="Reproducir el clip del instante registrado"
                         data-testid={`quick-clip-${r.id}`}
                       >
@@ -304,18 +304,18 @@ export function QuickChronoBoard({
         </div>
 
         {/* ---------- columna derecha: secciones + catálogo instantáneo ---------- */}
-        <div className="flex flex-col gap-2 rounded-xl border border-cream-border bg-cream/50 p-2.5 lg:col-span-7">
+        <div className="flex flex-col gap-2 rounded-xl border border-[#1c3a26] bg-[#0a1a10]/40 p-2.5 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-1">
-            <span className="text-[11px] font-bold uppercase text-[#5d7263]">
+            <span className="text-[11px] font-bold uppercase text-[#a9bca9]">
               Selección de Sección Táctica en Directo
             </span>
-            <span className="text-[10px] text-[#8a9a8d]">
+            <span className="text-[10px] text-[#6d8070]">
               Los eventos se filtran automáticamente al tocar la sección
             </span>
           </div>
 
           {/* botonera de secciones */}
-          <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-cream-border bg-white p-1.5 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-[#1c3a26] bg-[#0f2317] p-1.5 sm:grid-cols-4">
             {QUICK_SECTIONS.map((s) => {
               const active = s.id === activeSection;
               return (
@@ -326,7 +326,7 @@ export function QuickChronoBoard({
                   className={`flex flex-col items-center gap-0.5 rounded-lg border px-1 py-2 text-[11px] font-bold transition ${
                     active
                       ? s.active
-                      : "border-transparent bg-cream text-[#6c8070] hover:text-peel"
+                      : "border-transparent bg-[#0a1a10] text-[#8aa28d] hover:text-[#dfe9d8]"
                   }`}
                   aria-label={`Sección ${s.label}`}
                   data-testid={`quick-cat-${s.id.toLowerCase()}`}
@@ -341,15 +341,15 @@ export function QuickChronoBoard({
           </div>
 
           {/* bandeja de eventos de la sección activa */}
-          <div className="flex flex-1 flex-col gap-2 overflow-y-auto rounded-lg border border-cream-border bg-cream/70 p-2.5">
-            <div className="flex items-center justify-between border-b border-cream-border pb-1.5">
+          <div className="flex flex-1 flex-col gap-2 overflow-y-auto rounded-lg border border-[#1c3a26] bg-[#0a1a10]/60 p-2.5">
+            <div className="flex items-center justify-between border-b border-[#1c3a26] pb-1.5">
               <span
-                className="text-[10px] font-bold uppercase tracking-wider text-brand-600"
+                className="text-[10px] font-bold uppercase tracking-wider text-brand-400"
                 data-testid="quick-catalog-title"
               >
                 Eventos disponibles para: [{sectionMeta.id}]
               </span>
-              <span className="font-mono text-[10px] text-[#8a9a8d]">
+              <span className="font-mono text-[10px] text-[#6d8070]">
                 Pulsa para registrar al minuto actual
               </span>
             </div>
@@ -359,7 +359,7 @@ export function QuickChronoBoard({
                   key={eventItem}
                   onClick={() => void register(eventItem)}
                   disabled={saving}
-                  className="group flex w-full items-center justify-between rounded-lg border border-cream-border bg-white p-2.5 text-left font-semibold text-peel transition hover:border-brand-600/50 hover:bg-cream-dark disabled:opacity-60"
+                  className="group flex w-full items-center justify-between rounded-lg border border-[#1c3a26] bg-[#0f2317] p-2.5 text-left font-semibold text-[#dfe9d8] transition hover:border-brand-400/50 hover:bg-[#1c3a26] disabled:opacity-60"
                   aria-label={`Registrar ${eventItem}`}
                   data-testid={`quick-event-${idx}`}
                 >
@@ -370,7 +370,7 @@ export function QuickChronoBoard({
                     />
                     {eventItem}
                   </span>
-                  <span className="shrink-0 rounded border border-cream-border bg-cream px-2 py-0.5 font-mono text-[10px] text-[#5d7263] transition group-hover:text-brand-600">
+                  <span className="shrink-0 rounded border border-[#1c3a26] bg-[#0a1a10] px-2 py-0.5 font-mono text-[10px] text-[#a9bca9] transition group-hover:text-brand-400">
                     Registrar ➔
                   </span>
                 </button>

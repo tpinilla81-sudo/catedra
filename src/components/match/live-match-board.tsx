@@ -380,7 +380,7 @@ function PreMatchChip({ label, text, chipClass }: { label: string; text: string;
   return (
     <span
       className={`inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] leading-tight ${
-        chipClass ?? "bg-cream-dark/70 border-cream-border-strong text-peel"
+        chipClass ?? "bg-[#1c3a26]/70 border-[#2a4a34] text-[#dfe9d8]"
       }`}
       title={text}
     >
@@ -1085,7 +1085,7 @@ export function LiveMatchBoard({
                 disabled={pendingKey !== null}
                 onClick={() => selected && handleSetStatus(selected.id, axis, isActive ? null : code, m.label)}
                 className={`flex items-center justify-between gap-2 min-h-[46px] px-3 rounded-xl border text-left transition-all active:scale-[0.97] disabled:opacity-60 ${
-                  isActive ? `${m.btn} border-2 font-bold shadow-md` : "bg-cream-dark/70 border-cream-border-strong/80 text-[#3d5844] hover:bg-cream-dark"
+                  isActive ? `${m.btn} border-2 font-bold shadow-md` : "bg-[#1c3a26]/60 border-[#2a4a34]/80 text-[#c3d2c2] hover:bg-[#1c3a26]"
                 }`}
                 aria-pressed={isActive}
                 aria-label={`${m.label} — ${m.hint}`}
@@ -1118,7 +1118,7 @@ export function LiveMatchBoard({
     <div className="space-y-4">
       {/* ---------- RELOJ AUTORITATIVO + HECHOS COLECTIVOS ---------- */}
       <section
-        className="rounded-3xl border border-cream-border bg-white p-4"
+        className="rounded-3xl border border-[#1c3a26] bg-[#0f2317] p-4"
         aria-label="Reloj de partido y hechos colectivos"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1126,19 +1126,19 @@ export function LiveMatchBoard({
             <span
               className={`font-black tabular-nums leading-none text-5xl sm:text-6xl ${
                 session?.status === "LIVE"
-                  ? "text-peel"
+                  ? "text-cream"
                   : session?.status === "PAUSED"
-                    ? "text-[#8a6206]"
+                    ? "text-amber-400"
                     : session?.status === "FINISHED"
-                      ? "text-[#8a9a8d]"
-                      : "text-[#8a9a8d]"
+                      ? "text-[#6d8070]"
+                      : "text-[#6d8070]"
               }`}
               aria-label={`Reloj ${formatClock(elapsedSeconds)}`}
             >
               {formatClock(elapsedSeconds)}
             </span>
             <span className="flex flex-col gap-1 min-w-0">
-              <span className="text-[11px] uppercase tracking-widest text-[#6c8070] font-bold">
+              <span className="text-[11px] uppercase tracking-widest text-[#8aa28d] font-bold">
                 {session === null
                   ? "Reloj sin arrancar"
                   : session.status === "LIVE"
@@ -1148,8 +1148,8 @@ export function LiveMatchBoard({
                       : `Final · minuto ${currentMinute}`}
               </span>
               {isLive && (
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-brand-600">
-                  <span className="w-1.5 h-1.5 rounded-full bg-brand-600 animate-pulse" aria-hidden />
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-brand-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-brand-400 animate-pulse" aria-hidden />
                   en directo
                 </span>
               )}
@@ -1161,7 +1161,7 @@ export function LiveMatchBoard({
               <button
                 onClick={() => handleClock("START")}
                 disabled={pendingClock}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-black text-white hover:bg-brand-500 transition-colors disabled:opacity-60 active:scale-95"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-black text-[#0a1a10] hover:bg-brand-500 transition-colors disabled:opacity-60 active:scale-95"
               >
                 {pendingClock ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <Play className="w-4 h-4" aria-hidden />}
                 Arrancar reloj
@@ -1171,7 +1171,7 @@ export function LiveMatchBoard({
               <button
                 onClick={() => handleClock("PAUSE")}
                 disabled={pendingClock}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/60 bg-amber-500/10 px-3.5 py-2.5 text-sm font-bold text-[#8a6206] hover:bg-amber-500/20 transition-colors disabled:opacity-60 active:scale-95"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/60 bg-amber-500/10 px-3.5 py-2.5 text-sm font-bold text-amber-300 hover:bg-amber-500/20 transition-colors disabled:opacity-60 active:scale-95"
               >
                 <Pause className="w-4 h-4" aria-hidden /> Descanso
               </button>
@@ -1180,7 +1180,7 @@ export function LiveMatchBoard({
               <button
                 onClick={() => handleClock("RESUME")}
                 disabled={pendingClock}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2.5 text-sm font-black text-white hover:bg-brand-500 transition-colors disabled:opacity-60 active:scale-95"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2.5 text-sm font-black text-[#0a1a10] hover:bg-brand-500 transition-colors disabled:opacity-60 active:scale-95"
               >
                 <Play className="w-4 h-4" aria-hidden /> Reanudar
               </button>
@@ -1189,14 +1189,14 @@ export function LiveMatchBoard({
               <button
                 onClick={() => handleClock("FINISH")}
                 disabled={pendingClock}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-cream-border-strong bg-cream px-3.5 py-2.5 text-sm font-bold text-[#5d7263] hover:bg-cream-dark transition-colors disabled:opacity-60 active:scale-95"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#2a4a34] bg-[#0a1a10] px-3.5 py-2.5 text-sm font-bold text-[#a9bca9] hover:bg-[#1c3a26] transition-colors disabled:opacity-60 active:scale-95"
               >
                 <Square className="w-4 h-4" aria-hidden /> Final
               </button>
             )}
             <button
               onClick={() => setVideoOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-cream-border-strong bg-cream px-3.5 py-2.5 text-sm font-bold text-peel hover:bg-cream-dark transition-colors active:scale-95"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#2a4a34] bg-[#0a1a10] px-3.5 py-2.5 text-sm font-bold text-[#dfe9d8] hover:bg-[#1c3a26] transition-colors active:scale-95"
               aria-label="Sincronizar vídeo de la grabación"
             >
               <Video className="w-4 h-4" aria-hidden />
@@ -1217,7 +1217,7 @@ export function LiveMatchBoard({
             />
             <button
               onClick={() => localVideoInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-brand-600/60 bg-brand-600/10 px-3.5 py-2.5 text-sm font-bold text-brand-600 hover:bg-brand-600/20 transition-colors active:scale-95"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-brand-600/60 bg-brand-600/10 px-3.5 py-2.5 text-sm font-bold text-brand-400 hover:bg-brand-600/20 transition-colors active:scale-95"
               aria-label="Cargar vídeo MP4 desde el ordenador"
               data-testid="btn-local-video"
             >
@@ -1229,7 +1229,7 @@ export function LiveMatchBoard({
                   URL.revokeObjectURL(localVideo.src);
                   setLocalVideo(null);
                 }}
-                className="inline-flex max-w-[180px] items-center gap-1 rounded-xl border border-cream-border-strong bg-cream px-2.5 py-2.5 font-mono text-[11px] text-brand-600 hover:bg-cream-dark transition-colors active:scale-95"
+                className="inline-flex max-w-[180px] items-center gap-1 rounded-xl border border-[#2a4a34] bg-[#0a1a10] px-2.5 py-2.5 font-mono text-[11px] text-brand-400 hover:bg-[#1c3a26] transition-colors active:scale-95"
                 title="Quitar el vídeo local"
                 data-testid="local-video-name"
               >
@@ -1241,8 +1241,8 @@ export function LiveMatchBoard({
               aria-expanded={spatialOpen}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-sm font-bold transition-colors active:scale-95 ${
                 spatialOpen
-                  ? "border-brand-600/60 bg-brand-600/15 text-brand-600"
-                  : "border-cream-border-strong bg-cream text-peel hover:bg-cream-dark"
+                  ? "border-brand-600/60 bg-brand-600/15 text-brand-400"
+                  : "border-[#2a4a34] bg-[#0a1a10] text-[#dfe9d8] hover:bg-[#1c3a26]"
               }`}
               aria-label="Pizarra espacial causa a efecto"
               data-testid="btn-espacial"
@@ -1255,8 +1255,8 @@ export function LiveMatchBoard({
               aria-expanded={quickOpen}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-sm font-bold transition-colors active:scale-95 ${
                 quickOpen
-                  ? "border-brand-600/60 bg-brand-600/15 text-brand-600"
-                  : "border-cream-border-strong bg-cream text-peel hover:bg-cream-dark"
+                  ? "border-brand-600/60 bg-brand-600/15 text-brand-400"
+                  : "border-[#2a4a34] bg-[#0a1a10] text-[#dfe9d8] hover:bg-[#1c3a26]"
               }`}
               aria-label="Análisis dinámico en directo con secciones rápidas"
               data-testid="btn-dinamico"
@@ -1269,7 +1269,7 @@ export function LiveMatchBoard({
 
         {/* Hechos colectivos 1-toque (sin responsable claro) */}
         {session && session.status !== "FINISHED" && (
-          <div className="mt-3 flex flex-wrap gap-2 border-t border-cream-border pt-3">
+          <div className="mt-3 flex flex-wrap gap-2 border-t border-[#1c3a26] pt-3">
             {TEAM_ACTIONS.map((a) => (
               <button
                 key={a.value}
@@ -1277,8 +1277,8 @@ export function LiveMatchBoard({
                 disabled={pendingAction !== null}
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition-all active:scale-95 disabled:opacity-50 ${
                   a.tone === "negative"
-                    ? "border-red-500/40 bg-red-500/10 text-[#b4232a] hover:bg-red-500/20"
-                    : "border-brand-600/50 bg-brand-600/10 text-brand-600 hover:bg-brand-600/20"
+                    ? "border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20"
+                    : "border-brand-600/50 bg-brand-600/10 text-lime-brand hover:bg-brand-600/20"
                 }`}
                 aria-label={`Registrar ${a.label}`}
               >
@@ -1288,22 +1288,22 @@ export function LiveMatchBoard({
                 )}
               </button>
             ))}
-            <span className="self-center text-[10px] text-[#8a9a8d] ml-1">
+            <span className="self-center text-[10px] text-[#6d8070] ml-1">
               se sellan con el minuto {currentMinute}&prime;
             </span>
           </div>
         )}
       </section>
 
-      <div className="flex flex-col lg:flex-row gap-4 p-4 rounded-3xl border border-cream-border bg-cream">
+      <div className="flex flex-col lg:flex-row gap-4 p-4 rounded-3xl border border-[#1c3a26] bg-[#0a1a10]">
       {/* ---------- Terreno de juego (alineación volcada + fichas arrastrables) ---------- */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between mb-2">
-          <div className="text-xs uppercase tracking-widest text-brand-600 font-bold flex items-center gap-2">
-            <Radio className="w-3.5 h-3.5 text-brand-600 animate-pulse" aria-hidden />
+          <div className="text-xs uppercase tracking-widest text-lime-brand font-bold flex items-center gap-2">
+            <Radio className="w-3.5 h-3.5 text-brand-400 animate-pulse" aria-hidden />
             Terreno de juego · Directo
           </div>
-          <span className="text-[11px] text-brand-600/80">
+          <span className="text-[11px] text-lime-brand/70">
             {starters.length} titulares volcados · {bench.length} en la banqueta
             {ball ? " · balón en juego" : ""}
           </span>
@@ -1319,7 +1319,7 @@ export function LiveMatchBoard({
             type="button"
             onClick={handleConsejero}
             disabled={savingLineup || players.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-400/15 px-3 py-1.5 min-h-[36px] text-[11px] font-black text-[#8a6206] transition hover:bg-amber-400/25 active:scale-[0.97] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-400/15 px-3 py-1.5 min-h-[36px] text-[11px] font-black text-amber-300 transition hover:bg-amber-400/25 active:scale-[0.97] disabled:opacity-50"
             title="Sugiere el once óptimo por form score: perfiles (1-5) − fatiga RPE − dudas. Se guarda como alineación de partida."
           >
             {savingLineup ? (
@@ -1335,8 +1335,8 @@ export function LiveMatchBoard({
             aria-pressed={ball !== null}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 min-h-[36px] text-[11px] font-bold transition active:scale-[0.97] ${
               ball
-                ? "border-brand-600/50 bg-brand-600/10 text-brand-600"
-                : "border-cream-border-strong bg-cream-dark/70 text-[#3d5844] hover:bg-cream-dark"
+                ? "border-lime-brand/60 bg-lime-brand/15 text-lime-brand"
+                : "border-[#2a4a34] bg-[#1c3a26]/60 text-[#c3d2c2] hover:bg-[#1c3a26]"
             }`}
             title="Balón arrastrable: suéltalo junto a un titular y queda a su pie"
           >
@@ -1348,21 +1348,21 @@ export function LiveMatchBoard({
             aria-pressed={rivals.length > 0}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 min-h-[36px] text-[11px] font-bold transition active:scale-[0.97] ${
               rivals.length > 0
-                ? "border-[#e05252]/60 bg-[#e05252]/15 text-[#b4232a]"
-                : "border-cream-border-strong bg-cream-dark/70 text-[#3d5844] hover:bg-cream-dark"
+                ? "border-[#e05252]/60 bg-[#e05252]/15 text-[#f3b0b0]"
+                : "border-[#2a4a34] bg-[#1c3a26]/60 text-[#c3d2c2] hover:bg-[#1c3a26]"
             }`}
             title="11 fichas rivales arrastrables para explicar la presión y el bloque contrario"
           >
             <span aria-hidden>🟥</span> {rivals.length > 0 ? "Quitar rivales" : "Rivales 4-3-3"}
           </button>
         </div>
-        <p className="mb-3 text-[11px] leading-snug text-[#6c8070]">
+        <p className="mb-3 text-[11px] leading-snug text-[#8aa28d]">
           La alineación titular se vuelca aquí automáticamente por demarcación · arrastra fichas,
           rivales y balón con el dedo o el ratón para explicar · toca una ficha para evaluar.
         </p>
 
         {players.length === 0 ? (
-          <div className="rounded-2xl border-4 border-brand-600/30 bg-brand-600/10 px-6 py-10 text-center text-sm text-[#6c8070]">
+          <div className="rounded-2xl border-4 border-brand-600/30 bg-brand/30 px-6 py-10 text-center text-sm text-lime-soft/70">
             Aún no hay jugadores en la plantilla. Da de alta al equipo en
             &ldquo;Plantilla&rdquo; para poder evaluar en directo.
           </div>
@@ -1388,7 +1388,7 @@ export function LiveMatchBoard({
             />
 
             {starters.length === 0 ? (
-              <div className="absolute inset-x-4 top-1/2 -translate-y-1/2 rounded-2xl border border-dashed border-brand-600/40 bg-white/70 px-4 py-6 text-center text-xs text-[#6c8070]">
+              <div className="absolute inset-x-4 top-1/2 -translate-y-1/2 rounded-2xl border border-dashed border-brand-600/40 bg-[#071509]/60 px-4 py-6 text-center text-xs text-lime-soft/70">
                 Toca un jugador de la banqueta y márcalo como titular para sacarlo
                 al terreno de juego. Los titulares se colocan solos según su
                 demarcación.
@@ -1435,13 +1435,13 @@ export function LiveMatchBoard({
                     <span
                       className={`w-11 h-11 rounded-full flex items-center justify-center text-sm font-black border-2 shadow-lg transition-colors ${
                         selected?.id === player.id
-                          ? "bg-amber-400 border-[#e3a93c] text-[#4a2f04]"
-                          : "bg-brand-600 border-white/70 text-white"
+                          ? "bg-amber-400 border-[#e3a93c] text-[#0a1a10]"
+                          : "bg-[#071509]/85 border-brand-400/70 text-cream"
                       } ${dragging ? "ring-2 ring-white/80" : ""}`}
                     >
                       {chipBadge(player)}
                     </span>
-                    <span className="mt-0.5 px-1 rounded bg-white/85 text-[10px] leading-tight font-semibold text-peel max-w-[78px] truncate pointer-events-none">
+                    <span className="mt-0.5 px-1 rounded bg-[#071509]/80 text-[10px] leading-tight font-semibold text-[#eef2e0] max-w-[78px] truncate pointer-events-none">
                       {player.firstName}
                     </span>
                     <StatusDots s={s} />
@@ -1517,15 +1517,15 @@ export function LiveMatchBoard({
         )}
 
         {players.length > 0 && (
-          <p className="mt-2 text-center text-[10px] text-[#8a9a8d]" aria-hidden>
+          <p className="mt-2 text-center text-[10px] text-lime-soft/50" aria-hidden>
             🟢 arriba · 🟡 al límite · 🔴 pide cambio · ⚠️/❌ clínico · ⭐ plan claro · el balón soltado junto a un titular queda a su pie
           </p>
         )}
       </div>
 
       {/* ---------- Banqueta de suplentes ---------- */}
-      <div className="w-full lg:w-72 bg-white p-4 rounded-2xl border border-cream-border flex flex-col">
-        <h4 className="text-sm font-semibold uppercase tracking-wider text-[#5d7263] mb-3">
+      <div className="w-full lg:w-72 bg-[#0f2317] p-4 rounded-2xl border border-[#1c3a26] flex flex-col">
+        <h4 className="text-sm font-semibold uppercase tracking-wider text-[#a9bca9] mb-3">
           Banqueta de suplentes
         </h4>
         <div className="flex flex-wrap lg:flex-col lg:flex-nowrap gap-2 overflow-y-auto max-h-[460px]">
@@ -1537,11 +1537,11 @@ export function LiveMatchBoard({
                 onClick={() => setSelected(player)}
                 className={`flex items-center gap-2.5 p-2.5 rounded-lg text-left transition-all ${
                   selected?.id === player.id
-                    ? "bg-amber-400 text-[#4a2f04] font-bold"
-                    : "bg-cream-dark/70 hover:bg-cream-dark text-peel"
+                    ? "bg-amber-400 text-[#0a1a10] font-bold"
+                    : "bg-[#1c3a26]/60 hover:bg-[#1c3a26] text-[#dfe9d8]"
                 }`}
               >
-                <span className="w-8 h-8 rounded-full bg-cream-dark text-peel font-bold flex items-center justify-center text-xs shrink-0">
+                <span className="w-8 h-8 rounded-full bg-[#2a4a34] text-cream font-bold flex items-center justify-center text-xs shrink-0">
                   {chipBadge(player)}
                 </span>
                 <span className="min-w-0">
@@ -1554,14 +1554,14 @@ export function LiveMatchBoard({
                 </span>
                 <span className="ml-auto flex items-center gap-1.5 shrink-0">
                   <span
-                    className="font-mono text-[10px] text-brand-600/80"
+                    className="font-mono text-[10px] text-lime-brand/70"
                     title="Form score: perfiles (1-5) − fatiga RPE − dudas de disponibilidad"
                   >
                     Form {formScores.get(player.id) ?? 0}
                   </span>
                   <StatusDots s={s} size="xs" />
                   {(tagCounts[player.id] ?? 0) > 0 && (
-                    <span className="flex h-5 min-w-5 px-1 items-center justify-center rounded-full bg-amber-400 text-[#4a2f04] text-[10px] font-black">
+                    <span className="flex h-5 min-w-5 px-1 items-center justify-center rounded-full bg-amber-400 text-[#0a1a10] text-[10px] font-black">
                       {tagCounts[player.id]}
                     </span>
                   )}
@@ -1570,7 +1570,7 @@ export function LiveMatchBoard({
             );
           })}
           {bench.length === 0 && players.length > 0 && (
-            <p className="text-xs text-[#6c8070] px-1 py-2">
+            <p className="text-xs text-[#8aa28d] px-1 py-2">
               Todo el equipo está sobre el césped.
             </p>
           )}
@@ -1580,27 +1580,27 @@ export function LiveMatchBoard({
       {/* ---------- Ficha rápida flotante del jugador seleccionado ---------- */}
       {selected && currentStatuses && (
         <div
-          className="fixed inset-0 bg-[#123a20]/45 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 z-50"
+          className="fixed inset-0 bg-[#071509]/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 z-50"
           onClick={() => setSelected(null)}
           role="dialog"
           aria-modal="true"
           aria-label={`Evaluar a ${selected.firstName} ${selected.lastName}`}
         >
           <div
-            className="bg-white border border-cream-border rounded-2xl p-5 w-full max-w-md shadow-2xl space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-200 max-h-[90vh] overflow-y-auto"
+            className="bg-[#0f2317] border border-[#1c3a26] rounded-2xl p-5 w-full max-w-md shadow-2xl space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-200 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Cabecera de la ficha */}
-            <div className="flex justify-between items-center border-b border-cream-border pb-3">
+            <div className="flex justify-between items-center border-b border-[#1c3a26] pb-3">
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-10 h-10 rounded-full bg-brand-600 text-white font-black text-lg flex items-center justify-center shrink-0">
+                <span className="w-10 h-10 rounded-full bg-brand-600 text-[#0a1a10] font-black text-lg flex items-center justify-center shrink-0">
                   {chipBadge(selected)}
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-lg font-bold text-peel truncate">
+                  <h3 className="text-lg font-bold text-cream truncate">
                     {selected.firstName} {selected.lastName}
                   </h3>
-                  <span className="text-xs text-[#5d7263]">
+                  <span className="text-xs text-[#a9bca9]">
                     {POSITION_LABEL[selected.primaryPosition] ?? selected.primaryPosition} ·{" "}
                     {starterIds.has(selected.id) ? "Titular" : "Suplente"}
                     {session && session.status !== "FINISHED"
@@ -1614,7 +1614,7 @@ export function LiveMatchBoard({
               </div>
               <button
                 onClick={() => setSelected(null)}
-                className="text-[#5d7263] hover:text-peel text-xl font-bold p-1"
+                className="text-[#a9bca9] hover:text-cream text-xl font-bold p-1"
                 aria-label="Cerrar ficha"
               >
                 ✕
@@ -1622,15 +1622,15 @@ export function LiveMatchBoard({
             </div>
 
             {/* Ficha de hoy (Pilar 2 · pre-partido) + form score del consejero */}
-            <div className="rounded-xl bg-white/70 border border-cream-border p-3">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-[#6c8070] mb-2">
+            <div className="rounded-xl bg-[#071509]/60 border border-[#1c3a26] p-3">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[#8aa28d] mb-2">
                 Ficha de hoy · antes del pitido
               </p>
               <div className="flex flex-wrap gap-1.5">
                 <PreMatchChip
                   label={`Form ${formScores.get(selected.id) ?? 0}`}
                   text="Form score del consejero: perfiles técnico/táctico/físico (1-5) menos fatiga RPE y dudas de disponibilidad"
-                  chipClass="bg-amber-400/15 text-[#8a6206] border-amber-400/40"
+                  chipClass="bg-amber-400/15 text-amber-300 border-amber-400/40"
                 />
                 {selected.fatigueRPE !== null && rpeLoadLevel(selected.fatigueRPE) && (
                   <PreMatchChip
@@ -1656,7 +1656,7 @@ export function LiveMatchBoard({
                   <PreMatchChip
                     label="Fortaleza"
                     text={selected.tacticalStrength}
-                    chipClass="bg-violet-500/15 text-violet-600 border-violet-500/40"
+                    chipClass="bg-violet-500/15 text-violet-300 border-violet-500/40"
                   />
                 )}
               </div>
@@ -1665,21 +1665,21 @@ export function LiveMatchBoard({
             {/* Estado en directo (1 toque — el último toque gana, repetir apaga) */}
             {renderStatusGroup(
               "Semáforo de fatiga",
-              "text-brand-600",
+              "text-brand-400",
               "fatigueFlag",
               FATIGUE_FLAG_META,
               Object.keys(FATIGUE_FLAG_META),
             )}
             {renderStatusGroup(
               "Aviso clínico",
-              "text-[#8a6206]",
+              "text-amber-400",
               "clinicalFlag",
               CLINICAL_FLAG_META,
               Object.keys(CLINICAL_FLAG_META),
             )}
             {renderStatusGroup(
               "Lectura táctica",
-              "text-violet-600",
+              "text-violet-400",
               "tacticalFlag",
               TACTICAL_FLAG_META,
               Object.keys(TACTICAL_FLAG_META),
@@ -1687,8 +1687,8 @@ export function LiveMatchBoard({
 
             {/* Hechos de juego 1-toque con responsable (el minuto lo sella el reloj) */}
             {session && session.status !== "FINISHED" && (
-              <div className="space-y-2 border-t border-cream-border pt-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#6c8070]">
+              <div className="space-y-2 border-t border-[#1c3a26] pt-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#8aa28d]">
                   Hechos de juego · minuto {currentMinute}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
@@ -1699,10 +1699,10 @@ export function LiveMatchBoard({
                       onClick={() => handleAction(a.value, a.label, selected.id)}
                       className={`flex items-center gap-2 p-2.5 text-xs rounded-lg border transition-all active:scale-95 disabled:opacity-50 ${
                         a.tone === "positive"
-                          ? "bg-brand-600/10 hover:bg-brand-600/20 border-brand-600/40 text-brand-600"
+                          ? "bg-brand-600/10 hover:bg-brand-600/20 border-brand-600/40 text-lime-brand"
                           : a.tone === "negative"
-                            ? "bg-red-500/10 hover:bg-red-500/20 border-red-500/40 text-[#b4232a]"
-                            : "bg-cream-dark/70 border-cream-border-strong text-peel"
+                            ? "bg-red-500/10 hover:bg-red-500/20 border-red-500/40 text-red-300"
+                            : "bg-[#1c3a26]/60 border-[#2a4a34] text-[#dfe9d8]"
                       }`}
                       aria-label={`Registrar ${a.label} para ${selected.firstName} ${selected.lastName}`}
                     >
@@ -1718,13 +1718,13 @@ export function LiveMatchBoard({
             )}
 
             {/* Anotaciones tácticas acumulativas (tags) */}
-            <div className="space-y-4 border-t border-cream-border pt-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#6c8070]">
+            <div className="space-y-4 border-t border-[#1c3a26] pt-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#8aa28d]">
                 Anotaciones tácticas · se acumulan
               </p>
               {(["POSITIVE", "CORRECTIVE"] as const).map((tone) => {
                 const items = tone === "POSITIVE" ? POSITIVE_CODES : CORRECTIVE_CODES;
-                const accent = tone === "POSITIVE" ? "text-brand-600" : "text-[#8a6206]";
+                const accent = tone === "POSITIVE" ? "text-brand-400" : "text-amber-400";
                 return (
                   <div key={tone} className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {items.map((tag) => (
@@ -1734,12 +1734,12 @@ export function LiveMatchBoard({
                         onClick={() => handleAddTag(selected, tag.code, tag.label)}
                         className={`flex items-center justify-between p-2.5 text-xs rounded-lg transition-all active:scale-95 disabled:opacity-50 ${
                           tone === "POSITIVE"
-                            ? "bg-brand-600/10 hover:bg-brand-600/20 border border-brand-600/40 text-brand-600"
-                            : "bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 text-[#8a6206]"
+                            ? "bg-brand-600/10 hover:bg-brand-600/20 border border-brand-600/40 text-lime-brand"
+                            : "bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 text-[#e3a93c]"
                         }`}
                       >
                         <span>{tag.label}</span>
-                        <span className={`font-bold ${tone === "POSITIVE" ? "text-brand-600" : "text-[#8a6206]"}`}>
+                        <span className={`font-bold ${tone === "POSITIVE" ? "text-brand-400" : "text-amber-400"}`}>
                           {pendingKey === `tag:${tag.code}` ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden />
                           ) : (
@@ -1754,15 +1754,15 @@ export function LiveMatchBoard({
             </div>
 
             {/* Contadores de la sesión + alineación */}
-            <div className="bg-cream p-2.5 rounded-lg border border-cream-border text-xs text-[#5d7263] flex items-center justify-between gap-3">
+            <div className="bg-[#0a1a10] p-2.5 rounded-lg border border-[#1c3a26] text-xs text-[#a9bca9] flex items-center justify-between gap-3">
               <span>
                 Anotaciones en este partido:{" "}
-                <span className="font-bold text-peel">{tagCounts[selected.id] ?? 0} registro(s)</span>
+                <span className="font-bold text-cream">{tagCounts[selected.id] ?? 0} registro(s)</span>
               </span>
               <button
                 onClick={() => handleToggleStarter(selected)}
                 disabled={savingLineup}
-                className="shrink-0 rounded-md border border-cream-border-strong bg-white px-2.5 py-1.5 text-[11px] font-semibold text-peel hover:bg-cream-dark disabled:opacity-50"
+                className="shrink-0 rounded-md border border-[#2a4a34] bg-[#0f2317] px-2.5 py-1.5 text-[11px] font-semibold text-[#dfe9d8] hover:bg-[#1c3a26] disabled:opacity-50"
               >
                 {savingLineup
                   ? "Guardando…"
@@ -1779,16 +1779,16 @@ export function LiveMatchBoard({
       {/* ---------- Línea temporal de la telemetría (clip-review) ---------- */}
       {events.length > 0 && (
         <section
-          className="rounded-3xl border border-cream-border bg-white p-4"
+          className="rounded-3xl border border-[#1c3a26] bg-[#0f2317] p-4"
           aria-label="Línea temporal de eventos grabados"
         >
           <div className="flex items-center justify-between mb-3">
-            <h4 className="text-sm font-semibold uppercase tracking-wider text-[#5d7263] flex items-center gap-2">
-              <Flag className="w-4 h-4 text-brand-600" aria-hidden />
+            <h4 className="text-sm font-semibold uppercase tracking-wider text-[#a9bca9] flex items-center gap-2">
+              <Flag className="w-4 h-4 text-brand-400" aria-hidden />
               Línea del partido · {events.length} toque{events.length === 1 ? "" : "s"}
             </h4>
             {session?.videoUrl && (
-              <span className="text-[10px] text-[#8a9a8d]">
+              <span className="text-[10px] text-[#6d8070]">
                 📌 marca el instante exacto del vídeo
               </span>
             )}
@@ -1800,17 +1800,17 @@ export function LiveMatchBoard({
                 className={`flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-xs ${
                   bookmarked.has(e.id)
                     ? "border-brand-600/60 bg-brand-600/10"
-                    : "border-cream-border bg-cream"
+                    : "border-[#1c3a26] bg-[#0a1a10]"
                 }`}
               >
-                <span className="font-black tabular-nums text-peel shrink-0 w-9 text-right">
+                <span className="font-black tabular-nums text-cream shrink-0 w-9 text-right">
                   {e.minute}&prime;
                 </span>
                 <span aria-hidden>{eventEmoji(e)}</span>
-                <span className="truncate text-peel">
+                <span className="truncate text-[#dfe9d8]">
                   {eventLabel(e)}
                   {e.playerId && playerName.get(e.playerId) && (
-                    <span className="text-[#6c8070]"> · {playerName.get(e.playerId)}</span>
+                    <span className="text-[#8aa28d]"> · {playerName.get(e.playerId)}</span>
                   )}
                 </span>
                 <button
@@ -1818,8 +1818,8 @@ export function LiveMatchBoard({
                   disabled={bookmarked.has(e.id)}
                   className={`ml-auto shrink-0 inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-bold transition-colors ${
                     bookmarked.has(e.id)
-                      ? "bg-brand-600/25 text-brand-600"
-                      : "bg-cream-dark text-[#5d7263] hover:bg-cream-border-strong"
+                      ? "bg-brand-600/25 text-brand-400"
+                      : "bg-[#1c3a26] text-[#a9bca9] hover:bg-[#2a4a34]"
                   }`}
                   aria-label={bookmarked.has(e.id) ? "Ya marcado en el vídeo" : "Marcar instante en el vídeo"}
                 >
@@ -1934,23 +1934,23 @@ function VideoSyncPanel({
 
   return (
     <div
-      className="fixed inset-0 bg-[#123a20]/45 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 z-50"
+      className="fixed inset-0 bg-[#071509]/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 z-50"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Sincronizar vídeo"
     >
       <div
-        className="bg-white border border-cream-border rounded-2xl p-5 w-full max-w-md shadow-2xl space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-200"
+        className="bg-[#0f2317] border border-[#1c3a26] rounded-2xl p-5 w-full max-w-md shadow-2xl space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex justify-between items-center border-b border-cream-border pb-3">
-          <h3 className="text-lg font-bold text-peel flex items-center gap-2">
-            <Video className="w-5 h-5 text-brand-600" aria-hidden /> Vídeo de la grabación
+        <div className="flex justify-between items-center border-b border-[#1c3a26] pb-3">
+          <h3 className="text-lg font-bold text-cream flex items-center gap-2">
+            <Video className="w-5 h-5 text-brand-400" aria-hidden /> Vídeo de la grabación
           </h3>
           <button
             onClick={onClose}
-            className="text-[#5d7263] hover:text-peel text-xl font-bold p-1"
+            className="text-[#a9bca9] hover:text-cream text-xl font-bold p-1"
             aria-label="Cerrar panel de vídeo"
           >
             ✕
@@ -1968,35 +1968,35 @@ function VideoSyncPanel({
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="https://youtu.be/… o https://…/video.mp4"
-            className="w-full rounded-lg border border-cream-border-strong bg-cream px-3 py-2.5 text-sm text-peel placeholder:text-[#b0ab92] focus:outline-none focus:border-brand-500"
+            className="w-full rounded-lg border border-[#2a4a34] bg-[#0a1a10] px-3 py-2.5 text-sm text-cream placeholder:text-[#4a5f4c] focus:outline-none focus:border-brand-500"
           />
           {(() => {
             const parsed = parseVideoUrl(url);
             if (!url.trim()) return null;
             if (parsed?.kind === "youtube")
               return (
-                <p className="text-[11px] font-semibold text-brand-600">
+                <p className="text-[11px] font-semibold text-brand-400">
                   ▶ YouTube detectado — se incrustará en la pizarra con timecode exacto.
                 </p>
               );
             if (parsed?.kind === "direct")
               return (
-                <p className="text-[11px] font-semibold text-[#5d7263]">
+                <p className="text-[11px] font-semibold text-[#a9bca9]">
                   ✓ Vídeo directo — reproducción nativa en la pizarra.
                 </p>
               );
             return (
-              <p className="text-[11px] font-semibold text-[#8a6206]">
+              <p className="text-[11px] font-semibold text-amber-400">
                 ⚠ El enlace no parece una URL de vídeo válida (http/https).
               </p>
             );
           })()}
         </div>
 
-        <p className="text-[11px] leading-snug text-[#6c8070]">
+        <p className="text-[11px] leading-snug text-[#8aa28d]">
           ¿El partido está grabado en tu disco duro? No hace falta subir nada:
           en la cabecera del tablero usa{" "}
-          <strong className="text-[#5d7263]">📂 MP4 local</strong> y la pizarra lo
+          <strong className="text-[#a9bca9]">📂 MP4 local</strong> y la pizarra lo
           reproduce con el mismo timecode y auto-clips.
         </p>
 
@@ -2012,13 +2012,13 @@ function VideoSyncPanel({
             value={videoSecond}
             onChange={(e) => setVideoSecond(e.target.value)}
             placeholder="p. ej. 540"
-            className={`w-full rounded-lg border bg-cream px-3 py-2.5 text-sm text-peel placeholder:text-[#b0ab92] focus:outline-none ${
-              secondValid ? "border-cream-border-strong focus:border-brand-500" : "border-red-500/70"
+            className={`w-full rounded-lg border bg-[#0a1a10] px-3 py-2.5 text-sm text-cream placeholder:text-[#4a5f4c] focus:outline-none ${
+              secondValid ? "border-[#2a4a34] focus:border-brand-500" : "border-red-500/70"
             }`}
           />
-          <p className="text-[11px] leading-snug text-[#6c8070]">
+          <p className="text-[11px] leading-snug text-[#8aa28d]">
             Pon el vídeo en el mismo instante que el reloj{" "}
-            <span className="font-bold text-peel">{formatClock(elapsedSeconds)}</span> y escribe
+            <span className="font-bold text-cream">{formatClock(elapsedSeconds)}</span> y escribe
             el segundo del vídeo. Así cada toque quedará enlazado a su timecode exacto
             para el clip-review.
           </p>
@@ -2027,7 +2027,7 @@ function VideoSyncPanel({
         <button
           onClick={handleSave}
           disabled={saving || !secondValid}
-          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-3 text-sm font-black text-white hover:bg-brand-500 transition-colors disabled:opacity-60 active:scale-[0.98]"
+          className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-3 text-sm font-black text-[#0a1a10] hover:bg-brand-500 transition-colors disabled:opacity-60 active:scale-[0.98]"
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <Video className="w-4 h-4" aria-hidden />}
           Guardar sincronización
