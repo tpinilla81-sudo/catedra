@@ -97,7 +97,11 @@ import {
 // categorías del mock y el CRONO con velocidades x1-x8. Las pestañas se
 // mantienen MONTADAS (hidden): cambiar de vista no pierde el reloj, el vídeo
 // local ni la libreta.
-type AnalisisView = "DIRECTO" | "ESTADISTICAS" | "CAP" | "ABP";
+// EXPORTADO (míster 23-12-2026: «dejar la pantalla de partidos así,
+// estadísticas dentro»): la página de Partidos lo usa para ABRIR EL MÓDULO
+// concreto desde las tarjetas del listado — «Análisis» entra en DIRECTO &
+// VIDEO y «Estadísticas» en ESTADÍSTICAS, del partido tocado.
+export type AnalisisView = "DIRECTO" | "ESTADISTICAS" | "CAP" | "ABP";
 
 const ANALISIS_VIEWS: { id: AnalisisView; label: string; icon: typeof Video }[] = [
   { id: "DIRECTO", label: "DIRECTO & VIDEO", icon: Video },
@@ -452,6 +456,7 @@ export function LiveMatchBoard({
   initialSession,
   initialEvents,
   suitePlayers = [],
+  initialView,
 }: {
   matchId: string;
   players: LivePlayerData[];
@@ -461,6 +466,10 @@ export function LiveMatchBoard({
   /// Plantilla & CAP para la Suite Master en directo (opcional: sin fichas el
   /// panel muestra la taxonomía con notas a null, nunca rompe)
   suitePlayers?: SuitePlayerData[];
+  /// Módulo del análisis con el que ENTRA el tablón (deep-link del listado:
+  /// «Análisis» → DIRECTO, «Estadísticas» → ESTADÍSTICAS). Opcional; si el
+  /// servidor cambia el valor, la pestaña activa lo sigue sin perder estado.
+  initialView?: AnalisisView;
 }) {
   const { toast } = useToast();
   const [selected, setSelected] = useState<LivePlayerData | null>(null);
@@ -515,7 +524,14 @@ export function LiveMatchBoard({
   const [savingSuite, setSavingSuite] = useState(false);
   // ANÁLISIS MULTI-HERRAMIENTA: pestaña activa del mock + categoría (sección
   // de la Suite) y velocidad COMPARTIDAS entre CRONO y panel.
-  const [analisisView, setAnalisisView] = useState<AnalisisView>("DIRECTO");
+  const [analisisView, setAnalisisView] = useState<AnalisisView>(initialView ?? "DIRECTO");
+  // Deep-link del listado (míster: «dejar la pantalla de partidos así,
+  // estadísticas dentro»): si la página entra con ?m=estadisticas (u otro
+  // módulo) la pestaña activa LO SIGUE — sin pisar los toques manuales, que
+  // no cambian la prop.
+  useEffect(() => {
+    setAnalisisView(initialView ?? "DIRECTO");
+  }, [initialView]);
   const [suiteSection, setSuiteSection] = useState<SuiteSectionId>("OFENSIVA");
   const [suiteSpeed, setSuiteSpeed] = useState<1 | 2 | 4 | 8>(1);
 

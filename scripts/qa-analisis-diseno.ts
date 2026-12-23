@@ -34,13 +34,16 @@
 //      x1-x8, escritura por secciones con Inicio/Fin, presets COMPARTIDOS con
 //      la Suite Maestra, libreta por partido, A.B.P. completo y Plantilla &
 //      CAP con la ficha vigente), ACTION de telemetría + auto-clip −3s/+2s.
-//   6. MULTI-ANALISIS COMO EL MOCK — 4 pestañas del análisis (DIRECTO &
-//      VIDEO / ESTADÍSTICAS / PLANTILLA & CAP / MÓDULO A.B.P.), las 4
-//      categorías con sus hints EXACTOS, CRONO + velocidades compartidas con
-//      el panel, Estadísticas de datos REALES, A.B.P. y CAP como pestañas
-//      propias; los botones por partido («Pizarra en directo», «Directo»,
-//      «Análisis») FUERA del listado de Partidos y «Análisis» FUERA del menú
-//      lateral.
+//   6. MULTI-ANALISIS COMO EL MOCK + PANTALLA DE PARTIDOS COMO LA IMAGEN —
+//      4 pestañas del análisis (DIRECTO & VIDEO / ESTADÍSTICAS / PLANTILLA &
+//      CAP / MÓDULO A.B.P.), las 4 categorías con sus hints EXACTOS, CRONO +
+//      velocidades compartidas con el panel, Estadísticas de datos REALES,
+//      A.B.P. y CAP como pestañas propias; y «dejar la pantalla de partidos
+//      así, estadísticas dentro» (23-12-2026): cada tarjeta analizada del
+//      listado con su botón «Análisis» (deep-link al tablón del partido) y
+//      su botón verde «Estadísticas» (cae en el módulo ESTADÍSTICAS del
+//      mismo partido); «Pizarra en directo» y «Directo» siguen FUERA del
+//      listado; el menú lateral SIN «Análisis» y SIN «Estadísticas».
 // Ejecutar:  bun scripts/qa-analisis-diseno.ts
 // ============================================================================
 import { readFileSync } from "node:fs";
@@ -151,7 +154,7 @@ ok(!REVESTIDO.some((t) => panel.includes(t)), "panel Suite: cero tokens del re-v
 // ─────────────── 2 · EL ANÁLISIS, METIDO EN PARTIDOS ───────────────
 console.log("\n──────── 2 · EL ANÁLISIS METIDO EN PARTIDOS (pestaña + tablón embebido) ────────");
 
-ok(partidos.includes("searchParams: Promise<{ tab?: string; g?: string }>"), "matches/page acepta ?tab= y ?g=");
+ok(partidos.includes("searchParams: Promise<{ tab?: string; g?: string; m?: string }>"), "matches/page acepta ?tab=, ?g= y ?m= (deep-link de estadísticas)");
 ok(partidos.includes("tabRaw === \"analisis\" ? \"analisis\" : \"partidos\""), "la vista se decide por ?tab=analisis");
 ok(partidos.includes("const tabActual = (t: \"partidos\" | \"analisis\") =>"), "helper aria-current de las pestañas");
 ok(
@@ -208,24 +211,32 @@ ok(partidos.includes("\"Partido de esta semana\" : \"Próximo partido\""), "etiq
 ok(partidos.includes("Otros próximos"), "bloque de otros próximos, intacto");
 ok(partidos.includes("Analizados"), "bloque de analizados, intacto");
 ok(partidos.includes("SEMAPHORE_META"), "semáforo de sensación, intacto");
-// MOCK TACHADO EN ROJO (23-12-2026): «QUITA LOS BOTONES EN PARTIDOS DE
-// ANALISIS Y PIZARRA EN DIRECTO» — el listado ya NO abre el tablón por
-// partido; el único acceso al Análisis es la pestaña junto a «Partidos».
+// PANTALLA DE PARTIDOS COMO LA IMAGEN (23-12-2026: «dejar la pantalla de
+// partidos así, estadísticas dentro»): cada tarjeta analizada abre AQUÍ, en
+// Partidos, la herramienta multi-analítica del partido — «Análisis» entra al
+// tablón (?tab=analisis&g=) y «Estadísticas» cae en el módulo ESTADÍSTICAS
+// (?tab=analisis&g=&m=estadisticas); cero accesos al tablón externo.
+ok(partidos.includes('data-testid="btn-analisis-partido"'), "imagen del míster: botón «Análisis» en cada tarjeta analizada");
+ok(partidos.includes('data-testid="btn-estadisticas-partido"'), "imagen del míster: botón verde «Estadísticas» en cada tarjeta");
+ok(partidos.includes("href={`/dashboard/matches?tab=analisis&g=${m.id}`}"), "«Análisis» abre el tablón del partido, DENTRO de Partidos");
+ok(partidos.includes("href={`/dashboard/matches?tab=analisis&g=${m.id}&m=estadisticas`}"), "«Estadísticas» cae en el módulo ESTADÍSTICAS del partido");
+ok(partidos.includes("BarChart3"), "botón «Estadísticas» con el icono de barras del mock");
+ok(partidos.includes("aria-label={`Ficha e ingesta del partido"), "la tarjeta conserva su enlace canónico a la ficha e ingesta");
 ok(!partidos.includes("Pizarra en directo"), "mock tachado: SIN botón «Pizarra en directo» en el listado");
 ok(!partidos.includes("aria-label={`Pizarra en directo vs"), "mock tachado: SIN aria del botón directo por partido");
-ok(!partidos.includes("aria-label={`Análisis en directo vs"), "mock tachado: SIN aria del botón análisis por partido");
 ok(!partidos.includes(">Directo</span>"), "mock tachado: SIN botón «Directo» por partido");
-ok(!partidos.includes(">Análisis</span>"), "mock tachado: SIN botón «Análisis» por partido");
 ok((partidos.match(/\/dashboard\/match\/live\?g=\$/g) ?? []).length === 0, "cero accesos por partido al tablón externo (el Análisis vive en su pestaña)");
-ok(partidos.includes('aria-label="Vistas de Partidos"'), "SOLO Análisis al lado de Partidos: las pestañas siguen siendo la única puerta");
+ok(partidos.includes('aria-label="Vistas de Partidos"'), "las pestañas «Partidos | Análisis» siguen (el Análisis, al lado de Partidos)");
+ok(partidos.includes("initialView={moduloVista}"), "deep-link: la página pasa el módulo de entrada al tablón");
+ok(partidos.includes('mRaw === "estadisticas"'), "deep-link: ?m=estadisticas se parsea a ESTADÍSTICAS");
 ok(partidos.includes("mondayOf"), "semana de Madrid, intacta");
 ok(partidos.includes("pendingIngest={pending.length}"), "contador de ingesta para el shell, intacto");
-ok(partidos.includes("<main className=\"h-full flex flex-col overflow-hidden bg-cream\">"), "la vista de partidos conserva su fondo crema");
+ok(partidos.includes('<main className="h-full flex flex-col overflow-hidden bg-cream">'), "la vista de partidos conserva su fondo crema");
 ok(partidos.includes("Pilar 3 · {team.name}"), "cabecera con el equipo, intacta");
 ok(partidos.includes("CalendarDays"), "icono de la cabecera de partidos, intacto");
-
-// El tablón conserva TODOS sus handlers y catálogos (la Suite se AÑADE)
-ok(tablero.includes("export function LiveMatchBoard"), "componente tablón exportado");
+ok(tablero.includes("export type AnalisisView"), "tablón: módulo de entrada EXPORTADO para el deep-link del listado");
+ok(tablero.includes("initialView?: AnalisisView"), "tablón: acepta el módulo de entrada sin romper a quien no lo pasa");
+ok(tablero.includes('setAnalisisView(initialView ?? "DIRECTO")'), "tablón: la pestaña activa sigue al deep-link sin perder estado");
 ok(tablero.includes("handleClock = async (action: \"START\" | \"PAUSE\" | \"RESUME\" | \"FINISH\")"), "reloj START/PAUSE/RESUME/FINISH");
 ok(tablero.includes("handleAction"), "hechos de juego 1-toque");
 ok(tablero.includes("handleSetStatus"), "estados 1-toque de la ficha rápida");
@@ -520,10 +531,15 @@ ok(motor.includes("export function onSuiteLiveRowsChanged"), "motor: suscripció
 ok(tablero.includes("notifySuiteLiveRowsChanged()"), "tablón: el cauce avisa a todas las vistas al registrar");
 ok(panel.includes("onSuiteLiveRowsChanged"), "panel: la libreta se refresca en vivo cuando otra vista registra");
 
-// MOCK TACHADO: fuera del menú lateral; el Análisis SOLO al lado de Partidos
+// MOCK TACHADO: fuera del menú lateral; el Análisis SOLO al lado de Partidos.
+// Y «estadísticas dentro» (23-12-2026): la imagen del míster manda el menú
+// sin «Estadísticas» — las estadísticas viven en el botón de cada tarjeta.
 ok(!shell.includes('label: "Análisis"'), "mock tachado: «Análisis» ya NO está en el menú lateral");
 ok(!shell.includes('/dashboard/analisis-cualitativo", label'), "mock tachado: la entrada al cualitativo fuera del NAV_ITEMS");
-ok(shell.includes('label: "Partidos"') && shell.includes('label: "Estadísticas"'), "menú lateral: Plantilla, Calendario, Tareas, Pizarra, Partidos y Estadísticas siguen");
+ok(!shell.includes('label: "Estadísticas"'), "estadísticas dentro: «Estadísticas» ya NO está en el menú lateral");
+ok(!shell.includes('href: "/dashboard/estadisticas"'), "estadísticas dentro: sin entrada al NAV_ITEMS (la página sigue por URL)");
+ok(shell.includes('label: "Plantilla"') && shell.includes('label: "Calendario"') && shell.includes('label: "Tareas"') && shell.includes('label: "Pizarra Táctica"') && shell.includes('label: "Partidos"'), "menú lateral como el mock: Plantilla, Calendario, Tareas, Pizarra Táctica y Partidos");
+ok(shell.includes("ESTADÍSTICAS DENTRO"), "estadísticas dentro: la decisión del míster queda documentada en el shell");
 ok(shell.includes("QUITAR DEL MENÚ LATERAL ANÁLISIS"), "menú lateral: la decisión del míster queda documentada en el shell");
 ok(partidos.includes('href="/dashboard/matches?tab=analisis"'), "Análisis SOLO al lado de Partidos: pestaña dentro de la sección");
 

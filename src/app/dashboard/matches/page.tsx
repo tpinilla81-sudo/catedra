@@ -12,6 +12,7 @@ import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import {
   ArrowLeft,
+  BarChart3,
   CalendarDays,
   CheckCircle2,
   ChevronRight,
@@ -26,6 +27,7 @@ import { NewMatchDialog } from "@/components/match/new-match-dialog";
 import { CalendarioDialog } from "@/components/match/calendario-dialog";
 import {
   LiveMatchBoard,
+  type AnalisisView,
   type LiveEvaluationData,
   type LivePlayerData,
 } from "@/components/match/live-match-board";
@@ -45,16 +47,28 @@ export const dynamic = "force-dynamic";
 export default async function MatchesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; g?: string }>;
+  searchParams: Promise<{ tab?: string; g?: string; m?: string }>;
 }) {
   // EL ANÁLISIS, DENTRO DE PARTIDOS (míster 23-12-2026: «LA SECCIÓN ANÁLISIS
   // HAY QUE METERLA EN PARTIDOS SIN BORRAR NADA… EL DISEÑO DE LA INTERFACE
   // TIENE QUE SER EL QUE HABÍA ANTERIORMENTE EN PIZARRA EN DIRECTO»): la
   // pestaña «Análisis» de esta página incrusta la pizarra en directo del
   // partido elegido (?g=) aquí dentro, con el vestuario nocturno de siempre.
-  const { tab: tabRaw, g: gRaw } = await searchParams;
+  // Y «dejar la pantalla de partidos así, ESTADÍSTICAS DENTRO» (23-12-2026):
+  // las tarjetas del listado abren la herramienta por partido (?g=) e incluso
+  // caen DIRECTAMENTE en su módulo de estadísticas (?m=estadisticas).
+  const { tab: tabRaw, g: gRaw, m: mRaw } = await searchParams;
   const vista: "partidos" | "analisis" =
     tabRaw === "analisis" ? "analisis" : "partidos";
+  // Módulo del análisis con el que entra el tablón (deep-link del listado).
+  const moduloVista: AnalisisView =
+    mRaw === "estadisticas"
+      ? "ESTADISTICAS"
+      : mRaw === "cap"
+        ? "CAP"
+        : mRaw === "abp"
+          ? "ABP"
+          : "DIRECTO";
   const tabActual = (t: "partidos" | "analisis") =>
     vista === t ? "page" : undefined;
   const { db, team, user } = await requireTenantContext();
@@ -247,9 +261,10 @@ export default async function MatchesPage({
           nocturno #0a1a10/#0f2317/#1c3a26, convertido en HERRAMIENTA MULTI
           ANALÍTICA del mock del míster: pestañas DIRECTO & VIDEO /
           ESTADÍSTICAS / PLANTILLA & CAP / MÓDULO A.B.P., 4 categorías y
-          CRONO con velocidades. ÚNICO acceso al Análisis: esta pestaña, al
-          lado de «Partidos» (sin botones por partido y sin entrada en el
-          menú lateral). La vista de partidos sigue entera en la otra pestaña. */}
+          CRONO con velocidades. Puertas: esta pestaña al lado de «Partidos»
+          y, desde el listado, los botones «Análisis» y «Estadísticas» de
+          cada tarjeta (deep-links ?g= y ?m=estadisticas). La vista de
+          partidos sigue entera en la otra pestaña. */}
       <div className="flex-none border-b border-[#1c3a26] bg-[#071509]/90 backdrop-blur z-10">
         <div className="mx-auto max-w-5xl px-4 py-3">
           <div className="flex items-center justify-between gap-3">
@@ -328,6 +343,7 @@ export default async function MatchesPage({
                 initialSession={liveSession}
                 initialEvents={liveEvents}
                 suitePlayers={suitePlayers}
+                initialView={moduloVista}
               />
               <p className="mt-3 text-xs text-[#6d8070] px-1">
                 Cada toque se guarda al instante con el minuto del reloj. Tras el
@@ -514,12 +530,15 @@ export default async function MatchesPage({
             {analyzed.map((m) => {
               const sem = SEMAPHORE_META[m.report?.sensation ?? "AMBER"];
               return (
-                <Link
+                <div
                   key={m.id}
-                  href={`/dashboard/match?g=${m.id}`}
-                  className="min-w-0 flex items-center justify-between gap-2 rounded-xl border border-cream-border bg-white px-3 py-2 transition hover:border-[#b9b49c] active:scale-[0.99]"
+                  className="min-w-0 flex items-center justify-between gap-2 rounded-xl border border-cream-border bg-white px-3 py-2 transition hover:border-[#b9b49c]"
                 >
-                  <div className="min-w-0 flex items-center gap-2.5">
+                  <Link
+                    href={`/dashboard/match?g=${m.id}`}
+                    className="min-w-0 flex flex-1 items-center gap-2.5"
+                    aria-label={`Ficha e ingesta del partido ${m.isHome ? "vs" : "@"} ${m.opponent}`}
+                  >
                     <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${sem.dot}`} title={`Sensación: ${sem.label}`} aria-label={`Sensación ${sem.label}`} />
                     <div className="min-w-0">
                       <p className="text-[13px] font-bold text-peel truncate">
@@ -530,11 +549,30 @@ export default async function MatchesPage({
                         {m.competition ? ` · ${m.competition}` : ""}
                       </p>
                     </div>
-                  </div>
+                  </Link>
                   <p className="text-sm font-black text-peel shrink-0" aria-label={`Resultado ${m.goalsFor}-${m.goalsAgainst}`}>
                     {m.goalsFor ?? 0}-{m.goalsAgainst ?? 0}
                   </p>
-                </Link>
+                  {/* ESTADÍSTICAS DENTRO (míster 23-12-2026: «dejar la pantalla
+                      de partidos así, estadísticas dentro»): cada analizado
+                      abre aquí, en Partidos, su herramienta multi-analítica en
+                      oscuro — «Análisis» al tablón en directo y
+                      «Estadísticas» al módulo de estadísticas del partido. */}
+                  <Link
+                    href={`/dashboard/matches?tab=analisis&g=${m.id}`}
+                    data-testid="btn-analisis-partido"
+                    className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-cream-dark px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-peel active:scale-[0.97]"
+                  >
+                    <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis
+                  </Link>
+                  <Link
+                    href={`/dashboard/matches?tab=analisis&g=${m.id}&m=estadisticas`}
+                    data-testid="btn-estadisticas-partido"
+                    className="shrink-0 inline-flex items-center gap-1.5 rounded-md bg-brand-600 px-3 py-1.5 text-xs font-black text-white shadow-sm transition hover:bg-brand-400 active:scale-[0.97]"
+                  >
+                    <BarChart3 className="w-3.5 h-3.5" aria-hidden /> Estadísticas
+                  </Link>
+                </div>
               );
             })}
           </section>

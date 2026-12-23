@@ -14,12 +14,14 @@
 //    → 404, jugador de otro equipo → 400, partido de otro club → 404 (guard).
 // 3) GET restaura el estado (evaluaciones+tags+flags) del tablón.
 // 4) Páginas: /dashboard/match/live?g= propio → 200 con banqueta; ajeno → 404;
-//    sin ?g= → 404; /dashboard/matches firma el enlace "Pizarra en directo".
+//    sin ?g= → 404; /dashboard/matches con «Análisis» y «Estadísticas» por
+//    tarjeta analizada (imagen del míster: «estadísticas dentro») y cero
+//    accesos al tablón externo.
 // Idempotente: limpia restos de ejecuciones interrumpidas antes de empezar.
 // Ejecutar: bun scripts/validate-live.ts  (dev server :3000, PG :5432)
 // ============================================================================
 import { PrismaClient, ClinicalFlag, FatigueFlag, TacticalFlag, TagCode } from "@prisma/client";
-import { subHours, addDays } from "date-fns";
+import { subHours, subDays, addDays } from "date-fns";
 import {
   ALL_POSITIONS,
   CLINICAL_FLAG_META,
@@ -167,6 +169,18 @@ const upcomingMatch = await raw.match.create({
     opponent: "Rival Próximo",
     kickoffAt: addDays(new Date(), 3),
     isHome: false,
+  },
+});
+const analyzedMatch = await raw.match.create({
+  data: {
+    clubId: clubA.id,
+    teamId: testTeam.id,
+    opponent: "Rival Analizado",
+    kickoffAt: subDays(new Date(), 2),
+    isHome: true,
+    status: "ANALYZED",
+    goalsFor: 2,
+    goalsAgainst: 1,
   },
 });
 
@@ -417,21 +431,36 @@ if (coachSession2) {
   check("diseño: /dashboard/match/live sin ?g= → 404", noParam.status === 404, `status=${noParam.status}`);
 
   const matchesPage = await http("GET", "/dashboard/matches", coachSession2);
-  // Míster 23-12-2026 (mock tachado en rojo): «QUITA LOS BOTONES EN PARTIDOS
-  // DE ANALISIS Y PIZARRA EN DIRECTO. SOLO DEJAMOS ANALISIS AL LADO DE
-  // PARTIDOS» — el listado ya NO enlaza al tablón por partido; el único
-  // acceso al Análisis es la pestaña «Análisis» junto a «Partidos».
+  // Míster 23-12-2026 (imagen): «dejar la pantalla de partidos así,
+  // estadísticas dentro» — cada tarjeta ANALIZADA con su botón «Análisis»
+  // (deep-link al tablón embebido del partido) y su botón verde
+  // «Estadísticas» (cae en el módulo ESTADÍSTICAS del mismo partido);
+  // cero accesos al tablón externo /dashboard/match/live.
   check(
-    "matches: SIN firma del tablón por partido (mock tachado: botones fuera) — ingesta",
+    "matches: SIN firma del tablón externo por partido — ingesta",
     !matchesPage.text.includes(`/dashboard/match/live?g=${testMatch.id}`),
   );
   check(
-    "matches: SIN firma del tablón por partido (mock tachado: botones fuera) — próxima",
+    "matches: SIN firma del tablón externo por partido — próxima",
     !matchesPage.text.includes(`/dashboard/match/live?g=${upcomingMatch.id}`),
   );
   check(
-    "matches: la pestaña «Análisis» junto a «Partidos» es la única puerta",
+    "matches: la pestaña «Análisis» sigue junto a «Partidos»",
     matchesPage.text.includes("/dashboard/matches?tab=analisis"),
+  );
+  check(
+    "matches: tarjeta analizada con botón «Análisis» (imagen del míster)",
+    matchesPage.text.includes('data-testid="btn-analisis-partido"') &&
+      matchesPage.text.includes(`/dashboard/matches?tab=analisis&amp;g=${analyzedMatch.id}`),
+  );
+  check(
+    "matches: tarjeta analizada con botón verde «Estadísticas» → módulo ESTADÍSTICAS",
+    matchesPage.text.includes('data-testid="btn-estadisticas-partido"') &&
+      matchesPage.text.includes(`/dashboard/matches?tab=analisis&amp;g=${analyzedMatch.id}&amp;m=estadisticas`),
+  );
+  check(
+    "matches: el menú lateral ya NO enlaza /dashboard/estadisticas (estadísticas dentro)",
+    !matchesPage.text.includes('href="/dashboard/estadisticas"'),
   );
   check("matches: el enlace canónico a la ingesta sigue intacto", matchesPage.text.includes(`/dashboard/match?g=${testMatch.id}`));
 

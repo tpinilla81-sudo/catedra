@@ -771,7 +771,17 @@ ok(BOARD.includes('data-testid="crono-speeds"') && BOARD.includes("crono-speed-$
 ok(BOARD.includes('analisisView === "DIRECTO" ? "space-y-4" : "hidden"'), "tablón: las vistas del análisis quedan MONTADAS (hidden) para no perder estado");
 ok(
   leer("src/app/dashboard/matches/page.tsx").match(/\/dashboard\/match\/live\?g=/g) === null,
-  "mock tachado: el listado de Partidos ya NO abre el tablón por partido (solo la pestaña Análisis)",
+  "mock tachado: el listado de Partidos no abre el TABLÓN EXTERNO por partido",
+);
+ok(
+  leer("src/app/dashboard/matches/page.tsx").includes('data-testid="btn-analisis-partido"') &&
+    leer("src/app/dashboard/matches/page.tsx").includes('data-testid="btn-estadisticas-partido"'),
+  "imagen del míster («pantalla de partidos así, estadísticas dentro»): cada tarjeta analizada con «Análisis» y «Estadísticas»",
+);
+ok(
+  leer("src/app/dashboard/matches/page.tsx").includes("&m=estadisticas") &&
+    leer("src/components/match/live-match-board.tsx").includes("initialView?: AnalisisView"),
+  "«Estadísticas» cae en el módulo ESTADÍSTICAS del partido (deep-link initialView)",
 );
 
 // ---- tipos exportados del motor para el QA de diseño ----

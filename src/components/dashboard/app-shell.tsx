@@ -8,7 +8,13 @@
 // propia: vive DENTRO de Partidos, en la pestaña «Análisis» al lado de
 // «Partidos»; las herramientas multi-analíticas se abren desde ahí):
 //   1. Plantilla · 2. Calendario · 3. Tareas ·
-//   4. Pizarra Táctica · 5. Partidos · 6. Estadísticas.
+//   4. Pizarra Táctica · 5. Partidos.
+//   Y «dejar la pantalla de partidos así, ESTADÍSTICAS DENTRO» (23-12-2026):
+//   las ESTADÍSTICAS también entran en Partidos — botón verde «Estadísticas»
+//   en cada tarjeta analizada, que abre el módulo de estadísticas del partido
+//   dentro de la herramienta; la página /dashboard/estadisticas sigue
+//   existiendo por URL, sin entrada propia en el menú (mock del míster:
+//   Plantilla, Calendario, Tareas, Pizarra Táctica y Partidos).
 //   La Cátedra aparece solo para PLATFORM_ADMIN (contexto de plataforma).
 //   (Biblioteca y Tareas UNIFICADAS en la única sección «Tareas» — petición
 //   del míster; /dashboard/library redirige a /dashboard/tareas.)
@@ -22,7 +28,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import {
-  BarChart3,
   Calendar,
   CalendarDays,
   CheckSquare,
@@ -72,7 +77,6 @@ const NAV_ITEMS: Array<{
   { key: "tareas", href: "/dashboard/tareas", label: "Tareas", icon: CheckSquare },
   { key: "pizarra", href: "/dashboard/pizarra", label: "Pizarra Táctica", icon: Presentation },
   { key: "matches", href: "/dashboard/matches", label: "Partidos", icon: CalendarDays },
-  { key: "estadisticas", href: "/dashboard/estadisticas", label: "Estadísticas", icon: BarChart3 },
 ];
 
 function Wordmark({ compact = false }: { compact?: boolean }) {
