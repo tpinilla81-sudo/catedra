@@ -25,6 +25,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import {
   BarChart3,
+  CheckCircle2,
+  ClipboardList,
   Crosshair,
   Flag,
   Layers,
@@ -447,6 +449,60 @@ function PreMatchChip({ label, text, chipClass }: { label: string; text: string;
   );
 }
 
+// ---------- PANTALLA EMERGENTE (míster 24-12-2026: «en analisis la
+// herramienta ordenla y realiza pantallas emergentes para que se vea a
+// pantalla unica ya que si no es muy complicado trabajar») — las herramientas
+// secundarias (Espacial, Dinámico, Suite, Libreta del partido) abren SU
+// ventana sobre el tablón: la pantalla principal queda limpia y a una vista,
+// sin el scroll infinito de antes. Todo el contenido se conserva. ----------
+function PanelEmergente({
+  titulo,
+  icono: Icono,
+  abierto,
+  onCerrar,
+  ancho = "max-w-2xl",
+  children,
+}: {
+  titulo: string;
+  icono: typeof Video;
+  abierto: boolean;
+  onCerrar: () => void;
+  ancho?: string;
+  children: React.ReactNode;
+}) {
+  if (!abierto) return null;
+  return (
+    <div
+      className="fixed inset-0 bg-[#071509]/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-4 z-50"
+      onClick={onCerrar}
+      role="dialog"
+      aria-modal="true"
+      aria-label={titulo}
+      data-testid="panel-emergente"
+    >
+      <div
+        className={`bg-[#0f2317] border border-[#1c3a26] rounded-2xl shadow-2xl w-full ${ancho} max-h-[88vh] flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-200`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-[#1c3a26] px-4 py-2.5 flex-none">
+          <h3 className="text-sm font-bold text-cream flex items-center gap-2 min-w-0">
+            <Icono className="w-4 h-4 text-brand-400 shrink-0" aria-hidden />
+            <span className="truncate">{titulo}</span>
+          </h3>
+          <button
+            onClick={onCerrar}
+            className="text-[#a9bca9] hover:text-cream text-xl font-bold p-1"
+            aria-label={`Cerrar ${titulo}`}
+          >
+            ✕
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
+      </div>
+    </div>
+  );
+}
+
 // ---------- Componente ----------
 
 export function LiveMatchBoard({
@@ -457,6 +513,8 @@ export function LiveMatchBoard({
   initialEvents,
   suitePlayers = [],
   initialView,
+  modo = "partido",
+  previoAt = null,
 }: {
   matchId: string;
   players: LivePlayerData[];
@@ -470,6 +528,13 @@ export function LiveMatchBoard({
   /// «Análisis» → DIRECTO, «Estadísticas» → ESTADÍSTICAS). Opcional; si el
   /// servidor cambia el valor, la pestaña activa lo sigue sin perder estado.
   initialView?: AnalisisView;
+  /// EL BOTÓN ANÁLISIS, DIVIDIDO EN DOS (míster 24-12-2026: «analisis previo
+  /// analisis partido»): el tablón se abre en modo PREVIO (el plan y el rival,
+  /// antes del partido) o en modo PARTIDO (lo que pasó). Misma herramienta:
+  /// cambia el distintivo y el botón «Previo analizado».
+  modo?: "previo" | "partido";
+  /// Si el partido ya tiene el análisis PREVIO marcado (Match.previoAt, ISO).
+  previoAt?: string | null;
 }) {
   const { toast } = useToast();
   const [selected, setSelected] = useState<LivePlayerData | null>(null);
@@ -516,6 +581,9 @@ export function LiveMatchBoard({
   const [quickOpen, setQuickOpen] = useState(false);
   const [savingQuick, setSavingQuick] = useState(false);
   const [quickRows, setQuickRows] = useState<QuickEventRow[]>([]);
+  /// LIBRETA DEL PARTIDO en PANTALLA EMERGENTE (24-12-2026: «realiza pantallas
+  /// emergentes para que se vea a pantalla única»)
+  const [libretaOpen, setLibretaOpen] = useState(false);
   // SUITE MASTER EN DIRECTO (petición del míster): las herramientas del
   // MÉTODO / TACTIC SUITE MASTER que faltaban aquí — dibujo sobre vídeo,
   // velocidad x1-x8, escritura por secciones con Inicio/Fin, A.B.P. y CAP —
@@ -534,6 +602,42 @@ export function LiveMatchBoard({
   }, [initialView]);
   const [suiteSection, setSuiteSection] = useState<SuiteSectionId>("OFENSIVA");
   const [suiteSpeed, setSuiteSpeed] = useState<1 | 2 | 4 | 8>(1);
+
+  // ANÁLISIS PREVIO (24-12-2026): en modo previo el míster marca el análisis
+  // del previo como trabajado — el botón de la tarjeta pasa de ROJO a VERDE.
+  const esModoPrevio = modo === "previo";
+  const [previoMarcado, setPrevioMarcado] = useState<boolean>(Boolean(previoAt));
+  const [guardandoPrevio, setGuardandoPrevio] = useState(false);
+  const handleTogglePrevio = async () => {
+    if (guardandoPrevio) return;
+    const nuevo = !previoMarcado;
+    setGuardandoPrevio(true);
+    try {
+      const res = await fetch(`/api/matches/${matchId}/previo`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ analizado: nuevo }),
+      });
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (!res.ok || !json?.ok) throw new Error(json?.error ?? "Error del servidor");
+      setPrevioMarcado(nuevo);
+      toast({
+        title: nuevo ? "Análisis previo marcado ✓" : "Análisis previo desmarcado",
+        description: nuevo
+          ? "El botón «Análisis previo» de la tarjeta pasa a VERDE."
+          : "El botón «Análisis previo» de la tarjeta vuelve a ROJO.",
+      });
+    } catch (err) {
+      console.error("Error marcando el análisis previo:", err);
+      toast({
+        title: "No se pudo marcar el análisis previo",
+        description: err instanceof Error ? err.message : "Inténtalo de nuevo.",
+        variant: "destructive",
+      });
+    } finally {
+      setGuardandoPrevio(false);
+    }
+  };
 
   const playerName = useMemo(() => {
     const map = new Map<string, string>();
@@ -1279,33 +1383,86 @@ export function LiveMatchBoard({
       {/* ---------- PESTAÑAS DEL ANÁLISIS MULTI-HERRAMIENTA (mock del míster:
           DIRECTO & VIDEO · ESTADÍSTICAS · PLANTILLA & CAP · MÓDULO A.B.P.)
           — en OSCURO, pestaña activa ámbar como en el mock ---------- */}
-      <nav
-        aria-label="Módulos del análisis"
-        className="flex flex-wrap items-center gap-1 rounded-2xl border border-[#1c3a26] bg-[#0f2317] p-1.5 w-fit"
-        data-testid="analisis-modulos"
-      >
-        {ANALISIS_VIEWS.map((v) => {
-          const Icon = v.icon;
-          const active = analisisView === v.id;
-          return (
-            <button
-              key={v.id}
-              type="button"
-              onClick={() => setAnalisisView(v.id)}
-              aria-pressed={active}
-              data-testid={`analisis-tab-${v.id.toLowerCase()}`}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-black tracking-wide transition ${
-                active
-                  ? "bg-[#e3a93c] text-[#0a1a10] shadow"
-                  : "text-[#a9bca9] hover:bg-[#1c3a26] hover:text-cream"
-              }`}
+      {/* ---------- FILA SUPERIOR: módulos + MODO DEL ANÁLISIS (24-12-2026:
+          «el boton analisis, dividirlo en dos, analisis previo analisis
+          partido» — el tablón muestra SIEMPRE en qué modo está y, en previo,
+          el botón que lo marca como trabajado; la tarjeta pasa ROJO→VERDE). */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <nav
+          aria-label="Módulos del análisis"
+          className="flex flex-wrap items-center gap-1 rounded-2xl border border-[#1c3a26] bg-[#0f2317] p-1.5 w-fit"
+          data-testid="analisis-modulos"
+        >
+          {ANALISIS_VIEWS.map((v) => {
+            const Icon = v.icon;
+            const active = analisisView === v.id;
+            return (
+              <button
+                key={v.id}
+                type="button"
+                onClick={() => setAnalisisView(v.id)}
+                aria-pressed={active}
+                data-testid={`analisis-tab-${v.id.toLowerCase()}`}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-black tracking-wide transition ${
+                  active
+                    ? "bg-[#e3a93c] text-[#0a1a10] shadow"
+                    : "text-[#a9bca9] hover:bg-[#1c3a26] hover:text-cream"
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" aria-hidden />
+                {v.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div
+          className="flex items-center gap-2"
+          data-testid={esModoPrevio ? "analisis-modo-previo" : "analisis-modo-partido"}
+        >
+          {esModoPrevio ? (
+            <>
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-500/15 px-3 py-1 text-[11px] font-black text-sky-300"
+                title="Estás trabajando el ANÁLISIS PREVIO: el plan y el rival, antes del partido"
+              >
+                <ClipboardList className="w-3.5 h-3.5" aria-hidden /> ANÁLISIS PREVIO
+              </span>
+              <button
+                type="button"
+                onClick={handleTogglePrevio}
+                disabled={guardandoPrevio}
+                data-testid="btn-previo-analizado"
+                aria-pressed={previoMarcado}
+                title={
+                  previoMarcado
+                    ? "El análisis previo está marcado (VERDE en la tarjeta) — toca para desmarcarlo"
+                    : "Marca el análisis previo como trabajado — el botón de la tarjeta pasa a VERDE"
+                }
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-black transition disabled:opacity-60 active:scale-[0.97] ${
+                  previoMarcado
+                    ? "border border-brand-600/60 bg-brand-600/20 text-brand-400"
+                    : "border border-[#2a4a34] bg-[#1c3a26] text-[#dfe9d8] hover:bg-[#0a1a10]"
+                }`}
+              >
+                {guardandoPrevio ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden />
+                ) : (
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden />
+                )}
+                {previoMarcado ? "Previo analizado ✓" : "Marcar previo analizado"}
+              </button>
+            </>
+          ) : (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full border border-brand-600/50 bg-brand-600/15 px-3 py-1 text-[11px] font-black text-brand-400"
+              title="Estás en el ANÁLISIS DEL PARTIDO: lo que pasó, con el minuto del reloj"
             >
-              <Icon className="w-3.5 h-3.5" aria-hidden />
-              {v.label}
-            </button>
-          );
-        })}
-      </nav>
+              <Radio className="w-3.5 h-3.5" aria-hidden /> ANÁLISIS DEL PARTIDO
+            </span>
+          )}
+        </div>
+      </div>
 
       {/* ---------- VISTA DIRECTO & VIDEO (todo el tablón de siempre; las
           demás vistas quedan MONTADAS hidden para no perder estado) ---------- */}
@@ -1395,6 +1552,23 @@ export function LiveMatchBoard({
                 <Square className="w-4 h-4" aria-hidden /> Final
               </button>
             )}
+          </div>
+        </div>
+
+          {/* HERRAMIENTAS DEL ANÁLISIS — fila propia y compacta (míster
+              24-12-2026: «ordénala»: cada herramienta secundaria abre SU
+              PANTALLA EMERGENTE y la pantalla queda a una vista). */}
+          <div
+            className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#1c3a26] pt-3"
+            role="toolbar"
+            aria-label="Herramientas del análisis"
+            data-testid="analisis-herramientas"
+          >
+            <span
+              className="hidden rounded-lg bg-[#1c3a26] px-2 py-1 font-mono text-[10px] font-black tracking-[0.25em] text-[#e3a93c] sm:inline"
+            >
+              HERRAMIENTAS
+            </span>
             <button
               onClick={() => setVideoOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#2a4a34] bg-[#0a1a10] px-3.5 py-2.5 text-sm font-bold text-[#dfe9d8] hover:bg-[#1c3a26] transition-colors active:scale-95"
@@ -1479,6 +1653,20 @@ export function LiveMatchBoard({
               <Layers className="w-4 h-4" aria-hidden />
               Suite
             </button>
+            <button
+              onClick={() => setLibretaOpen((v) => !v)}
+              aria-expanded={libretaOpen}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-sm font-bold transition-colors active:scale-95 ${
+                libretaOpen
+                  ? "border-brand-600/60 bg-brand-600/15 text-brand-400"
+                  : "border-[#2a4a34] bg-[#0a1a10] text-[#dfe9d8] hover:bg-[#1c3a26]"
+              }`}
+              aria-label="Libreta del partido: línea temporal de los toques grabados"
+              data-testid="btn-libreta"
+            >
+              <Flag className="w-4 h-4" aria-hidden />
+              Libreta
+            </button>
             {/* VELOCIDADES x1/x2/x4/x8 del mock — sincronizadas con el panel
                 Suite (un solo estado para todo el análisis) */}
             <div
@@ -1508,7 +1696,6 @@ export function LiveMatchBoard({
               })}
             </div>
           </div>
-        </div>
 
         {/* Hechos colectivos 1-toque (sin responsable claro) */}
         {session && session.status !== "FINISHED" && (
@@ -2064,24 +2251,36 @@ export function LiveMatchBoard({
       )}
       </div>
 
-      {/* ---------- Línea temporal de la telemetría (clip-review) ---------- */}
-      {events.length > 0 && (
-        <section
-          className="rounded-3xl border border-[#1c3a26] bg-[#0f2317] p-4"
-          aria-label="Línea temporal de eventos grabados"
+      {/* ---------- LIBRETA DEL PARTIDO — PANTALLA EMERGENTE (clip-review):
+          la línea temporal abre SU ventana; fuera de ella la pantalla queda a
+          una vista (míster 24-12-2026). */}
+      {libretaOpen && (
+        <PanelEmergente
+          titulo={`Libreta del partido · ${events.length} toque${events.length === 1 ? "" : "s"}`}
+          icono={Flag}
+          abierto={libretaOpen}
+          onCerrar={() => setLibretaOpen(false)}
+          ancho="max-w-xl"
         >
-          <div className="flex items-center justify-between mb-3">
-            <h4 className="text-sm font-semibold uppercase tracking-wider text-[#a9bca9] flex items-center gap-2">
-              <Flag className="w-4 h-4 text-brand-400" aria-hidden />
-              Línea del partido · {events.length} toque{events.length === 1 ? "" : "s"}
-            </h4>
-            {session?.videoUrl && (
-              <span className="text-[10px] text-[#6d8070]">
-                📌 marca el instante exacto del vídeo
-              </span>
-            )}
-          </div>
-          <div className="flex flex-col gap-1.5 max-h-64 overflow-y-auto pr-1">
+          {events.length === 0 ? (
+            <p className="py-6 text-center text-sm text-[#8aa28d]">
+              Aún no hay toques grabados — cada toque del tablón cae aquí con
+              su minuto y su clip de vídeo.
+            </p>
+          ) : (
+            <section aria-label="Línea temporal de eventos grabados">
+              <div className="mb-3 flex items-center justify-between">
+                <h4 className="text-sm font-semibold uppercase tracking-wider text-[#a9bca9] flex items-center gap-2">
+                  <Flag className="w-4 h-4 text-brand-400" aria-hidden />
+                  Línea del partido · {events.length} toque{events.length === 1 ? "" : "s"}
+                </h4>
+                {session?.videoUrl && (
+                  <span className="text-[10px] text-[#6d8070]">
+                    📌 marca el instante exacto del vídeo
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-col gap-1.5 max-h-[52vh] overflow-y-auto pr-1">
             {[...events].reverse().slice(0, 40).map((e) => (
               <div
                 key={e.id}
@@ -2116,54 +2315,83 @@ export function LiveMatchBoard({
                 </button>
               </div>
             ))}
-          </div>
-        </section>
+              </div>
+            </section>
+          )}
+        </PanelEmergente>
       )}
 
-      {/* ---------- Pizarra espacial causa→efecto ---------- */}
+      {/* ---------- PIZARRA ESPACIAL — PANTALLA EMERGENTE (míster 24-12-2026:
+          «realiza pantallas emergentes para que se vea a pantalla unica») ---------- */}
       {spatialOpen && (
-        <SpatialEventWhiteboard
-          session={session}
-          elapsedSeconds={elapsedSeconds}
-          events={events.filter((e) => e.coordinatesX2 != null && e.coordinatesY2 != null)}
-          saving={savingSpatial}
-          onSaveEvent={handleSpatialSave}
-          localVideo={localVideo}
-          onPickLocalVideo={() => localVideoInputRef.current?.click()}
-        />
+        <PanelEmergente
+          titulo="Pizarra espacial · causa → efecto"
+          icono={Crosshair}
+          abierto={spatialOpen}
+          onCerrar={() => setSpatialOpen(false)}
+          ancho="max-w-4xl"
+        >
+          <SpatialEventWhiteboard
+            session={session}
+            elapsedSeconds={elapsedSeconds}
+            events={events.filter((e) => e.coordinatesX2 != null && e.coordinatesY2 != null)}
+            saving={savingSpatial}
+            onSaveEvent={handleSpatialSave}
+            localVideo={localVideo}
+            onPickLocalVideo={() => localVideoInputRef.current?.click()}
+          />
+        </PanelEmergente>
       )}
 
-      {/* ---------- Análisis dinámico: cronómetro & secciones rápidas ---------- */}
+      {/* ---------- ANÁLISIS DINÁMICO — PANTALLA EMERGENTE (cronómetro &
+          secciones rápidas abren SU ventana) ---------- */}
       {quickOpen && (
-        <QuickChronoBoard
-          session={session}
-          elapsedSeconds={elapsedSeconds}
-          saving={savingQuick}
-          rows={quickRows}
-          onSaveEvent={handleQuickSave}
-          localVideo={localVideo}
-          onPickLocalVideo={() => localVideoInputRef.current?.click()}
-        />
+        <PanelEmergente
+          titulo="Análisis dinámico · secciones rápidas"
+          icono={Zap}
+          abierto={quickOpen}
+          onCerrar={() => setQuickOpen(false)}
+          ancho="max-w-3xl"
+        >
+          <QuickChronoBoard
+            session={session}
+            elapsedSeconds={elapsedSeconds}
+            saving={savingQuick}
+            rows={quickRows}
+            onSaveEvent={handleQuickSave}
+            localVideo={localVideo}
+            onPickLocalVideo={() => localVideoInputRef.current?.click()}
+          />
+        </PanelEmergente>
       )}
 
-      {/* ---------- SUITE MASTER EN DIRECTO (las herramientas del Método
-          que faltaban aquí: dibujo sobre vídeo, velocidad, secciones con
-          Inicio/Fin, A.B.P. y Plantilla & CAP) ---------- */}
+      {/* ---------- SUITE MASTER EN DIRECTO — PANTALLA EMERGENTE (las
+          herramientas del Método que faltaban aquí: dibujo sobre vídeo,
+          velocidad, secciones con Inicio/Fin, A.B.P. y Plantilla & CAP —
+          mismas herramientas, ahora en SU ventana) ---------- */}
       {suiteOpen && (
-        <SuiteMasterPanel
-          matchId={matchId}
-          session={session}
-          elapsedSeconds={elapsedSeconds}
-          suitePlayers={suitePlayers}
-          saving={savingSuite}
-          onSaveEvent={handleSuiteSave}
-          localVideo={localVideo}
-          onPickLocalVideo={() => localVideoInputRef.current?.click()}
-          activeSection={suiteSection}
-          onActiveSectionChange={setSuiteSection}
-          speed={suiteSpeed}
-          onSpeedChange={setSuiteSpeed}
-        />
+        <PanelEmergente
+          titulo="Suite Master en directo"
+          icono={Layers}
+          abierto={suiteOpen}
+          onCerrar={() => setSuiteOpen(false)}
+          ancho="max-w-5xl"
+        >
+          <SuiteMasterPanel
+            matchId={matchId}
+            session={session}
+            elapsedSeconds={elapsedSeconds}
+            suitePlayers={suitePlayers}
+            saving={savingSuite}
+            onSaveEvent={handleSuiteSave}
+            localVideo={localVideo}
+            onPickLocalVideo={() => localVideoInputRef.current?.click()}
+            activeSection={suiteSection}
+            onActiveSectionChange={setSuiteSection}
+            speed={suiteSpeed}
+            onSpeedChange={setSuiteSpeed}
+          />
+        </PanelEmergente>
       )}
 
       {/* ---------- Panel de sincronización de vídeo ---------- */}

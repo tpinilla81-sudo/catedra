@@ -376,6 +376,11 @@ model Match {
   goalsFor     Int? /// Se rellena con un toque al finalizar
   goalsAgainst Int?
   status       MatchStatus @default(SCHEDULED)
+  /// ANÁLISIS PREVIO (míster 24-12-2026: «el boton analisis, dividirlo en
+  /// dos, analisis previo analisis partido»): instante en que el míster
+  /// marcó el análisis PREVIO del partido como trabajado. El análisis del
+  /// PARTIDO sigue midiéndose con status ANALYZED (la ingesta).
+  previoAt     DateTime?
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 

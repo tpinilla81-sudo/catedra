@@ -89,7 +89,7 @@ CHECK("tocar UNA FICHA la QUITA (con la herramienta armada)", /if \(modoTapiz ==
 CHECK("tocar ESPACIO LIBRE PONE una del color armado", /if \(modoTapiz !== "fichas"\) return;\s*const \{ x, y \} = toSvgCoords/.test(editorCode) && /ponerFichaEn\(\s*colorFichas,/.test(editorCode));
 CHECK("el MATERIAL queda protegido (no se quita con el toque, como el portero en la física)", /if \(!a \|\| a\.kind === "herramienta"\) return;/ .test(editorCode));
 CHECK("el botón de la bandeja abre la herramienta con SU glifo (dos fichas rojo/azul)", /data-testid="tapiz-banda-herramientas"/.test(editor) && /KIT_PALETTE\.rojo\.hex/.test(editorCode) && /KIT_PALETTE\.azul\.hex/.test(editorCode));
-CHECK("nada se añade ni se quita mientras se GRABA (el conjunto es fijo)", /if \(grabando \|\| recreando\) return; \/\/ grabando: el conjunto es fijo/.test(editorCode) && /if \(grabando \|\| recreando\) return;\s*const a = boardFrames\[activeStep\]/.test(editorCode));
+CHECK("nada se añade ni se quita mientras se GRABA (el conjunto es fijo)", /if \(!frame \|\| grabando \|\| recreando\) return;/.test(editorCode) && /if \(grabando \|\| recreando\) return;\s*const a = boardFrames\[activeStep\]/.test(editorCode));
 
 // ───────────── ④ LA ANIMACIÓN SE GRABA MOVIENDO ─────────────
 console.log("\n④ REC: la jugada se graba moviéndola (muestras delta cada 50 ms)");
@@ -198,6 +198,46 @@ console.log("\n⑦ parseGrabacion: dura con lo corrupto, tú con lo válido");
   const sinGrab = guardMod.parseAnimacionGuardada(corrupta) as { grabacion?: unknown } | null;
   CHECK("grabación corrupta se descarta y la tarea SIGUE (las fases quedan)", !!sinGrab && !sinGrab.grabacion);
 }
+
+// ───────────── ⑧ LAS FOTOS DEL MÍSTER (24-12-2026): lo tachado en azul,
+// BORRADO; lo rodeado en rojo, en la franja de la BANDEJA junto a Mano/Fichas;
+// el MATERIAL se queda ARRIBA con diseño 3D ─────────────
+console.log("\n⑧ Las fotos del míster: azul fuera · rojo a la bandeja · MATERIAL 3D arriba");
+
+// LO TACHADO EN AZUL, BORRADO:
+CHECK("fuera «Sincronizar fichas» (tachado en azul)", !editorCode.includes("Sincronizar fichas") && !editorCode.includes("syncPlayersToBoard"));
+CHECK("fuera «Ver animación» y SU diálogo (tachado en azul)", !editorCode.includes("Ver animación") && !editorCode.includes("animationModalOpen"));
+CHECK("fuera el selector Fase 1/Fase 2 del EDITOR (tachado en azul; el visor lo conserva)", !editorCode.includes('"Fase 1"') && !editorCode.includes('"Fase 2"') && vistaCode.includes("Fase 1"));
+CHECK("fuera la fila de colores de jugadores (tachado en azul)", !editorCode.includes("addColoredPlayer"));
+CHECK("fuera el toggle «Ver/Ocultar» — el tapiz SIEMPRE visible", !editorCode.includes("drawingOpen") && !editorCode.includes('"Ocultar"'));
+CHECK("fuera el icono RotateCcw (era de Sincronizar)", !editorCode.includes("RotateCcw"));
+
+// LO RODEADO EN ROJO, EN LA BANDEJA (debajo del tapiz, junto a Mano/Fichas):
+const bandejaPos = editorCode.indexOf("tapiz-banda-herramientas");
+const grabarPos = editorCode.indexOf("btn-grabar-tapiz");
+const campoPos = editorCode.indexOf('aria-label="Forma del campo del tapiz"');
+CHECK("la BANDEJA contiene las herramientas rodeadas en rojo (entre Mano/Fichas y Grabar)",
+  bandejaPos > -1 && grabarPos > -1 && campoPos > bandejaPos && campoPos < grabarPos,
+  "la forma del campo debe vivir DENTRO de la bandeja y antes del botón Grabar");
+CHECK("el selector de forma del campo (Rect./Cuad./Círc./Campo) bajó a la bandeja", campoPos > -1);
+CHECK("las figuras (Círculo/Cuadrado/Rect.) viven en la bandeja",
+  /onClick=\{\(\) => addShape\("circle"\)\}/.test(editorCode) &&
+  editorCode.indexOf('addShape("circle")') > bandejaPos && editorCode.indexOf('addShape("circle")') < grabarPos);
+CHECK("los 8 estilos de flecha/línea (ARROW_STYLE_OPTIONS) viven en la bandeja",
+  editorCode.indexOf("ARROW_STYLE_OPTIONS.map") > bandejaPos && editorCode.indexOf("ARROW_STYLE_OPTIONS.map") < grabarPos);
+CHECK("el grosor (−/presets/+) vive en la bandeja", editorCode.indexOf('"Aumentar grosor"') > bandejaPos && editorCode.indexOf('"Aumentar grosor"') < grabarPos);
+CHECK("el botón «Flecha/Recta» (addArrow) vive en la bandeja",
+  editorCode.indexOf("addArrow(arrowStyleDraft)") > bandejaPos && editorCode.indexOf("addArrow(arrowStyleDraft)") < grabarPos);
+CHECK("la banda sigue en UNA sola línea (overflow-x-auto, nunca envuelve)", /tapiz-banda-herramientas[\s\S]{0,400}overflow-x-auto/.test(editor) && !/tapiz-banda-herramientas[\s\S]{0,400}flex-wrap/.test(editor));
+CHECK("todo lo movido es compacto y no se aplasta (shrink-0)", /aria-label="Forma del campo del tapiz"[\s\S]{0,2000}shrink-0/.test(editorCode.replace(/\n/g, " ")));
+
+// EL MATERIAL, ARRIBA Y EN 3D:
+const matPos = editorCode.indexOf("Material:");
+CHECK("el MATERIAL se queda ARRIBA (antes del tapiz)", matPos > -1 && editorCode.indexOf("tapiz-banda-herramientas") > matPos);
+CHECK("el MATERIAL con diseño 3D (relieve de ficha: sombra + bisel)",
+  /bg-gradient-to-b from-\[#2e9654\] to-\[#1f7a3d\]/.test(editorCode) && /shadow-\[0_3px_5px_rgba\(15,23,42,0\.28\)/.test(editorCode));
+CHECK("el MATERIAL con el brillo del imán (los botones de la app llevan el brillo global)",
+  /rounded-full border border-\[#dcd6be\] bg-white px-2 py-0\.5/.test(editorCode) && /hover:-translate-y-0\.5/.test(editorCode));
 
 console.log(`\n════════ RESULTADO: ${ok} ✅ / ${ko} ❌ ════════`);
 if (ko === 0) console.log("TAPIZ DE TAREAS = PIZARRA TÁCTICA — QA VERDE ✅");

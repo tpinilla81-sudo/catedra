@@ -15,7 +15,6 @@ import {
   Play,
   Plus,
   RectangleHorizontal,
-  RotateCcw,
   Sparkles,
   Square,
   Trash2,
@@ -31,7 +30,6 @@ import type { LibraryData, SubTareaNode, TaskCard } from "@/components/library/t
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { PizarraAnimada } from "@/components/library/pizarra-animada";
 import { useToast } from "@/hooks/use-toast";
 import {
   ARROW_STYLE_OPTIONS,
@@ -384,8 +382,10 @@ export function TaskEditor({
   const [arrowStyleDraft, setArrowStyleDraft] = useState<ArrowStyleKind>("solid");
   const [arrowStrokeDraft, setArrowStrokeDraft] = useState<number>(0.55);
 
-  const [drawingOpen, setDrawingOpen] = useState(true);
-  const [animationModalOpen, setAnimationModalOpen] = useState(false);
+  // LO TACHADO EN AZUL, BORRADO (míster 24-12-2026): el selector Fase 1/Fase 2
+  // y el toggle Ver/Ocultar salen del editor — el tapiz vive SIEMPRE visible
+  // y el editor trabaja sobre la fase base (la grabación es la animación;
+  // las dos fases siguen existiendo para tareas antiguas en el visor).
   const [activeStep, setActiveStep] = useState<0 | 1>(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dragTarget, setDragTarget] = useState<DragTarget>(null);
@@ -809,7 +809,6 @@ export function TaskEditor({
   };
 
   const incorporateSelectedToolsToBoard = () => {
-    setDrawingOpen(true);
     setBoardFrames((prev) =>
       prev.map((frame, idx) => {
         const nonTools = frame.actors.filter((a) => a.kind !== "herramienta");
@@ -993,35 +992,6 @@ export function TaskEditor({
     );
   };
 
-  const addColoredPlayer = (color: BoardJerseyColor) => {
-    if (grabando || recreando) return; // grabando: el conjunto es fijo
-    const id = `player-${color}-${Date.now()}`;
-    const nextNum = String(
-      boardFrames[activeStep].actors.filter((a) => a.kind !== "herramienta").length + 1,
-    );
-    const actor: BoardActor = {
-      id,
-      kind: color === "rojo" ? "rival" : color === "amarillo" ? "comodin" : "propio",
-      color,
-      secondaryColor: color === "blanco" ? "negro" : "blanco",
-      pattern: "solid",
-      jerseyNumber: nextNum,
-      label: nextNum,
-      x: 50,
-      y: 50,
-      scale: 1,
-      rotation: 0,
-    };
-    setBoardFrames(
-      (prev) =>
-        prev.map((f) => (f.step !== activeStep ? f : { ...f, actors: [...f.actors, actor] })) as [
-          BoardFrame,
-          BoardFrame,
-        ],
-    );
-    setSelectedId(id);
-  };
-
   // -----------------------------------------------------------------------
   // HERRAMIENTA FICHAS — IGUAL QUE LA PIZARRA TÁCTICA (míster 24-12-2026:
   // «se borran y se ponen igual»): tocar una ficha la QUITA; tocar espacio
@@ -1142,31 +1112,6 @@ export function TaskEditor({
         ) as [BoardFrame, BoardFrame],
     );
     setSelectedId(null);
-  };
-
-  const syncPlayersToBoard = () => {
-    const fresh = buildInitialBoardActors(
-      equipmentCounts,
-      teamSizes[0],
-      teamSizes[1] ?? teamSizes[0],
-      jokers,
-    );
-    setBoardFrames((prev) => [
-      { ...prev[0], step: 0, actors: fresh },
-      {
-        ...prev[1],
-        step: 1,
-        actors: fresh.map((a) =>
-          a.kind === "herramienta"
-            ? a
-            : {
-                ...a,
-                x: Math.min(92, Math.max(8, a.x + (a.kind === "propio" ? 10 : 6))),
-                y: Math.min(88, Math.max(14, a.y + (a.kind === "propio" ? -8 : 4))),
-              },
-        ),
-      },
-    ]);
   };
 
   const handlePointerMoveBoard = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -1926,215 +1871,37 @@ export function TaskEditor({
               </div>
 
               <div className="xl:col-span-7 border-2 border-[#1c2b36] bg-white p-2.5 sm:p-3 flex flex-col gap-2.5">
+                {/* CABECERA DEL TAPIZ (24-12-2026 «lo tachado en azul borrar»):
+                    solo queda «Incorporar al tapiz». FUERA — tachados en azul
+                    en la foto —: «Sincronizar fichas», «Ver animación», el
+                    selector Fase 1/Fase 2 y el toggle Ver/Ocultar (el tapiz
+                    vive SIEMPRE visible y la animación se GRABA moviendo).
+                    LAS HERRAMIENTAS RODEADAS EN ROJO (forma del campo, figuras,
+                    estilos de línea/flecha y grosores) BAJAN A LA BANDEJA de
+                    aluminio — debajo del tapiz, junto a Mano/Fichas. */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={incorporateSelectedToolsToBoard}
-                      className="rounded-lg bg-brand-600 px-2.5 py-1.5 text-[11px] font-black text-white hover:bg-brand inline-flex items-center gap-1"
-                    >
-                      <Move className="w-3.5 h-3.5" aria-hidden />
-                      Incorporar al tapiz
-                    </button>
-                    <button
-                      type="button"
-                      onClick={syncPlayersToBoard}
-                      className="rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] px-2.5 py-1.5 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" aria-hidden />
-                      Sincronizar fichas
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAnimationModalOpen(true)}
-                      className="rounded-lg border border-[#2a4630] bg-[#2a4630] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#1f3423] inline-flex items-center gap-1"
-                    >
-                      <MonitorPlay className="w-3.5 h-3.5" aria-hidden />
-                      Ver animación
-                    </button>
-                    <div className="flex items-center gap-0.5 rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] p-0.5">
-                      {(
-                        [
-                          { id: "rect", label: "Rect." },
-                          { id: "square", label: "Cuad." },
-                          { id: "circle", label: "Circ." },
-                          { id: "pitch", label: "Campo" },
-                        ] as Array<{ id: BoardFieldShape; label: string }>
-                      ).map((shapeOpt) => (
-                        <button
-                          key={shapeOpt.id}
-                          type="button"
-                          onClick={() => setFieldShape(shapeOpt.id)}
-                          className={`rounded px-2 py-0.5 text-[10px] font-bold ${
-                            fieldShape === shapeOpt.id ? "bg-[#2a4630] text-white" : "text-[#3d5844]"
-                          }`}
-                        >
-                          {shapeOpt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    <div className="flex items-center gap-0.5 rounded-lg bg-[#f7f4e8] border border-[#d6d0b8] p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setActiveStep(0)}
-                        className={`rounded px-2.5 py-1 text-[11px] font-bold ${
-                          activeStep === 0 ? "bg-brand-600 text-white" : "text-[#3d5844]"
-                        }`}
-                      >
-                        Fase 1
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setActiveStep(1)}
-                        className={`rounded px-2.5 py-1 text-[11px] font-bold ${
-                          activeStep === 1 ? "bg-brand-600 text-white" : "text-[#3d5844]"
-                        }`}
-                      >
-                        Fase 2
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setDrawingOpen((v) => !v)}
-                      className="rounded-lg border border-[#d6d0b8] bg-[#f7f4e8] px-2.5 py-1 text-[11px] font-bold text-[#2a4630]"
-                    >
-                      {drawingOpen ? "Ocultar" : "Ver"}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={incorporateSelectedToolsToBoard}
+                    className="rounded-lg bg-brand-600 px-2.5 py-1.5 text-[11px] font-black text-white hover:bg-brand inline-flex items-center gap-1"
+                  >
+                    <Move className="w-3.5 h-3.5" aria-hidden />
+                    Incorporar al tapiz
+                  </button>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] p-1.5">
-                  {(["azul", "rojo", "amarillo", "negro", "blanco", "verde"] as BoardJerseyColor[]).map(
-                    (col) => (
-                      <button
-                        key={col}
-                        type="button"
-                        onClick={() => addColoredPlayer(col)}
-                        className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1"
-                      >
-                        <span
-                          className={`w-2.5 h-2.5 rounded-full border border-slate-500 ${KIT_PALETTE[col].swatch}`}
-                        />
-                        {KIT_PALETTE[col].label}
-                      </button>
-                    ),
-                  )}
+                {/* (24-12-2026) La fila de herramientas dibujadas BAJA a la
+                    bandeja de aluminio bajo el tapiz: figuras, estilos de
+                    línea/flecha, grosores y flecha viven ahora JUNTO A MANO y
+                    FICHAS — la franja vacía que el míster rodeó en rojo. Los
+                    colores de fichas (tachados en azul) se arman desde la
+                    herramienta Fichas de la bandeja. */}
 
-                  <button
-                    type="button"
-                    onClick={() => addShape("circle")}
-                    className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1"
-                  >
-                    <Circle className="w-3 h-3" aria-hidden />
-                    Círculo
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => addShape("square")}
-                    className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1"
-                  >
-                    <Square className="w-3 h-3" aria-hidden />
-                    Cuadrado
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => addShape("rect")}
-                    className="rounded-md border border-[#d6d0b8] bg-white px-2 py-1 text-[11px] font-bold text-[#2a4630] inline-flex items-center gap-1"
-                  >
-                    <RectangleHorizontal className="w-3 h-3" aria-hidden />
-                    Rect.
-                  </button>
-
-                  {/* Flechas con cabeza · separador · RECTAS (línea pura, continua/discontinua/punteada) */}
-                  {ARROW_STYLE_OPTIONS.map((opt, idx) => {
-                    const active = (selectedArrow?.style ?? arrowStyleDraft) === opt.id;
-                    const firstRecta =
-                      isLineArrowStyle(opt.id) && !isLineArrowStyle(ARROW_STYLE_OPTIONS[idx - 1]?.id);
-                    return (
-                      <Fragment key={opt.id}>
-                        {firstRecta && (
-                          <span
-                            aria-hidden
-                            className="mx-0.5 h-4 w-px self-center bg-[#d6d0b8]"
-                          />
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setSelectedArrowStyle(opt.id)}
-                          className={`rounded-md px-2 py-1 text-[10px] font-bold ${
-                            active
-                              ? "bg-[#2a4630] text-white"
-                              : "bg-white border border-[#d6d0b8] text-[#3d5844]"
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      </Fragment>
-                    );
-                  })}
-
-                  <div className="flex items-center gap-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedArrowStroke(activeArrowStroke - 0.14)}
-                      aria-label="Reducir grosor"
-                      className="h-6 w-6 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"
-                    >
-                      <Minus className="w-3 h-3" aria-hidden />
-                    </button>
-                    {ARROW_STROKE_PRESETS.map((w) => (
-                      <button
-                        key={w}
-                        type="button"
-                        onClick={() => setSelectedArrowStroke(w)}
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                          Math.abs(activeArrowStroke - w) < 0.08
-                            ? "bg-brand-600 text-white"
-                            : "bg-white border border-[#e3dec8] text-[#3d5844]"
-                        }`}
-                      >
-                        {STROKE_LABELS[w] ?? w.toFixed(2)}
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedArrowStroke(activeArrowStroke + 0.18)}
-                      aria-label="Aumentar grosor"
-                      className="h-6 w-6 rounded border border-[#d6d0b8] bg-white flex items-center justify-center"
-                    >
-                      <Plus className="w-3 h-3" aria-hidden />
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => addArrow(arrowStyleDraft)}
-                    className="rounded-md bg-brand-600 px-2.5 py-1 text-[11px] font-black text-white inline-flex items-center gap-1"
-                  >
-                    {nextStyleIsLine ? (
-                      <Minus className="w-3.5 h-3.5" aria-hidden />
-                    ) : (
-                      <MoveRight className="w-3.5 h-3.5" aria-hidden />
-                    )}
-                    {nextStyleIsLine ? "Recta" : "Flecha"}
-                  </button>
-
-                  {selectedId && (
-                    <button
-                      type="button"
-                      onClick={deleteSelectedElement}
-                      className="rounded-md border border-rose-300 bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700 inline-flex items-center gap-1"
-                    >
-                      <Trash2 className="w-3 h-3" aria-hidden />
-                      Quitar
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#e3dec8] bg-[#fcfaf3] px-2 py-1.5">
+                {/* MATERIAL — se queda ARRIBA, donde estaba (míster 24-12-2026:
+                    «los materiales dejarlos donde estan, arriba pero con diseño
+                    como 3 d, como los botones, fichas...etc»): fichas 3D con el
+                    brillo del imán (el de los botones) y relieve de pieza. */}
+                <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[#e3dec8] bg-gradient-to-b from-[#fcfaf3] to-[#efe9d8] px-2 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_3px_6px_-2px_rgba(15,23,42,0.18)]">
                   <span className="text-[10px] font-black uppercase tracking-wider text-[#4b6050] mr-1">
                     Material:
                   </span>
@@ -2146,7 +1913,7 @@ export function TaskEditor({
                           key={tool}
                           type="button"
                           onClick={() => toggleTool(tool)}
-                          className="rounded-md border border-[#dcd6be] bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#3d5844] inline-flex items-center gap-1"
+                          className="rounded-full border border-[#dcd6be] bg-white px-2 py-0.5 text-[10px] font-bold text-[#3d5844] inline-flex items-center gap-1 shadow-[0_2px_3px_rgba(15,23,42,0.16),inset_0_-2px_3px_rgba(15,23,42,0.08)] transition-transform hover:-translate-y-0.5 active:translate-y-0"
                         >
                           <ToolPreviewIcon tool={tool} size={16} />
                           <span>{tool}</span>
@@ -2156,14 +1923,14 @@ export function TaskEditor({
                     return (
                       <div
                         key={tool}
-                        className="rounded-md bg-brand-600 text-white px-1.5 py-0.5 text-[10px] font-bold inline-flex items-center gap-1"
+                        className="rounded-full bg-gradient-to-b from-[#2e9654] to-[#1f7a3d] text-white px-2 py-0.5 text-[10px] font-bold inline-flex items-center gap-1 shadow-[0_3px_5px_rgba(15,23,42,0.28),inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-2px_3px_rgba(0,0,0,0.22)]"
                       >
                         <ToolPreviewIcon tool={tool} size={16} />
                         <span>{tool}</span>
                         <button
                           type="button"
                           onClick={() => changeToolQty(tool, -1)}
-                          className="h-4 w-4 rounded bg-white/20 flex items-center justify-center"
+                          className="h-4 w-4 rounded-full bg-white/25 flex items-center justify-center transition-transform active:scale-90"
                         >
                           <Minus className="w-2.5 h-2.5" aria-hidden />
                         </button>
@@ -2171,7 +1938,7 @@ export function TaskEditor({
                         <button
                           type="button"
                           onClick={() => changeToolQty(tool, 1)}
-                          className="h-4 w-4 rounded bg-white/20 flex items-center justify-center"
+                          className="h-4 w-4 rounded-full bg-white/25 flex items-center justify-center transition-transform active:scale-90"
                         >
                           <Plus className="w-2.5 h-2.5" aria-hidden />
                         </button>
@@ -2346,7 +2113,9 @@ export function TaskEditor({
                   </div>
                 )}
 
-                {drawingOpen && (
+                {/* EL TAPIZ, SIEMPRE VISIBLE (tachado en azul: fuera el toggle
+                    «Ver/Ocultar») — a pantalla única, como pide el míster. */}
+                {(
                   <div
                     className="relative flex-1 min-h-[360px] flex flex-col rounded-[20px] p-[10px] overflow-hidden"
                     style={{
@@ -2774,6 +2543,167 @@ export function TaskEditor({
                         </span>
                       )}
 
+                      {/* ── LAS HERRAMIENTAS RODEADAS EN ROJO, EN LA FRANJA
+                          VACÍA (míster 24-12-2026: «las rodeadas en rojo
+                          ponerlas de la pizarra, debajo, junto a mano fichas»):
+                          forma del campo, figuras, estilos de línea/flecha,
+                          grosor y la flecha — UNA SOLA LÍNEA compacta que se
+                          desliza de lado en pantalla estrecha (nunca envuelve). ── */}
+                      <span className="h-6 w-px shrink-0 bg-black/15" aria-hidden />
+
+                      {/* Forma del campo: Rect. / Cuad. / Círc. / Campo */}
+                      <div
+                        className="flex shrink-0 items-center gap-0.5 rounded-lg bg-white/45 p-0.5"
+                        role="group"
+                        aria-label="Forma del campo del tapiz"
+                      >
+                        {(
+                          [
+                            { id: "rect", label: "Rect." },
+                            { id: "square", label: "Cuad." },
+                            { id: "circle", label: "Circ." },
+                            { id: "pitch", label: "Campo" },
+                          ] as Array<{ id: BoardFieldShape; label: string }>
+                        ).map((shapeOpt) => (
+                          <button
+                            key={shapeOpt.id}
+                            type="button"
+                            onClick={() => setFieldShape(shapeOpt.id)}
+                            title={`Campo en forma de ${shapeOpt.label}`}
+                            className={`flex h-7 shrink-0 items-center rounded-md px-1.5 text-[9px] font-black uppercase tracking-wide transition-all duration-150 ${
+                              fieldShape === shapeOpt.id
+                                ? "bg-[#2a4630] text-white shadow-md"
+                                : "bg-white/55 text-slate-700 hover:bg-white/80"
+                            }`}
+                          >
+                            {shapeOpt.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <span className="h-6 w-px shrink-0 bg-black/15" aria-hidden />
+
+                      {/* Figuras: Círculo / Cuadrado / Rectángulo */}
+                      <button
+                        type="button"
+                        onClick={() => addShape("circle")}
+                        title="Añadir círculo"
+                        className="flex h-8 shrink-0 items-center gap-1 rounded-md bg-white/55 px-1.5 text-[9px] font-black uppercase tracking-wide text-slate-700 transition-all duration-150 hover:bg-white/80"
+                      >
+                        <Circle className="h-3 w-3" aria-hidden />
+                        Círculo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => addShape("square")}
+                        title="Añadir cuadrado"
+                        className="flex h-8 shrink-0 items-center gap-1 rounded-md bg-white/55 px-1.5 text-[9px] font-black uppercase tracking-wide text-slate-700 transition-all duration-150 hover:bg-white/80"
+                      >
+                        <Square className="h-3 w-3" aria-hidden />
+                        Cuadrado
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => addShape("rect")}
+                        title="Añadir rectángulo"
+                        className="flex h-8 shrink-0 items-center gap-1 rounded-md bg-white/55 px-1.5 text-[9px] font-black uppercase tracking-wide text-slate-700 transition-all duration-150 hover:bg-white/80"
+                      >
+                        <RectangleHorizontal className="h-3 w-3" aria-hidden />
+                        Rect.
+                      </button>
+
+                      <span className="h-6 w-px shrink-0 bg-black/15" aria-hidden />
+
+                      {/* Estilos de flecha · separador · RECTAS (línea pura,
+                          continua/discontinua/punteada) — los 8 del tapiz */}
+                      {ARROW_STYLE_OPTIONS.map((opt, idx) => {
+                        const active = (selectedArrow?.style ?? arrowStyleDraft) === opt.id;
+                        const firstRecta =
+                          isLineArrowStyle(opt.id) && !isLineArrowStyle(ARROW_STYLE_OPTIONS[idx - 1]?.id);
+                        return (
+                          <Fragment key={opt.id}>
+                            {firstRecta && (
+                              <span className="h-6 w-px shrink-0 bg-black/15" aria-hidden />
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setSelectedArrowStyle(opt.id)}
+                              title={`Trazo ${opt.label}`}
+                              className={`flex h-8 shrink-0 items-center rounded-md px-1.5 text-[9px] font-black transition-all duration-150 ${
+                                active
+                                  ? "bg-[#2a4630] text-white shadow-md"
+                                  : "bg-white/55 text-slate-700 hover:bg-white/80"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          </Fragment>
+                        );
+                      })}
+
+                      <span className="h-6 w-px shrink-0 bg-black/15" aria-hidden />
+
+                      {/* Grosor: − · Hilo…Muy gruesa · + */}
+                      <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Grosor del trazo">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedArrowStroke(activeArrowStroke - 0.14)}
+                          aria-label="Reducir grosor"
+                          className="flex h-8 w-7 shrink-0 items-center justify-center rounded-md bg-white/55 text-slate-700 transition-all duration-150 hover:bg-white/80"
+                        >
+                          <Minus className="h-3 w-3" aria-hidden />
+                        </button>
+                        {ARROW_STROKE_PRESETS.map((w) => (
+                          <button
+                            key={w}
+                            type="button"
+                            onClick={() => setSelectedArrowStroke(w)}
+                            className={`flex h-8 shrink-0 items-center rounded-md px-1.5 text-[9px] font-black transition-all duration-150 ${
+                              Math.abs(activeArrowStroke - w) < 0.08
+                                ? "bg-brand-600 text-white shadow-md"
+                                : "bg-white/55 text-slate-700 hover:bg-white/80"
+                            }`}
+                          >
+                            {STROKE_LABELS[w] ?? w.toFixed(2)}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedArrowStroke(activeArrowStroke + 0.18)}
+                          aria-label="Aumentar grosor"
+                          className="flex h-8 w-7 shrink-0 items-center justify-center rounded-md bg-white/55 text-slate-700 transition-all duration-150 hover:bg-white/80"
+                        >
+                          <Plus className="h-3 w-3" aria-hidden />
+                        </button>
+                      </div>
+
+                      {/* →Flecha / →Recta: añade el trazo armado */}
+                      <button
+                        type="button"
+                        onClick={() => addArrow(arrowStyleDraft)}
+                        title={nextStyleIsLine ? "Añadir recta" : "Añadir flecha"}
+                        className="flex h-8 shrink-0 items-center gap-1 rounded-md bg-brand-600 px-2 text-[9px] font-black uppercase tracking-wide text-white transition-all duration-150 hover:bg-brand"
+                      >
+                        {nextStyleIsLine ? (
+                          <Minus className="h-3 w-3" aria-hidden />
+                        ) : (
+                          <MoveRight className="h-3 w-3" aria-hidden />
+                        )}
+                        {nextStyleIsLine ? "Recta" : "Flecha"}
+                      </button>
+
+                      {selectedId && (
+                        <button
+                          type="button"
+                          onClick={deleteSelectedElement}
+                          title="Quitar el elemento seleccionado"
+                          className="flex h-8 shrink-0 items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-1.5 text-[9px] font-black uppercase tracking-wide text-rose-700 transition-all duration-150 hover:bg-rose-100"
+                        >
+                          <Trash2 className="h-3 w-3" aria-hidden />
+                          Quitar
+                        </button>
+                      )}
+
                       <span className="min-w-[6px] flex-1" aria-hidden />
 
                       {/* GRABAR / PARAR / RECREAR — la animación se hace MOVIENDO */}
@@ -2864,50 +2794,10 @@ export function TaskEditor({
         </SheetContent>
       </Sheet>
 
-      <Dialog open={animationModalOpen} onOpenChange={setAnimationModalOpen}>
-        <DialogContent className="max-w-3xl bg-[#f4f1e6] border-2 border-[#1c2b36]">
-          <DialogHeader className="flex flex-row items-center justify-between gap-2 pr-6">
-            <div>
-              <DialogTitle className="text-base font-black uppercase tracking-tight text-peel">
-                Animación de la tarea
-              </DialogTitle>
-              <DialogDescription className="text-xs text-[#4b6050]">
-                {activeStep === 0 ? "Fase 1" : "Fase 2"} · {fieldZoneLabel(fieldZone)}
-              </DialogDescription>
-            </div>
-            <div className="flex items-center gap-0.5 rounded-lg bg-[#fcfaf3] border border-[#d6d0b8] p-0.5">
-              <button
-                type="button"
-                onClick={() => setActiveStep(0)}
-                className={`rounded px-2.5 py-1 text-[11px] font-bold ${
-                  activeStep === 0 ? "bg-brand-600 text-white" : "text-[#3d5844]"
-                }`}
-              >
-                Fase 1
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveStep(1)}
-                className={`rounded px-2.5 py-1 text-[11px] font-bold ${
-                  activeStep === 1 ? "bg-brand-600 text-white" : "text-[#3d5844]"
-                }`}
-              >
-                Fase 2
-              </button>
-            </div>
-          </DialogHeader>
-
-          <div className="rounded-xl border border-[#dcd6be] bg-white p-2.5">
-            <PizarraAnimada
-              animacion={compiledDrawingAnimation}
-              variante="detalle"
-              equipment={equipment}
-              taskId={task?.id ?? "draft"}
-              zoneLabel={fieldZone}
-            />
-          </div>
-        </DialogContent>
-      </Dialog>
+      {/* (24-12-2026) EL DIÁLOGO «ANIMACIÓN DE LA TAREA», FUERA — tachado en
+          azul junto a su botón: la animación se GRABA MOVIENDO sobre el propio
+          tapiz (GRABAR/RECREAR en la bandeja) y se recrea en la ficha de la
+          tarea (PizarraAnimada del visor, que sigue intacta para las tareas). */}
 
       {/* GENERAR DESDE PDF — el PDF se elige aquí, la API lo analiza y cada
           tarea detectada se vuelca EN EL FORMULARIO de arriba («como si fuese

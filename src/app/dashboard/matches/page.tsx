@@ -42,6 +42,7 @@ import {
   CalendarDays,
   CheckCircle2,
   ChevronRight,
+  ClipboardList,
   Clock,
   MapPin,
   Presentation,
@@ -77,40 +78,50 @@ import {
 export const dynamic = "force-dynamic";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// LOS TRES BOTONES DE CADA PARTIDO — UNA SOLA PIEZA para las cuatro secciones
-// (míster 23-12-2026: «al lado de cada partido, en partidos, tienen qeu estar
-// 3 botones. pizarra tactica/analisis/estadisticas…»). En ESTE orden y con
-// ESTOS colores:
+// LOS CUATRO BOTONES DE CADA PARTIDO — UNA SOLA PIEZA para las cuatro secciones
+// (míster 24-12-2026: «el boton analisis, dividirlo en dos, analisis previo
+// analisis partido» — y antes: «pizarra tactica/analisis/estadisticas… la
+// pizarra tactica estara en azul…»). En ESTE orden y con ESTOS colores:
 //   • «Pizarra» en AZUL SIEMPRE — la pizarra táctica para pinchar y usarla
-//     EN EL PARTIDO, IN SITU (?tab=pizarra&g=), con su opción de guardar
-//     esas pizarras (guardar/abrir por partido, la de la herramienta).
-//   • «Análisis» en ROJO si el partido NO se ha analizado con la herramienta
-//     de análisis; VERDE (brand) si sí (?tab=analisis&g=).
-//   • «Estadísticas» en ROJO como el análisis, A LA PAR: verde cuando el
-//     partido está ANALYZED (?tab=estadisticas&g=).
-// ANALIZADO = status "ANALYZED" (la ingesta del partido completada).
+//     EN EL PARTIDO, IN SITU (?tab=pizarra&g=), con su opción de guardar.
+//   • «Análisis previo» en ROJO→VERDE (?tab=analisis&g=&modo=previo): VERDE
+//     cuando el míster marcó el previo como trabajado (Match.previoAt).
+//   • «Análisis partido» en ROJO→VERDE (?tab=analisis&g=&modo=partido):
+//     verde solo con el partido ANALYZED (la ingesta).
+//   • «Estadísticas» en ROJO→VERDE A LA PAR del análisis partido
+//     (?tab=estadisticas&g=).
+// Todos los botones llevan el estilo FICHA 3D de la app (globals.css:
+// brillo del imán + bisel + hundirse al pulsar).
 // ─────────────────────────────────────────────────────────────────────────────
 function BotonesPartido({
   id,
   isHome,
   opponent,
   analizado,
+  previoAnalizado,
 }: {
   id: string;
   isHome: boolean;
   opponent: string;
   analizado: boolean;
+  previoAnalizado: boolean;
 }) {
   const rivo = `${isHome ? "vs" : "@"} ${opponent}`;
-  const colorEstado = analizado
+  const colorPartido = analizado
     ? "bg-brand-600 hover:bg-brand-400"
     : "bg-red-600 hover:bg-red-500";
-  const tituloAnalisis = analizado
+  const colorPrevio = previoAnalizado
+    ? "bg-brand-600 hover:bg-brand-400"
+    : "bg-red-600 hover:bg-red-500";
+  const tituloPrevio = previoAnalizado
+    ? "Análisis previo trabajado — el plan y el rival, marcados"
+    : "Análisis previo aún sin trabajar — pínchalo para preparar el partido";
+  const tituloPartido = analizado
     ? "Partido analizado con la herramienta de análisis"
     : "Aún sin análisis — pínchalo para analizarlo";
   const tituloEstadisticas = analizado
     ? "Estadísticas del partido listas"
-    : "Sin estadísticas aún — a la par del análisis";
+    : "Sin estadísticas aún — a la par del análisis del partido";
   return (
     <>
       <Link
@@ -118,25 +129,34 @@ function BotonesPartido({
         data-testid="btn-pizarra-partido"
         title="Pizarra táctica — úsala en el partido, in situ (se pueden guardar)"
         aria-label={`Pizarra táctica del partido ${rivo}`}
-        className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-3 py-1.5 text-xs font-black text-white shadow-sm transition hover:bg-blue-500 active:scale-[0.97]"
+        className="btn-ficha shrink-0 inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-3 py-1.5 text-xs font-black text-white shadow-sm transition hover:bg-blue-500 active:scale-[0.97]"
       >
         <Presentation className="w-3.5 h-3.5" aria-hidden /> Pizarra
       </Link>
       <Link
-        href={`/dashboard/matches?tab=analisis&g=${id}`}
-        data-testid="btn-analisis-partido"
-        title={tituloAnalisis}
-        aria-label={`Análisis del partido ${rivo}${analizado ? " (analizado)" : " (sin analizar)"}`}
-        className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black text-white shadow-sm transition active:scale-[0.97] ${colorEstado}`}
+        href={`/dashboard/matches?tab=analisis&g=${id}&modo=previo`}
+        data-testid="btn-analisis-previo-partido"
+        title={tituloPrevio}
+        aria-label={`Análisis previo del partido ${rivo}${previoAnalizado ? " (trabajado)" : " (sin trabajar)"}`}
+        className={`btn-ficha shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black text-white shadow-sm transition active:scale-[0.97] ${colorPrevio}`}
       >
-        <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis
+        <ClipboardList className="w-3.5 h-3.5" aria-hidden /> Análisis previo
+      </Link>
+      <Link
+        href={`/dashboard/matches?tab=analisis&g=${id}&modo=partido`}
+        data-testid="btn-analisis-partido"
+        title={tituloPartido}
+        aria-label={`Análisis del partido ${rivo}${analizado ? " (analizado)" : " (sin analizar)"}`}
+        className={`btn-ficha shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black text-white shadow-sm transition active:scale-[0.97] ${colorPartido}`}
+      >
+        <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis partido
       </Link>
       <Link
         href={`/dashboard/matches?tab=estadisticas&g=${id}`}
         data-testid="btn-estadisticas-partido"
         title={tituloEstadisticas}
         aria-label={`Estadísticas del partido ${rivo}${analizado ? " (analizado)" : " (sin analizar)"}`}
-        className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black text-white shadow-sm transition active:scale-[0.97] ${colorEstado}`}
+        className={`btn-ficha shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black text-white shadow-sm transition active:scale-[0.97] ${colorPartido}`}
       >
         <BarChart3 className="w-3.5 h-3.5" aria-hidden /> Estadísticas
       </Link>
@@ -147,7 +167,7 @@ function BotonesPartido({
 export default async function MatchesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; g?: string; m?: string }>;
+  searchParams: Promise<{ tab?: string; g?: string; m?: string; modo?: string }>;
 }) {
   // EL ANÁLISIS, DENTRO DE PARTIDOS (míster 23-12-2026: «LA SECCIÓN ANÁLISIS
   // HAY QUE METERLA EN PARTIDOS SIN BORRAR NADA… EL DISEÑO DE LA INTERFACE
@@ -170,7 +190,7 @@ export default async function MatchesPage({
   // (?tab=pizarra&g=<partido>) con SU partido marcado. «Pizarra Táctica» ya
   // NO está en el menú lateral; la ruta externa sigue existiendo por URL con
   // el mismo contenido, línea por línea.
-  const { tab: tabRaw, g: gRaw, m: mRaw } = await searchParams;
+  const { tab: tabRaw, g: gRaw, m: mRaw, modo: modoRaw } = await searchParams;
   const vista: "partidos" | "analisis" | "estadisticas" | "pizarra" =
     tabRaw === "analisis"
       ? "analisis"
@@ -179,6 +199,11 @@ export default async function MatchesPage({
         : tabRaw === "pizarra"
           ? "pizarra"
           : "partidos";
+  // MODO DEL ANÁLISIS (24-12-2026: «analisis previo analisis partido»): el
+  // botón Análisis se partió en DOS — el tablón se abre en modo PREVIO (el
+  // plan y el rival, ANTES del partido) o en modo PARTIDO (lo que pasó).
+  const modoAnalisis: "previo" | "partido" =
+    vista === "analisis" && modoRaw === "previo" ? "previo" : "partido";
   // Módulo del análisis con el que entra el tablón (deep-link por URL; el
   // botón verde de las tarjetas ya abre la Estadística COMPLETA del índice).
   const moduloVista: AnalisisView =
@@ -191,6 +216,10 @@ export default async function MatchesPage({
           : "DIRECTO";
   const tabActual = (t: "partidos" | "analisis" | "estadisticas" | "pizarra") =>
     vista === t ? "page" : undefined;
+  const tabAnalisisActual = (modo: "previo" | "partido") =>
+    vista === "analisis" && modoAnalisis === modo ? "page" : undefined;
+  const hrefAnalisisConModo = (modo: "previo" | "partido") =>
+    `/dashboard/matches?tab=analisis&modo=${modo}`;
   const { db, team, user } = await requireTenantContext();
   const now = new Date();
 
@@ -447,11 +476,26 @@ export default async function MatchesPage({
                 Partidos
               </Link>
               <Link
-                href="/dashboard/matches?tab=analisis"
-                aria-current={tabActual("analisis")}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1c3a26] px-3 py-1.5 text-xs font-black text-cream"
+                href={hrefAnalisisConModo("previo")}
+                aria-current={tabAnalisisActual("previo")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  modoAnalisis === "previo"
+                    ? "bg-[#1c3a26] text-cream"
+                    : "text-[#8aa28d] hover:text-cream"
+                }`}
               >
-                <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis
+                <ClipboardList className="w-3.5 h-3.5" aria-hidden /> Análisis previo
+              </Link>
+              <Link
+                href={hrefAnalisisConModo("partido")}
+                aria-current={tabAnalisisActual("partido")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  modoAnalisis === "partido"
+                    ? "bg-[#1c3a26] text-cream"
+                    : "text-[#8aa28d] hover:text-cream"
+                }`}
+              >
+                <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis partido
               </Link>
               <Link
                 href="/dashboard/matches?tab=estadisticas"
@@ -494,12 +538,12 @@ export default async function MatchesPage({
               {matches.map((m) => (
                 <Link
                   key={m.id}
-                  href={`/dashboard/matches?tab=analisis&g=${m.id}`}
+                  href={`/dashboard/matches?tab=analisis&g=${m.id}&modo=${modoAnalisis}`}
                   aria-current={m.id === selValida?.id ? "true" : undefined}
                   className={
                     m.id === selValida?.id
-                      ? "shrink-0 rounded-xl border border-brand-600/60 bg-brand-600/15 px-2.5 py-1 text-[11px] font-bold text-cream"
-                      : "shrink-0 rounded-xl border border-[#1c3a26] bg-[#0f2317] px-2.5 py-1 text-[11px] font-bold text-[#8aa28d] transition hover:border-[#2a4a34] hover:text-cream"
+                      ? "btn-ficha shrink-0 rounded-xl border border-brand-600/60 bg-brand-600/15 px-2.5 py-1 text-[11px] font-bold text-cream"
+                      : "btn-ficha shrink-0 rounded-xl border border-[#1c3a26] bg-[#0f2317] px-2.5 py-1 text-[11px] font-bold text-[#8aa28d] transition hover:border-[#2a4a34] hover:text-cream"
                   }
                 >
                   {m.isHome ? "vs" : "@"} {m.opponent}
@@ -522,6 +566,8 @@ export default async function MatchesPage({
                 initialEvents={liveEvents}
                 suitePlayers={suitePlayers}
                 initialView={moduloVista}
+                modo={modoAnalisis}
+                previoAt={selValida.previoAt?.toISOString() ?? null}
               />
               <p className="mt-3 text-xs text-[#6d8070] px-1">
                 Cada toque se guarda al instante con el minuto del reloj. Tras el
@@ -569,11 +615,26 @@ export default async function MatchesPage({
               Partidos
             </Link>
             <Link
-              href="/dashboard/matches?tab=analisis"
-              aria-current={tabActual("analisis")}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
+              href={hrefAnalisisConModo("previo")}
+              aria-current={tabAnalisisActual("previo")}
+              className={`btn-ficha inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition ${
+                modoAnalisis === "previo"
+                  ? "bg-white font-black text-peel shadow-sm border border-cream-border"
+                  : "font-bold text-[#5d7263] hover:text-brand-600"
+              }`}
             >
-              <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis
+              <ClipboardList className="w-3.5 h-3.5" aria-hidden /> Análisis previo
+            </Link>
+            <Link
+              href={hrefAnalisisConModo("partido")}
+              aria-current={tabAnalisisActual("partido")}
+              className={`btn-ficha inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition ${
+                modoAnalisis === "partido"
+                  ? "bg-white font-black text-peel shadow-sm border border-cream-border"
+                  : "font-bold text-[#5d7263] hover:text-brand-600"
+              }`}
+            >
+              <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis partido
             </Link>
             <Link
               href="/dashboard/matches?tab=estadisticas"
@@ -633,11 +694,26 @@ export default async function MatchesPage({
               Partidos
             </Link>
             <Link
-              href="/dashboard/matches?tab=analisis"
-              aria-current={tabActual("analisis")}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
+              href={hrefAnalisisConModo("previo")}
+              aria-current={tabAnalisisActual("previo")}
+              className={`btn-ficha inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition ${
+                modoAnalisis === "previo"
+                  ? "bg-white font-black text-peel shadow-sm border border-cream-border"
+                  : "font-bold text-[#5d7263] hover:text-brand-600"
+              }`}
             >
-              <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis
+              <ClipboardList className="w-3.5 h-3.5" aria-hidden /> Análisis previo
+            </Link>
+            <Link
+              href={hrefAnalisisConModo("partido")}
+              aria-current={tabAnalisisActual("partido")}
+              className={`btn-ficha inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition ${
+                modoAnalisis === "partido"
+                  ? "bg-white font-black text-peel shadow-sm border border-cream-border"
+                  : "font-bold text-[#5d7263] hover:text-brand-600"
+              }`}
+            >
+              <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis partido
             </Link>
             <Link
               href="/dashboard/matches?tab=estadisticas"
@@ -698,11 +774,26 @@ export default async function MatchesPage({
               Partidos
             </Link>
             <Link
-              href="/dashboard/matches?tab=analisis"
-              aria-current={tabActual("analisis")}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
+              href={hrefAnalisisConModo("previo")}
+              aria-current={tabAnalisisActual("previo")}
+              className={`btn-ficha inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition ${
+                modoAnalisis === "previo"
+                  ? "bg-white font-black text-peel shadow-sm border border-cream-border"
+                  : "font-bold text-[#5d7263] hover:text-brand-600"
+              }`}
             >
-              <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis
+              <ClipboardList className="w-3.5 h-3.5" aria-hidden /> Análisis previo
+            </Link>
+            <Link
+              href={hrefAnalisisConModo("partido")}
+              aria-current={tabAnalisisActual("partido")}
+              className={`btn-ficha inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition ${
+                modoAnalisis === "partido"
+                  ? "bg-white font-black text-peel shadow-sm border border-cream-border"
+                  : "font-bold text-[#5d7263] hover:text-brand-600"
+              }`}
+            >
+              <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis partido
             </Link>
             <Link
               href="/dashboard/matches?tab=estadisticas"
@@ -759,11 +850,17 @@ export default async function MatchesPage({
                       <ChevronRight className="w-4 h-4 text-[#8a6206]" aria-hidden />
                     </div>
                   </Link>
-                  {/* LOS TRES BOTONES también en la ingesta pendiente: el
-                      análisis y la estadística en ROJO (aún sin analizar) y
-                      la pizarra táctica en AZUL, usable in situ. */}
+                  {/* LOS CUATRO BOTONES también en la ingesta pendiente: los
+                      dos análisis y las estadísticas en ROJO (aún sin
+                      trabajar) y la pizarra táctica en AZUL, usable in situ. */}
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <BotonesPartido id={m.id} isHome={m.isHome} opponent={m.opponent} analizado={false} />
+                    <BotonesPartido
+                      id={m.id}
+                      isHome={m.isHome}
+                      opponent={m.opponent}
+                      analizado={false}
+                      previoAnalizado={m.previoAt != null}
+                    />
                   </div>
                 </div>
               ))}
@@ -803,11 +900,17 @@ export default async function MatchesPage({
                   </p>
                 )}
               </Link>
-              {/* LOS TRES BOTONES también en el destacado: el próximo partido
-                  aún sin analizar → «Análisis» y «Estadísticas» en ROJO y la
-                  pizarra táctica en AZUL, lista para el in situ. */}
+              {/* LOS CUATRO BOTONES también en el destacado: el próximo partido
+                  aún sin analizar → los dos análisis y las estadísticas en
+                  ROJO y la pizarra táctica en AZUL, lista para el in situ. */}
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <BotonesPartido id={featured.id} isHome={featured.isHome} opponent={featured.opponent} analizado={featured.status === "ANALYZED"} />
+                <BotonesPartido
+                  id={featured.id}
+                  isHome={featured.isHome}
+                  opponent={featured.opponent}
+                  analizado={featured.status === "ANALYZED"}
+                  previoAnalizado={featured.previoAt != null}
+                />
               </div>
             </div>
           )}
@@ -844,11 +947,17 @@ export default async function MatchesPage({
                     </div>
                     <ChevronRight className="w-4 h-4 text-[#8a9a8d] shrink-0" aria-hidden />
                   </Link>
-                  {/* LOS TRES BOTONES en cada próximo: «Análisis» y
-                      «Estadísticas» en ROJO (sin analizar, «va a la par») y
-                      la pizarra táctica en AZUL, preparada para el in situ. */}
+                  {/* LOS CUATRO BOTONES en cada próximo: los dos análisis y
+                      las estadísticas en ROJO (sin analizar, «va a la par»)
+                      y la pizarra táctica en AZUL, preparada para el in situ. */}
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <BotonesPartido id={m.id} isHome={m.isHome} opponent={m.opponent} analizado={m.status === "ANALYZED"} />
+                    <BotonesPartido
+                      id={m.id}
+                      isHome={m.isHome}
+                      opponent={m.opponent}
+                      analizado={m.status === "ANALYZED"}
+                      previoAnalizado={m.previoAt != null}
+                    />
                   </div>
                 </div>
               ))}
@@ -894,15 +1003,19 @@ export default async function MatchesPage({
                       {m.goalsFor ?? 0}-{m.goalsAgainst ?? 0}
                     </p>
                   </div>
-                  {/* LOS TRES BOTONES DE CADA PARTIDO (míster 23-12-2026:
-                      «al lado de cada partido, en partidos, tienen qeu estar
-                      3 botones. pizarra tactica/analisis/estadisticas»):
-                      analizados → la pizarra táctica en AZUL y «Análisis» +
-                      «Estadísticas» EN VERDE («verde si si»; la estadística
-                      «va a la par» del análisis). Fila propia para que la
-                      tarjeta respire igual en móvil que en desktop. */}
+                  {/* LOS CUATRO BOTONES DE CADA PARTIDO (míster 24-12-2026:
+                      «el boton analisis, dividirlo en dos, analisis previo
+                      analisis partido»): analizados → pizarra AZUL, previo
+                      VERDE solo si previoAt, «Análisis partido» y
+                      «Estadísticas» VERDE (ANALYZED, «va a la par»). */}
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <BotonesPartido id={m.id} isHome={m.isHome} opponent={m.opponent} analizado />
+                    <BotonesPartido
+                      id={m.id}
+                      isHome={m.isHome}
+                      opponent={m.opponent}
+                      analizado
+                      previoAnalizado={m.previoAt != null}
+                    />
                   </div>
                 </div>
               );

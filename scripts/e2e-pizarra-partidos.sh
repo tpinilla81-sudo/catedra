@@ -65,17 +65,20 @@ check "índice sin «Calendario» ni «Pizarra Táctica»" "$(ev "(()=>{const t=
 check "índice con Plantilla · Entreno · Tareas · Partidos" "$(ev "(()=>{const t=document.querySelector('nav[aria-label=\"Navegación principal\"]')?.textContent||'';return t.includes('Plantilla')&&t.includes('Entreno')&&t.includes('Tareas')&&t.includes('Partidos')&&!t.includes('Hoy')})()")"
 check "la entrada «Entreno» apunta a /dashboard/calendario (el planificador semanal; «HOY no se tiene qeu llamar, te dije Entreno»)" "$(ev "(()=>{const a=Array.from(document.querySelectorAll('nav[aria-label=\"Navegación principal\"] a')).find(l=>l.textContent.trim()==='Entreno');return !!a&&a.getAttribute('href')==='/dashboard/calendario'})()")"
 
-echo "=== 3 · cada tarjeta con sus 3 botones: pizarra AZUL, análisis/estadísticas ROJO/VERDE ==="
+echo "=== 3 · cada tarjeta con sus 4 botones: pizarra AZUL, previo/partido/estadísticas ROJO/VERDE ==="
 HREF=$(ev "(()=>{const b=document.querySelector('a[data-testid=btn-pizarra-partido]');return b?b.getAttribute('href'):''})()")
 check "existe el botón «Pizarra» (btn-pizarra-partido)" "$([ -n "$HREF" ] && echo 1)"
 echo "  · href: $HREF"
 check "el botón cae en ?tab=pizarra&g=<partido>" "$(echo "$HREF" | grep -q 'tab=pizarra&g=' && echo 1)"
 check "el botón «Pizarra» está en AZUL (bg-blue-600, «la pizarra tactica estara en azul»)" "$(ev "(()=>{const bs=Array.from(document.querySelectorAll('a[data-testid=btn-pizarra-partido]'));return bs.length>=1&&bs.every(b=>b.className.includes('bg-blue-600'))})()")"
+PREVIO=$(ev "!!document.querySelector('a[data-testid=btn-analisis-previo-partido]')")
 ANALISIS=$(ev "!!document.querySelector('a[data-testid=btn-analisis-partido]')")
 ESTADIST=$(ev "!!document.querySelector('a[data-testid=btn-estadisticas-partido]')")
-check "los tres botones conviven en cada tarjeta (Pizarra + Análisis + Estadísticas)" "$([ "$ANALISIS" = "true" ] && [ "$ESTADIST" = "true" ] && [ -n "$HREF" ] && echo 1)"
-check "«Análisis» pinta su estado: ROJO sin analizar / VERDE analizado (la estadística a la par)" "$(ev "(()=>{const as=Array.from(document.querySelectorAll('a[data-testid=btn-analisis-partido]'));const es=Array.from(document.querySelectorAll('a[data-testid=btn-estadisticas-partido]'));const estado=b=>b.className.includes('bg-red-600')||b.className.includes('bg-brand-600');return as.length&&es.length&&as.every(estado)&&es.every(estado)&&(as.some(b=>b.className.includes('bg-brand-600'))||as.some(b=>b.className.includes('bg-red-600')))})()")"
-check "el trío sale en VARIAS tarjetas (pendiente/destacado/próximos/analizados)" "$(ev "(()=>{return Array.from(document.querySelectorAll('a[data-testid=btn-pizarra-partido]')).length>=2})()")"
+check "los CUATRO botones conviven en cada tarjeta (Pizarra + Análisis previo + Análisis partido + Estadísticas)" "$([ "$PREVIO" = "true" ] && [ "$ANALISIS" = "true" ] && [ "$ESTADIST" = "true" ] && [ -n "$HREF" ] && echo 1)"
+check "«Análisis previo» abre el tablón en MODO PREVIO (?modo=previo)" "$(ev "(()=>{const b=document.querySelector('a[data-testid=btn-analisis-previo-partido]');return !!b&&b.getAttribute('href').includes('modo=previo')})()")"
+check "«Análisis partido» abre el tablón en MODO PARTIDO (?modo=partido)" "$(ev "(()=>{const b=document.querySelector('a[data-testid=btn-analisis-partido]');return !!b&&b.getAttribute('href').includes('modo=partido')})()")"
+check "previo/partido/estadísticas pintan su estado: ROJO sin trabajar / VERDE sí (a la par)" "$(ev "(()=>{const gs=Array.from(document.querySelectorAll('a[data-testid=btn-analisis-previo-partido],a[data-testid=btn-analisis-partido],a[data-testid=btn-estadisticas-partido]'));const estado=b=>b.className.includes('bg-red-600')||b.className.includes('bg-brand-600');return gs.length>=3&&gs.every(estado)&&(gs.some(b=>b.className.includes('bg-brand-600'))||gs.some(b=>b.className.includes('bg-red-600')))})()")"
+check "el cuarteto sale en VARIAS tarjetas (pendiente/destacado/próximos/analizados)" "$(ev "(()=>{return Array.from(document.querySelectorAll('a[data-testid=btn-pizarra-partido]')).length>=2})()")"
 
 echo "=== 4 · al pinchar: LA MISMA pizarra táctica, aquí dentro ==="
 $AB open "$BASE$HREF" >/dev/null 2>&1

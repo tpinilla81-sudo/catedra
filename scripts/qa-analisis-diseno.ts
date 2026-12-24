@@ -166,7 +166,7 @@ ok(!REVESTIDO.some((t) => panel.includes(t)), "panel Suite: cero tokens del re-v
 // ─────────────── 2 · EL ANÁLISIS, METIDO EN PARTIDOS ───────────────
 console.log("\n──────── 2 · EL ANÁLISIS METIDO EN PARTIDOS (pestaña + tablón embebido) ────────");
 
-ok(partidos.includes("searchParams: Promise<{ tab?: string; g?: string; m?: string }>"), "matches/page acepta ?tab=, ?g= y ?m= (deep-link del análisis)");
+ok(partidos.includes("searchParams: Promise<{ tab?: string; g?: string; m?: string; modo?: string }>"), "matches/page acepta ?tab=, ?g=, ?m= y ?modo= (deep-link del análisis PREVIO/PARTIDO, míster 24-12-2026)");
 ok(partidos.includes('tabRaw === "analisis"') && partidos.includes('tabRaw === "estadisticas"'), "la vista se decide por ?tab= (partidos | analisis | estadisticas)");
 ok(partidos.includes('const tabActual = (t: "partidos" | "analisis" | "estadisticas" | "pizarra") =>'), "helper aria-current de las pestañas (las 4 vistas)");
 ok(
@@ -174,8 +174,12 @@ ok(
   "CUATRO navegaciones de pestañas con aria-label (vista clara, tablón oscuro, estadísticas dentro y pizarra dentro)",
 );
 ok(
-  (partidos.match(/href="\/dashboard\/matches\?tab=analisis"/g) ?? []).length === 4,
-  "la pestaña «Análisis» existe en las CUATRO barras de vistas",
+  (partidos.match(/hrefAnalisisConModo\("previo"\)/g) ?? []).length === 4,
+  "la pestaña «Análisis previo» existe en las CUATRO barras de vistas (míster 24-12-2026: «el boton analisis, dividirlo en dos»)",
+);
+ok(
+  (partidos.match(/hrefAnalisisConModo\("partido"\)/g) ?? []).length === 4,
+  "la pestaña «Análisis partido» existe en las CUATRO barras de vistas (la otra mitad del botón partido en dos)",
 );
 ok(
   (partidos.match(/href="\/dashboard\/matches\?tab=estadisticas"/g) ?? []).length === 4,
@@ -185,7 +189,8 @@ ok(
   (partidos.match(/href="\/dashboard\/matches\?tab=pizarra"/g) ?? []).length === 4,
   "la pestaña «Pizarra» existe en las CUATRO barras de vistas (PIZARRA DENTRO)",
 );
-ok((partidos.match(/>\s*Análisis\s*</g) ?? []).length >= 2, "etiqueta visible «Análisis» en las pestañas");
+ok((partidos.match(/Análisis previo/g) ?? []).length >= 4, "etiqueta visible «Análisis previo» en las pestañas (y en el botón de cada tarjeta)");
+ok((partidos.match(/Análisis partido/g) ?? []).length >= 4, "etiqueta visible «Análisis partido» en las pestañas (y en el botón de cada tarjeta)");
 ok((partidos.match(/>\s*Partidos\s*</g) ?? []).length >= 3, "etiqueta visible «Partidos» en las pestañas y en la vuelta");
 
 ok(partidos.includes("<LiveMatchBoard"), "matches/page: el tablón LiveMatchBoard vive AQUÍ DENTRO");
@@ -206,7 +211,7 @@ ok(partidos.includes("seleccionado.teamId === team.id"), "guard de equipo: sólo
 ok(partidos.includes("isActive: true"), "sólo jugadores activos en el tablón");
 
 ok(partidos.includes("data-testid=\"analisis-partido-picker\""), "selector de partidos presente (testid)");
-ok(partidos.includes("href={`/dashboard/matches?tab=analisis&g=${m.id}`}"), "cada chip del selector lleva a su análisis");
+ok(partidos.includes("href={`/dashboard/matches?tab=analisis&g=${m.id}&modo=${modoAnalisis}`"), "cada chip del selector lleva a su análisis CON EL MODO que se está viendo (previo|partido)");
 ok(partidos.includes("aria-current={m.id === selValida?.id ? \"true\" : undefined}"), "el partido elegido queda marcado (aria-current)");
 ok(partidos.includes("border border-brand-600/60 bg-brand-600/15 px-2.5 py-1 text-[11px] font-bold text-cream"), "chip del partido seleccionado resaltado");
 ok(partidos.includes("border border-[#1c3a26] bg-[#0f2317] px-2.5 py-1 text-[11px] font-bold text-[#8aa28d]"), "chips del resto de partidos en #0f2317/#1c3a26");
@@ -238,9 +243,11 @@ ok(partidos.includes("SEMAPHORE_META"), "semáforo de sensación, intacto");
 // multi-analítica del partido («Análisis» entra al tablón ?tab=analisis&g=)
 // y LA ESTADÍSTICA COMPLETA del índice («Estadísticas» → ?tab=estadisticas,
 // la MISMA <EstadisticasView>); cero accesos al tablón externo.
-ok(partidos.includes('data-testid="btn-analisis-partido"'), "el trío del míster: botón «Análisis» en cada tarjeta (ROJO sin analizar / VERDE analizado)");
-ok(partidos.includes('data-testid="btn-estadisticas-partido"'), "el trío del míster: botón «Estadísticas» en cada tarjeta (a la par del análisis)");
-ok(partidos.includes("href={`/dashboard/matches?tab=analisis&g=${id}`}"), "«Análisis» abre el tablón del partido, DENTRO de Partidos");
+ok(partidos.includes('data-testid="btn-analisis-previo-partido"'), "el CUARTETO del míster: botón «Análisis previo» en cada tarjeta (ROJO sin trabajar / VERDE con previoAt)");
+ok(partidos.includes('data-testid="btn-analisis-partido"'), "el CUARTETO del míster: botón «Análisis partido» en cada tarjeta (ROJO sin analizar / VERDE analizado)");
+ok(partidos.includes('data-testid="btn-estadisticas-partido"'), "el CUARTETO del míster: botón «Estadísticas» en cada tarjeta (a la par del análisis partido)");
+ok(partidos.includes("href={`/dashboard/matches?tab=analisis&g=${id}&modo=previo`}"), "«Análisis previo» abre el tablón del partido en MODO PREVIO, DENTRO de Partidos");
+ok(partidos.includes("href={`/dashboard/matches?tab=analisis&g=${id}&modo=partido`}"), "«Análisis partido» abre el tablón del partido en MODO PARTIDO, DENTRO de Partidos");
 ok(partidos.includes("href={`/dashboard/matches?tab=estadisticas&g=${id}`}"), "«Estadísticas» abre la estadística EXACTA del índice, DENTRO de Partidos (?tab=estadisticas&g=)");
 ok(partidos.includes("BarChart3"), "botón «Estadísticas» con el icono de barras del mock");
 ok(partidos.includes("aria-label={`Ficha e ingesta del partido"), "la tarjeta conserva su enlace canónico a la ficha e ingesta");
@@ -579,7 +586,7 @@ ok(shell.includes("QUITAR DEL MENÚ LATERAL ANÁLISIS"), "menú lateral: la deci
 ok(shell.includes("PIZARRA TÁCTICA, DENTRO DE PARTIDOS"), "pizarra dentro: la decisión del míster queda documentada en el shell");
 ok(shell.includes("RENOMBRADO DEL ÍNDICE"), "renombrado del índice: la decisión queda documentada en el shell");
 ok(shell.includes("CON TODO IGUAL"), "estadísticas como antes (no quites nada): la corrección del míster queda documentada en el shell");
-ok(partidos.includes('href="/dashboard/matches?tab=analisis"'), "Análisis SOLO al lado de Partidos: pestaña dentro de la sección");
+ok(partidos.includes("hrefAnalisisConModo"), "Análisis SOLO al lado de Partidos: pestañas previo/partido dentro de la sección (míster 24-12-2026)");
 ok(partidos.includes('href="/dashboard/matches?tab=estadisticas"'), "«Estadísticas» al lado de Partidos: pestaña dentro de la sección (en la barra clara y en la oscura)");
 ok(partidos.includes("<EstadisticasView"), "la pestaña «Estadísticas» de Partidos pinta LA MISMA <EstadisticasView> de la ruta externa");
 ok(partidos.includes('tabRaw === "estadisticas"'), "?tab=estadisticas se parsea a la vista de estadísticas dentro de Partidos");
@@ -605,25 +612,25 @@ ok(pizarraFisica.includes("Tu partido"), "PizarraFisica: el partido de la tarjet
 ok(pizarraFisica.includes("@/app/dashboard/pizarra/actions"), "PizarraFisica: MISMAS server actions de guardar/abrir para la ruta externa y la pestaña");
 ok(paginaPizarra.includes("<PizarraFisica partidos={partidos} />"), "la ruta /dashboard/pizarra sigue existiendo por URL, EXACTA a la de siempre (la MISMA herramienta, sin partido inicial)");
 
-// LOS TRES BOTONES DE CADA PARTIDO (míster 23-12-2026: «al lado de cada
-// partido, en partidos, tienen qeu estar 3 botones. pizarra tactica/
-// analisis/estadisticas. la pizarra tactica estara en azul para pinchar y
-// utizarla en el partido insitu, habra una opcion para guardar esas
-// pizarras. el analisis estara en rojo si no se ha analizado el partido con
-// la herramienta de analisis, verde si si. Estadisticas estara en rojo como
-// el analisis, va a la par»).
-console.log("\n──────── 17 · TRES BOTONES EN CADA PARTIDO — AZUL / ROJO / VERDE ────────");
-ok(partidos.includes("function BotonesPartido"), "el trío vive en UNA sola pieza (<BotonesPartido>) compartida por las cuatro secciones");
-ok((partidos.match(/<BotonesPartido /g) ?? []).length >= 4, "3 botones en TODAS las tarjetas: ingesta pendiente, destacado, otros próximos y analizados");
+// LOS CUATRO BOTONES DE CADA PARTIDO (míster 24-12-2026: «el boton analisis,
+// dividirlo en dos, analisis previo analisis partido» — sobre el trío de su
+// petición del 23-12-2026: «pizarra tactica/analisis/estadisticas… la pizarra
+// tactica estara en azul… el analisis estara en rojo si no se ha analizado…
+// verde si si. Estadisticas estara en rojo como el analisis, va a la par»).
+console.log("\n──────── 17 · CUATRO BOTONES EN CADA PARTIDO — AZUL / ROJO / VERDE ────────");
+ok(partidos.includes("function BotonesPartido"), "el cuarteto vive en UNA sola pieza (<BotonesPartido>) compartida por las cuatro secciones");
+ok((partidos.match(/<BotonesPartido[\s/>]/g) ?? []).length >= 4, "4 botones en TODAS las tarjetas: ingesta pendiente, destacado, otros próximos y analizados");
 ok(partidos.includes("bg-blue-600") && partidos.includes("hover:bg-blue-500"), "PIZARRA TÁCTICA en AZUL (míster: «la pizarra tactica estara en azul para pinchar y utizarla en el partido insitu»)");
 ok(partidos.includes('title="Pizarra táctica — úsala en el partido, in situ (se pueden guardar)"'), "la pizarra azul avisa en el título: in situ Y con opción de guardar esas pizarras");
 ok(partidos.includes('href={`/dashboard/matches?tab=pizarra&g=${id}`}'), "la pizarra azul abre la herramienta de ESE partido (?tab=pizarra&g=), con guardar/abrir por partido");
-ok(partidos.includes("const colorEstado = analizado"), "el color de «Análisis»/«Estadísticas» depende del estado ANALYZED del partido");
-ok(partidos.includes('? "bg-brand-600 hover:bg-brand-400"') && partidos.includes(': "bg-red-600 hover:bg-red-500"'), "«Análisis» y «Estadísticas»: ROJO si no analizado, VERDE (brand) si sí — la estadística «va a la par»");
-ok((partidos.match(/data-testid="btn-pizarra-partido"/g) ?? []).length === 1 && (partidos.match(/data-testid="btn-analisis-partido"/g) ?? []).length === 1 && (partidos.match(/data-testid="btn-estadisticas-partido"/g) ?? []).length === 1, "los tres testids viven UNA vez (en la pieza compartida) y salen por tarjeta");
+ok(partidos.includes("const colorPartido = analizado") && partidos.includes("const colorPrevio = previoAnalizado"), "el color de previo/partido/estadísticas depende de SU estado (previoAt y ANALYZED)");
+ok(partidos.includes('? "bg-brand-600 hover:bg-brand-400"') && partidos.includes(': "bg-red-600 hover:bg-red-500"'), "«Análisis previo»/«Análisis partido»/«Estadísticas»: ROJO si no, VERDE (brand) si sí — la estadística «va a la par» del partido");
+ok((partidos.match(/data-testid="btn-pizarra-partido"/g) ?? []).length === 1 && (partidos.match(/data-testid="btn-analisis-previo-partido"/g) ?? []).length === 1 && (partidos.match(/data-testid="btn-analisis-partido"/g) ?? []).length === 1 && (partidos.match(/data-testid="btn-estadisticas-partido"/g) ?? []).length === 1, "los CUATRO testids viven UNA vez (en la pieza compartida) y salen por tarjeta");
 ok((partidos.match(/aria-label=\{`Pizarra táctica del partido/g) ?? []).length >= 1, "aria por partido: la pizarra azul se anuncia con SU partido");
-ok(!partidos.includes("bg-cream-dark px-3 py-1.5"), "los botones beige de la entrega anterior quedan sustituidos por el trío con color");
-ok(partidos.includes("analizado={false}") && partidos.includes('analizado={m.status === "ANALYZED"}') && partidos.includes("analizado />"), "el estado llega bien: pendiente y próximos rojos, analizados verdes");
+ok(!partidos.includes("bg-cream-dark px-3 py-1.5"), "los botones beige de la entrega anterior quedan sustituidos por el cuarteto con color");
+ok(partidos.includes("analizado={false}") && partidos.includes('analizado={m.status === "ANALYZED"}') && (partidos.match(/analizado\s*\n\s*previoAnalizado/g) ?? []).length >= 1, "el estado del PARTIDO llega bien: pendiente y próximos rojos, analizados verdes");
+ok((partidos.match(/previoAnalizado=\{m\.previoAt != null\}/g) ?? []).length >= 3 && partidos.includes("previoAnalizado={featured.previoAt != null}"), "el estado del PREVIO llega bien: VERDE solo con Match.previoAt (pendiente, próximos, analizados y destacado)");
+ok(partidos.includes("btn-ficha"), "los botones de cada tarjeta llevan el estilo FICHA 3D (clase .btn-ficha de globals.css)");
 
 // ESTADÍSTICAS COMO ANTES: UNA sola vista para la ruta externa y la pestaña.
 ok(paginaEst.includes("<EstadisticasView />") && paginaEst.includes('active="estadisticas"'), "la ruta /dashboard/estadisticas sigue existiendo, EXACTA a la de siempre (envoltorio de la vista compartida)");

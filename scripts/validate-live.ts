@@ -462,10 +462,16 @@ if (coachSession2) {
       matchesPage.text.includes(`/dashboard/matches?tab=estadisticas&amp;g=${analyzedMatch.id}`),
   );
   check(
-    "matches: los TRES botones también en la tarjeta del próximo partido (pizarra/analisis/estadisticas)",
+    "matches: los CUATRO botones también en la tarjeta del próximo partido (pizarra/previo/partido/estadisticas — míster 24-12-2026: «el boton analisis, dividirlo en dos»)",
     matchesPage.text.includes(`/dashboard/matches?tab=pizarra&amp;g=${upcomingMatch.id}`) &&
-      matchesPage.text.includes(`/dashboard/matches?tab=analisis&amp;g=${upcomingMatch.id}`) &&
+      matchesPage.text.includes(`/dashboard/matches?tab=analisis&amp;g=${upcomingMatch.id}&amp;modo=previo`) &&
+      matchesPage.text.includes(`/dashboard/matches?tab=analisis&amp;g=${upcomingMatch.id}&amp;modo=partido`) &&
       matchesPage.text.includes(`/dashboard/matches?tab=estadisticas&amp;g=${upcomingMatch.id}`),
+  );
+  check(
+    "matches: la tarjeta analizada lleva «Análisis previo» (btn-analisis-previo-partido) con deep-link a modo=previo",
+    matchesPage.text.includes('data-testid="btn-analisis-previo-partido"') &&
+      matchesPage.text.includes(`/dashboard/matches?tab=analisis&amp;g=${analyzedMatch.id}&amp;modo=previo`),
   );
   check(
     "matches: pizarra AZUL + estado ROJO/VERDE (míster: «pizarra tactica estara en azul… analisis rojo… verde si si… estadisticas rojo como el analisis, va a la par»)",
