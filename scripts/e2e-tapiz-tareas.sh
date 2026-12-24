@@ -75,9 +75,11 @@ POS1=$(ev "(() => { const svg = document.querySelector('svg[aria-label^=Tapiz]')
 echo "  · ficha0=$POS0 ficha1=$POS1 (caja tapiz: $BX,$BY $BW×$BH)"
 read -r F0X F0Y F0W <<< "$(echo "$POS0" | tr -d '[]' | tr ',' ' ')"
 read -r F1X F1Y <<< "$(echo "$POS1" | tr -d '[]' | tr ',' ' ')"
-# Arrastrar la ficha 0 HACIA la ficha 1 (empuje garantizado) y pasado un poco
+# Arrastrar la ficha 0 HACIA la ficha 1 (105% del camino: contacto profundo,
+# apenas pasado su centro — el resolver aparta a la vecina SIEMPRE lo mismo
+# y el empuje medido es determinista, sin rozar el umbral)
 DX=$((F1X - F0X)); DY=$((F1Y - F0Y))
-TX=$((F0X + DX * 85 / 100)); TY=$((F0Y + DY * 85 / 100))
+TX=$((F0X + DX * 105 / 100)); TY=$((F0Y + DY * 105 / 100))
 $AB mouse move "$((F0X + F0W/2))" "$((F0Y + F0W/2))" >/dev/null 2>&1
 $AB mouse down left >/dev/null 2>&1
 $AB mouse move "$(( (F0X + F0W/2 + TX) / 2 ))" "$(( (F0Y + F0W/2 + TY) / 2 ))" >/dev/null 2>&1
@@ -175,6 +177,36 @@ N2=$(ev 'document.querySelector("svg[aria-label^=Tapiz]").querySelectorAll("circ
 check "tocar UNA FICHA la QUITA ($N1 → $N2)" "$(python3 -c "print(1 if int('$N2' or 0) == int('$N1' or 0) - 1 else 0)")"
 $AB eval '(() => { const b = [...document.querySelectorAll("[data-testid=tapiz-banda-herramientas] button")].find(x => (x.textContent||"").includes("Mano")); b.click(); return "ok"; })()' >/dev/null 2>&1
 
+echo "=== 6b · SIN CONTORNO: el círculo sombreado sin anillo (8ª vuelta) ==="
+# Armar SIN figura seleccionada → el botón de la bandeja queda oscuro
+$AB eval '(() => { const b = [...document.querySelectorAll("[data-testid=tapiz-banda-herramientas] button")].find(x => (x.textContent||"").includes("Sin contorno")); b.click(); return "ok"; })()' >/dev/null 2>&1
+sleep 0.4
+check "el «Sin contorno» de la banda queda ARMADO (oscuro)" "$(ev "(() => { const b = [...document.querySelectorAll('[data-testid=tapiz-banda-herramientas] button')].find(x => (x.textContent||'').includes('Sin contorno')); return String((b.className||'').includes('bg-[#2a4630]')); })()")"
+# Añadir un círculo sombreado: hereda el estado armado (el panel lo muestra)
+$AB eval '(() => { const b = [...document.querySelectorAll("[data-testid=tapiz-banda-herramientas] button")].find(x => (x.textContent||"").includes("Círculo")); b.click(); return "ok"; })()' >/dev/null 2>&1
+sleep 0.5
+check "el círculo NUEVO hereda el estado: panel «Sin contorno» oscuro" "$(ev "(() => { const p = [...document.querySelectorAll('button')].find(x => (x.textContent||'').trim() === 'Sin contorno' && !x.closest('[data-testid=tapiz-banda-herramientas]')); return String(!!p && (p.className||'').includes('bg-[#2a4630]')); })()")"
+# Deseleccionar (modo Mano + toque en hueco libre) → el anillo DESAPARECE de verdad
+$AB eval '(() => { const b = [...document.querySelectorAll("[data-testid=tapiz-banda-herramientas] button")].find(x => (x.textContent||"").includes("Mano")); b.click(); return "ok"; })()' >/dev/null 2>&1
+sleep 0.3
+$AB mouse move "$PX" "$PY2" >/dev/null 2>&1
+$AB mouse down left >/dev/null 2>&1
+$AB mouse up left >/dev/null 2>&1
+sleep 0.5
+check "el círculo sombreado queda SIN contorno (stroke=none en el DOM)" "$(ev '(() => { const svg = document.querySelector("svg[aria-label^=Tapiz]"); const cs = [...svg.querySelectorAll("circle[fill=\"#facc15\"][fill-opacity=\"0.24\"]")]; if (!cs.length) return "false"; return String(cs[cs.length-1].getAttribute("stroke") === "none"); })()')"
+# Desde el panel de la figura (sigue seleccionada... la re-seleccionamos por el panel): devolver el contorno
+$AB eval '(() => { const b = [...document.querySelectorAll("[data-testid=tapiz-banda-herramientas] button")].find(x => (x.textContent||"").includes("Círculo")); b.click(); return "ok"; })()' >/dev/null 2>&1
+sleep 0.4
+$AB eval '(() => { const p = [...document.querySelectorAll("button")].find(x => (x.textContent||"").trim() === "Sin contorno" && !x.closest("[data-testid=tapiz-banda-herramientas]")); p.click(); return "ok"; })()' >/dev/null 2>&1
+sleep 0.4
+$AB mouse move "$PX" "$PY2" >/dev/null 2>&1
+$AB mouse down left >/dev/null 2>&1
+$AB mouse up left >/dev/null 2>&1
+sleep 0.5
+check "el panel (o el toque en la figura) le DEVUELVE el contorno (stroke ≠ none)" "$(ev '(() => { const svg = document.querySelector("svg[aria-label^=Tapiz]"); const cs = [...svg.querySelectorAll("circle[fill=\"#facc15\"][fill-opacity=\"0.24\"]")]; if (!cs.length) return "false"; return String(cs[cs.length-1].getAttribute("stroke") !== "none"); })()')"
+# Desarmar el default para dejar la banda como estaba
+$AB eval '(() => { const b = [...document.querySelectorAll("[data-testid=tapiz-banda-herramientas] button")].find(x => (x.textContent||"").includes("Sin contorno")); if (b && (b.className||"").includes("bg-[#2a4630]")) b.click(); return "ok"; })()' >/dev/null 2>&1
+
 echo "=== 7 · capturas ==="
 $AB set viewport 1280 800 >/dev/null 2>&1
 sleep 1
@@ -191,9 +223,13 @@ check "captura con contenido" "$(python3 -c "print(1 if float('$NB' or 0) > 0.2 
 $AB set viewport 414 896 >/dev/null 2>&1
 sleep 1
 $AB screenshot /tmp/tapiz-tareas-movil.png >/dev/null 2>&1
-BANDA=$(ev '(() => { const b = document.querySelector("[data-testid=tapiz-banda-herramientas]"); if (!b) return "0"; const r = b.getBoundingClientRect(); return String(Math.round(r.height)); })()')
-echo "  · banda en móvil: ${BANDA}px"
-check "la banda sigue en UNA línea en móvil (≤60px)" "$(python3 -c "print(1 if int('$BANDA' or 0) > 0 and int('$BANDA' or 0) <= 60 else 0)")"
+VISIBILIDAD=$(ev '(() => { const b = document.querySelector("[data-testid=tapiz-banda-herramientas]"); if (!b) return JSON.stringify({n:0}); const rb = b.getBoundingClientRect(); const bs = [...b.querySelectorAll("button")]; const fuera = bs.filter(x => { const r = x.getBoundingClientRect(); return r.width === 0 || r.right > rb.right + 2 || r.bottom > rb.bottom + 2; }).map(x => (x.textContent||"").trim().slice(0,14)); return JSON.stringify({ n: bs.length, fuera, scrollW: b.scrollWidth, clientW: b.clientWidth }); })()')
+echo "  · banda en móvil: $VISIBILIDAD"
+check "NADA oculto tras el borde en móvil (flex-wrap: todos los botones dentro de la banda)" "$(python3 -c "
+import json
+d = json.loads('$VISIBILIDAD' or '{\"n\":0}')
+print(1 if d.get('n',0) >= 12 and not d.get('fuera') and d.get('scrollW',0) <= d.get('clientW',0) + 2 else 0)")"
+check "GRABAR visible en móvil (antes quedaba tras el borde)" "$(ev "(() => { const b = [...document.querySelectorAll('[data-testid=tapiz-banda-herramientas] button')].find(x => (x.textContent||'').includes('Grabar')); if (!b) return 'false'; const rb = document.querySelector('[data-testid=tapiz-banda-herramientas]').getBoundingClientRect(); const r = b.getBoundingClientRect(); return String(r.width > 0 && r.right <= rb.right + 2); })()")"
 
 echo "───────────────────────────────────"
 echo "RESULTADO: PASS=$PASS FAIL=$FAIL"

@@ -429,6 +429,14 @@ export function TaskEditor({
   const [modoTapiz, setModoTapiz] = useState<"mano" | "fichas">("mano");
   const [colorFichas, setColorFichas] = useState<BoardJerseyColor>("azul");
 
+  // SIN CONTORNO armado (míster 24-12-2026: «falta el quitar contorno al
+  // círculo sombreado, por ejemplo»): el botón de la bandeja — SIEMPRE a la
+  // vista, junto a las figuras — lo hace directamente. Con una figura
+  // seleccionada se lo quita (o se lo devuelve) A ESA FIGURA; sin selección,
+  // arma el valor por defecto de las figuras NUEVAS: el círculo sombreado,
+  // el cuadrado y el rectángulo salen SOLO con el sombreado, sin anillo.
+  const [armarSinContorno, setArmarSinContorno] = useState(false);
+
   // LA GRABACIÓN: vive con el payload (Task.animationData) y se RECREA.
   const [grabacion, setGrabacion] = useState<GrabacionBoard | null>(() => {
     const raw = task?.animationData as
@@ -843,7 +851,10 @@ export function TaskEditor({
       stroke: "#e8f500",
       fillColor: "#facc15",
       fillOpacity: 0.24,
-      noStroke: false,
+      // El «Sin contorno» armado en la bandeja decide si la figura nueva
+      // sale SOLO con el sombreado (míster: «quitar contorno al círculo
+      // sombreado») o con su anillo de siempre.
+      noStroke: armarSinContorno,
       rotation: 0,
     };
     setBoardFrames(
@@ -2461,12 +2472,18 @@ export function TaskEditor({
                     </svg>
                     </div>
 
-                    {/* LÍNEA ÚNICA DE HERRAMIENTAS — la bandeja de aluminio de la
-                        pizarra táctica: Mano + Fichas (con el color armado) y, a
-                        la derecha, GRABAR/RECREAR (la animación se hace moviendo). */}
+                    {/* LÍNEA DE HERRAMIENTAS — la bandeja de aluminio de la
+                        pizarra táctica: Mano + Fichas (con el color armado) y,
+                        a la derecha, GRABAR/RECREAR (la animación se hace
+                        moviendo). 8ª vuelta (míster: «no se ven todas
+                        herramientas en el tapiz de tareas»): la fila puede
+                        partirse en dos (flex-wrap) — en escritorio suele caber
+                        en UNA línea y cuando no cabe los últimos controles
+                        bajan a una segunda línea A LA VISTA; nada queda oculto
+                        más allá del borde, sin scroll ni scrollbar escondido. */}
                     <div
                       data-testid="tapiz-banda-herramientas"
-                      className="mt-2 flex flex-none items-center gap-x-1.5 overflow-x-auto rounded-[12px] px-2 py-1.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                      className="mt-2 flex flex-none flex-wrap items-center gap-x-1 gap-y-1 rounded-[12px] px-2 py-1.5"
                       style={{
                         background: BANDEJA,
                         boxShadow:
@@ -2546,9 +2563,11 @@ export function TaskEditor({
                       {/* ── LAS HERRAMIENTAS RODEADAS EN ROJO, EN LA FRANJA
                           VACÍA (míster 24-12-2026: «las rodeadas en rojo
                           ponerlas de la pizarra, debajo, junto a mano fichas»):
-                          forma del campo, figuras, estilos de línea/flecha,
-                          grosor y la flecha — UNA SOLA LÍNEA compacta que se
-                          desliza de lado en pantalla estrecha (nunca envuelve). ── */}
+                          forma del campo, figuras, el SIN CONTORNO, estilos de
+                          línea/flecha, grosor y la flecha — una fila compacta
+                          que con flex-wrap SIEMPRE deja a la vista todo lo que
+                          contiene: si no cabe, parte en dos dentro del marco
+                          (8ª vuelta: nada escondido tras el borde). ── */}
                       <span className="h-6 w-px shrink-0 bg-black/15" aria-hidden />
 
                       {/* Forma del campo: Rect. / Cuad. / Círc. / Campo */}
@@ -2614,6 +2633,44 @@ export function TaskEditor({
 
                       <span className="h-6 w-px shrink-0 bg-black/15" aria-hidden />
 
+                      {/* SIN CONTORNO (míster 24-12-2026: «falta el quitar
+                          contorno al círculo sombreado, por ejemplo») — el
+                          botón SIEMPRE a la vista en la bandeja: con una
+                          figura seleccionada le quita (o le devuelve) el
+                          anillo A ESA FIGURA al momento; sin selección, arma
+                          el valor por defecto de las figuras NUEVAS (círculo
+                          sombreado, cuadrado, rectángulo salen solo con el
+                          sombreado). El panel de la figura seleccionada
+                          conserva además su propio «Sin contorno». */}
+                      <button
+                        type="button"
+                        data-testid="tapiz-btn-sin-contorno"
+                        onClick={() => {
+                          if (selectedShape) {
+                            updateSelectedShape({ noStroke: !(selectedShape.noStroke ?? false) });
+                          } else {
+                            setArmarSinContorno((v) => !v);
+                          }
+                        }}
+                        title={
+                          selectedShape
+                            ? "Sin contorno — quita (o devuelve) el anillo de la figura seleccionada"
+                            : "Sin contorno — las figuras nuevas salen solo con el sombreado, sin anillo"
+                        }
+                        className={`flex h-8 shrink-0 items-center gap-1 rounded-md px-1.5 text-[9px] font-black uppercase tracking-wide transition-all duration-150 ${
+                          (selectedShape ? Boolean(selectedShape.noStroke) : armarSinContorno)
+                            ? "bg-[#2a4630] text-white shadow-md"
+                            : "bg-white/55 text-slate-700 hover:bg-white/80"
+                        }`}
+                      >
+                        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" aria-hidden>
+                          <circle cx="12" cy="12" r="7.5" fill="currentColor" fillOpacity="0.38" stroke="none" />
+                        </svg>
+                        Sin contorno
+                      </button>
+
+                      <span className="h-6 w-px shrink-0 bg-black/15" aria-hidden />
+
                       {/* Estilos de flecha · separador · RECTAS (línea pura,
                           continua/discontinua/punteada) — los 8 del tapiz */}
                       {ARROW_STYLE_OPTIONS.map((opt, idx) => {
@@ -2643,8 +2700,12 @@ export function TaskEditor({
 
                       <span className="h-6 w-px shrink-0 bg-black/15" aria-hidden />
 
-                      {/* Grosor: − · Hilo…Muy gruesa · + */}
-                      <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Grosor del trazo">
+                      {/* Grosor: − · Hilo…Muy gruesa · + — el grupo PUEDE partirse
+                          por dentro (flex-wrap, sin shrink-0): en pantallas muy
+                          estrechas sus presets bajan a una segunda mini-fila
+                          DENTRO de la banda en vez de salirse del borde
+                          (8ª vuelta: ninguna herramienta oculta) */}
+                      <div className="flex min-w-0 flex-wrap items-center gap-0.5" role="group" aria-label="Grosor del trazo">
                         <button
                           type="button"
                           onClick={() => setSelectedArrowStroke(activeArrowStroke - 0.14)}

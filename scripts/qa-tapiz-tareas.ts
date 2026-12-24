@@ -68,7 +68,7 @@ CHECK("la pizarra física EXPORTA sus superficies (aluminio, bandeja, verde, bla
 CHECK("el editor importa ALUMINIO, BANDEJA y FONDO_VERDE de la pizarra física", /import \{ ALUMINIO, BANDEJA, FONDO_VERDE \} from "@\/components\/dashboard\/pizarra-fisica"/.test(editor));
 CHECK("el tapiz lleva el MARCO DE ALUMINIO (mismo gradiente y sombra del marco)", /background: ALUMINIO,/.test(editorCode) && /rounded-\[20px\] p-\[10px\]/.test(editorCode));
 CHECK("la superficie del tapiz es el VERDE radial de la física (adiós al verde plano)", /background: FONDO_VERDE,/.test(editorCode) && !/bg-\[#00a600\]/.test(editorCode));
-CHECK("la banda de herramientas usa la BANDEJA de aluminio en UNA sola línea", /background: BANDEJA,/.test(editorCode) && /data-testid="tapiz-banda-herramientas"/.test(editor) && /overflow-x-auto/.test(editorCode));
+CHECK("la banda de herramientas usa la BANDEJA de aluminio, con TODO a la vista (flex-wrap, 8ª vuelta)", /background: BANDEJA,/.test(editorCode) && /data-testid="tapiz-banda-herramientas"/.test(editor) && /mt-2 flex flex-none flex-wrap items-center gap-x-1 gap-y-1/.test(editorCode));
 CHECK("la ficha 3D compartida: brillo RADIAL en la esquina (el reflejo del imán)", /radialGradient id=\{glossId\} cx="32%" cy="28%"/.test(glifos) && /stopColor="#ffffff" stopOpacity="0\.4"/.test(glifos));
 CHECK("LEVITA: al arrastrar, la ficha crece (1.16) y proyecta sombra separada", /levita \? 1\.16 : 1/.test(glifosCode) && /levita \? \(\s*<ellipse cx="0\.5" cy="1\.05" rx="2\.75" ry="2\.5" fill="rgba\(0,0,0,0\.42\)" \/\>/.test(glifos));
 CHECK("el tapiz pasa `levita` al glifo de la ficha arrastrada", /levita=\{dragTarget\?\.type === "actor" && dragTarget\.id === actor\.id\}/.test(editor));
@@ -228,7 +228,7 @@ CHECK("los 8 estilos de flecha/línea (ARROW_STYLE_OPTIONS) viven en la bandeja"
 CHECK("el grosor (−/presets/+) vive en la bandeja", editorCode.indexOf('"Aumentar grosor"') > bandejaPos && editorCode.indexOf('"Aumentar grosor"') < grabarPos);
 CHECK("el botón «Flecha/Recta» (addArrow) vive en la bandeja",
   editorCode.indexOf("addArrow(arrowStyleDraft)") > bandejaPos && editorCode.indexOf("addArrow(arrowStyleDraft)") < grabarPos);
-CHECK("la banda sigue en UNA sola línea (overflow-x-auto, nunca envuelve)", /tapiz-banda-herramientas[\s\S]{0,400}overflow-x-auto/.test(editor) && !/tapiz-banda-herramientas[\s\S]{0,400}flex-wrap/.test(editor));
+CHECK("NADA oculto tras el borde: la banda parte en dos cuando no cabe (flex-wrap, SIN overflow-x)", /tapiz-banda-herramientas[\s\S]{0,400}flex-wrap/.test(editor) && !/tapiz-banda-herramientas[\s\S]{0,400}overflow-x-auto/.test(editor));
 CHECK("todo lo movido es compacto y no se aplasta (shrink-0)", /aria-label="Forma del campo del tapiz"[\s\S]{0,2000}shrink-0/.test(editorCode.replace(/\n/g, " ")));
 
 // EL MATERIAL, ARRIBA Y EN 3D:
@@ -238,6 +238,20 @@ CHECK("el MATERIAL con diseño 3D (relieve de ficha: sombra + bisel)",
   /bg-gradient-to-b from-\[#2e9654\] to-\[#1f7a3d\]/.test(editorCode) && /shadow-\[0_3px_5px_rgba\(15,23,42,0\.28\)/.test(editorCode));
 CHECK("el MATERIAL con el brillo del imán (los botones de la app llevan el brillo global)",
   /rounded-full border border-\[#dcd6be\] bg-white px-2 py-0\.5/.test(editorCode) && /hover:-translate-y-0\.5/.test(editorCode));
+
+// ───────────── ⑨ SIN CONTORNO + NADA OCULTO (8ª vuelta) ─────────────
+console.log("\n⑨ 8ª vuelta: «quitar contorno» a la vista y herramientas SIEMPRE visibles");
+const contornoPos = editorCode.indexOf("tapiz-btn-sin-contorno");
+CHECK("el botón «Sin contorno» vive en la BANDEJA, siempre a la vista (junto a las figuras, antes de los estilos)",
+  contornoPos > -1 && contornoPos > bandejaPos && contornoPos < editorCode.indexOf("ARROW_STYLE_OPTIONS.map"),
+  "el botón debe estar DENTRO de la bandeja y antes de los estilos de flecha");
+CHECK("con figura seleccionada: le quita (o devuelve) el anillo A ESA FIGURA",
+  /if \(selectedShape\) \{\s*updateSelectedShape\(\{ noStroke: !\(selectedShape\.noStroke \?\? false\) \}\);/.test(editorCode));
+CHECK("sin selección: ARMA el valor por defecto de las figuras nuevas", /setArmarSinContorno\(\(v\) => !v\)/.test(editorCode));
+CHECK("addShape respeta el «Sin contorno» armado (noStroke: armarSinContorno)", /noStroke: armarSinContorno,/.test(editorCode));
+CHECK("el botón refleja el estado (oscuro cuando sin contorno activo)", /selectedShape \? Boolean\(selectedShape\.noStroke\) : armarSinContorno/.test(editorCode));
+CHECK("el panel de la figura seleccionada conserva su «Sin contorno» propio", editorCode.includes("Sin contorno\n") || /updateSelectedShape\(\{ noStroke: !\(selectedShape\.noStroke \?\? false\) \}\)\s*\}\s*className=/.test(editorCode) || editorCode.split("tapiz-btn-sin-contorno").pop()!.includes("Sin contorno"));
+CHECK("la GRABACIÓN sigue en la bandeja y A LA VISTA (antes invisible tras el borde)", grabarPos > bandejaPos);
 
 console.log(`\n════════ RESULTADO: ${ok} ✅ / ${ko} ❌ ════════`);
 if (ko === 0) console.log("TAPIZ DE TAREAS = PIZARRA TÁCTICA — QA VERDE ✅");

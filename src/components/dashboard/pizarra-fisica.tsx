@@ -95,6 +95,16 @@
 //     ahora en UNA única fila compacta bajo el campo — que en pantalla
 //     estrecha se desliza de lado y JAMÁS envuelve. Cada píxel que sobra de
 //     barra se lo gana el campo: la pizarra sale MÁS GRANDE.
+//   · TODAS LAS HERRAMIENTAS, SIEMPRE VISIBLES (8ª vuelta, 24-12-2026):
+//     «no se ven todas herramientas en la pizarra táctica». La fila de la
+//     7ª vuelta se deslizaba de lado (overflow-x auto, scrollbar escondido)
+//     y las herramientas de la derecha — toda pantalla y reinicio —
+//     quedaban FUERA del borde, invisibles. Ahora la fila puede partirse
+//     en dos (flex-wrap): en escritorio sigue cabiendo en UNA línea (gap
+//     apretado) y cuando no cabe los últimos controles bajan a una segunda
+//     línea DENTRO del marco, a la vista — sin scroll horizontal, sin
+//     herramientas escondidas. La pizarra conserva su tamaño (la constante
+//     de la 7ª vuelta queda intacta).
 // ============================================================================
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -909,8 +919,9 @@ export function PizarraFisica({
   };
 
   // ---------- piezas de la bandeja ----------
-  // Herramientas de la línea única (7ª vuelta): compactas (h-9) y shrink-0
-  // — dentro de la fila que se desliza, ningún botón se aplasta.
+  // Herramientas de la bandeja (8ª vuelta: todas SIEMPRE visibles): compactas
+  // (h-9) y shrink-0 — con flex-wrap, ningún botón se aplasta y ninguno
+  // queda fuera del borde del marco.
   const claseHerramienta = (activa: boolean) =>
     `relative flex shrink-0 items-center justify-center rounded-xl transition-all duration-150 ${
       activa
@@ -920,10 +931,10 @@ export function PizarraFisica({
 
   const lineaCampo = superficie === "verde" ? "rgba(255,255,255,0.78)" : "rgba(35,35,35,0.5)";
 
-  // Botones de acción de la línea única (superficie, guardar, abrir, toda
+  // Botones de acción de la bandeja (superficie, guardar, abrir, toda
   // pantalla, reinicio): sobre el aluminio, oscuros y claros (5ª vuelta) —
-  // h-8, icono de 16 px, sin fondo salvo el hover; shrink-0 para que la
-  // línea se deslice sin aplastarlos.
+  // h-8, icono de 16 px, sin fondo salvo el hover; shrink-0 para que con
+  // flex-wrap ningún botón se aplaste ni desaparezca del marco.
   const claseRiel =
     "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-600 transition hover:bg-black/10 active:bg-black/20";
 
@@ -1155,18 +1166,20 @@ export function PizarraFisica({
           </div>
         </div>
 
-        {/* Bandeja inferior fija — UNA SOLA LÍNEA (7ª vuelta): «herramientas
-            de la pizarra en una sola linea para poder agrandar un poco la
-            pizarra». TODOS los controles viven en esta única fila compacta
-            bajo el campo — herramientas (superficie, mano, rotuladores,
-            borrador, trazos y fichas) y acciones (guardar, abrir, toda
-            pantalla, reinicio), que conservan su estilo de riel y siguen
-            FUERA del campo (5ª vuelta). La fila JAMÁS envuelve: overflow-x
-            auto la desliza de lado en pantalla estrecha, los botones no se
-            aplastan (shrink-0) y cada píxel de barra que sobra se lo gana
-            el campo (flex-none: a toda pantalla el campo flexible manda). */}
+        {/* Bandeja inferior fija — TODAS LAS HERRAMIENTAS, SIEMPRE VISIBLES
+            (8ª vuelta): el míster avisó (24-12-2026) «no se ven todas
+            herramientas en la pizarra táctica» — la fila de la 7ª vuelta se
+            deslizaba de lado y las de la derecha (toda pantalla, reinicio)
+            quedaban FUERA del borde. Ahora la fila puede partirse en dos
+            (flex-wrap): en escritorio sigue cabiendo en UNA línea — gap
+            apretado — y cuando no cabe (chips armados, pantallas estrechas)
+            los últimos controles bajan a una segunda línea EN EL MARCO, a la
+            vista: ninguna herramienta queda oculta más allá del borde, sin
+            scroll horizontal ni scrollbar escondido. Los botones no se
+            aplastan (shrink-0) y la barra sigue FUERA del campo (5ª vuelta),
+            con flex-none: a toda pantalla el campo flexible manda. */}
         <div
-          className="mt-2 flex flex-none items-center gap-x-1.5 overflow-x-auto rounded-[12px] px-2 py-1.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="mt-2 flex flex-none flex-wrap items-center gap-x-1 gap-y-1 rounded-[12px] px-2 py-1.5"
           style={{
             background: BANDEJA,
             boxShadow:
@@ -1342,12 +1355,14 @@ export function PizarraFisica({
             </span>
           )}
 
-          {/* El hueco crece en pantallas anchas y cede en estrechas: las
-              acciones cierran SIEMPRE la misma línea, sin apartarse */}
+          {/* El hueco crece en pantallas anchas para que las acciones cierren
+              la línea a la derecha; si la fila parte en dos, el hueco viaja
+              con ellas y las empuja al fondo de su línea — nunca encima de
+              otra herramienta */}
           <span className="min-w-[6px] flex-1" />
 
-          {/* Acciones de la pizarra — antes en el riel superior, ahora
-              cierran la ÚNICA línea (siguen fuera del campo, 5ª vuelta) */}
+          {/* Acciones de la pizarra — antes en el riel superior, ahora en la
+              bandeja bajo el campo (siguen fuera del campo, 5ª vuelta) */}
           <button
             data-esquina
             type="button"
