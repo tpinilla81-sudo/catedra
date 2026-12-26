@@ -569,18 +569,20 @@ ok(panel.includes("onSuiteLiveRowsChanged"), "panel: la libreta se refresca en v
 // Y LA PIZARRA TÁCTICA TAMBIÉN (míster 23-12-2026: «meter pizarra tactica
 // dentro de partidos, un boton en cada partido junto a analisis/estdistica y
 // que sea igual. quitala del indice») + «renombrar en el indice calndario»:
-// la entrada «Calendario» del índice pasa a decir «Entreno» (míster 23-12-2026:
-// «HOY no se tiene qeu llamar, te dije Entreno») y «Pizarra Táctica» SALE del menú.
+// la entrada «Calendario» del índice pasó por «Entreno» (míster 23-12-2026:
+// «HOY no se tiene qeu llamar, te dije Entreno») y queda en «Planificación»
+// (míster 27-12-2026: «cambiar entreno por planificacion en el indice
+// izquierdo»); «Pizarra Táctica» SALE del menú.
 ok(!shell.includes('label: "Análisis"'), "mock tachado: «Análisis» ya NO está en el menú lateral");
 ok(!shell.includes('label: "Estadísticas"'), "el míster (23-12-2026): «la has sacado otra vez afuera» — «Estadísticas» ya NO está en el menú lateral");
 ok(!shell.includes('label: "Pizarra Táctica"'), "el míster (23-12-2026): «quitala del indice» — «Pizarra Táctica» ya NO está en el menú lateral");
 ok(!shell.includes('/dashboard/estadisticas", label'), "menú lateral: ninguna entrada apunta a /dashboard/estadisticas");
 ok(!shell.includes('/dashboard/analisis-cualitativo", label'), "mock tachado: la entrada al cualitativo fuera del NAV_ITEMS");
 ok(!shell.includes('/dashboard/pizarra", label'), "menú lateral: ninguna entrada apunta a /dashboard/pizarra (la herramienta vive dentro de Partidos)");
-ok(shell.includes('label: "Plantilla"') && shell.includes('label: "Entreno"') && shell.includes('label: "Tareas"') && shell.includes('label: "Partidos"'), "menú lateral COMPLETO con sus 4 entradas: Plantilla, Entreno, Tareas y Partidos");
+ok(shell.includes('label: "Plantilla"') && shell.includes('label: "Planificación"') && shell.includes('label: "Tareas"') && shell.includes('label: "Partidos"'), "menú lateral COMPLETO con sus 4 entradas: Plantilla, Planificación, Tareas y Partidos");
 ok(!shell.includes('label: "Calendario"'), "el míster (23-12-2026): «renombrar en el indice calndario» — la entrada «Calendario» ya NO existe");
-ok(shell.includes('{ key: "today", href: "/dashboard/calendario", label: "Entreno", icon: Calendar }'), "la entrada renombrada dice «Entreno» (míster: «HOY no se tiene qeu llamar, te dije Entreno») y sigue llevando al planificador semanal (/dashboard/calendario, AppShell active=\"today\")");
-ok(!shell.includes('label: "Hoy"') && !shell.includes('label: "Calendario"'), "corrección del míster («HOY no se tiene qeu llamar, te dije Entreno»): la entrada NO se llama «Hoy» ni «Calendario»");
+ok(shell.includes('{ key: "today", href: "/dashboard/calendario", label: "Planificación", icon: Calendar }'), "la entrada renombrada dice «Planificación» (míster 27-12-2026: «cambiar entreno por planificacion en el indice izquierdo»; antes «Entreno») y sigue llevando al planificador semanal (/dashboard/calendario, AppShell active=\"today\")");
+ok(!shell.includes('label: "Hoy"') && !shell.includes('label: "Calendario"') && !shell.includes('label: "Entreno"'), "correcciones del míster («HOY no se tiene qeu llamar, te dije Entreno» + «cambiar entreno por planificacion en el indice izquierdo»): la entrada NO se llama «Hoy» ni «Calendario» ni «Entreno»");
 ok(shell.includes("ESTADÍSTICAS, DENTRO DE PARTIDOS"), "estadísticas dentro: la decisión del míster queda documentada en el shell");
 ok(shell.includes("QUITAR DEL MENÚ LATERAL ANÁLISIS"), "menú lateral: la decisión del míster queda documentada en el shell");
 ok(shell.includes("PIZARRA TÁCTICA, DENTRO DE PARTIDOS"), "pizarra dentro: la decisión del míster queda documentada en el shell");

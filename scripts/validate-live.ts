@@ -502,14 +502,15 @@ if (coachSession2) {
   const navIndice =
     matchesPage.text.split('aria-label="Navegación principal"')[1]?.split("</nav>")[0] ?? "";
   check(
-    "matches: el menú lateral SIN «Calendario», SIN «Hoy» y SIN «Pizarra Táctica»; con «Entreno» (míster: «HOY no se tiene qeu llamar, te dije Entreno»)",
+    "matches: el menú lateral SIN «Calendario», SIN «Hoy», SIN «Entreno» y SIN «Pizarra Táctica»; con «Planificación» (míster 27-12-2026: «cambiar entreno por planificacion en el indice izquierdo»)",
     navIndice.length > 0 &&
       !navIndice.includes("Calendario") &&
       !navIndice.includes("Pizarra Táctica") &&
       !navIndice.includes("Análisis") &&
       !navIndice.includes("Estadísticas") &&
       !navIndice.includes("Hoy") &&
-      navIndice.includes("Entreno") &&
+      !navIndice.includes("Entreno") &&
+      navIndice.includes("Planificación") &&
       navIndice.includes("Plantilla") &&
       navIndice.includes("Tareas") &&
       navIndice.includes("Partidos"),

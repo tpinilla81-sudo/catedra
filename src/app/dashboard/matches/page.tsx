@@ -30,8 +30,9 @@
 // <BotonesPartido>: «Pizarra» AZUL SIEMPRE (la herramienta táctica in situ
 // con su opción de guardar las pizarras), «Análisis» ROJO→VERDE (verde solo
 // con el partido ANALYZED) y «Estadísticas» ROJO→VERDE a la par.
-// Y EL ÍNDICE: «HOY no se tiene qeu llamar, te dije Entreno» — la entrada
-// del menú lateral pasa a decir «Entreno» (app-shell).
+// Y EL ÍNDICE: la entrada del planificador del menú lateral dice
+// «Planificación» (míster 27-12-2026: «cambiar entreno por planificacion
+// en el indice izquierdo»; app-shell).
 // ============================================================================
 import Link from "next/link";
 import { format } from "date-fns";

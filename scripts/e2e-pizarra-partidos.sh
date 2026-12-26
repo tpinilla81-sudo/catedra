@@ -55,15 +55,15 @@ for i in $(seq 1 30); do
 done
 check "login completado" "$L"
 
-echo "=== 2 · el ÍNDICE: 4 entradas, «Calendario» renombrado a «Entreno», «Pizarra Táctica» fuera ==="
+echo "=== 2 · el ÍNDICE: 4 entradas, «Calendario» renombrado a «Planificación» (antes «Entreno»), «Pizarra Táctica» fuera ==="
 $AB open "$BASE/dashboard/matches" >/dev/null 2>&1
 $AB wait --load networkidle >/dev/null 2>&1
 sleep 1.5
 NAVTXT=$(ev "document.querySelector('nav[aria-label=\"Navegación principal\"]')?.textContent||''")
 echo "  · índice: $NAVTXT"
 check "índice sin «Calendario» ni «Pizarra Táctica»" "$(ev "(()=>{const t=document.querySelector('nav[aria-label=\"Navegación principal\"]')?.textContent||'';return !t.includes('Calendario')&&!t.includes('Pizarra Táctica')&&!t.includes('Análisis')&&!t.includes('Estadísticas')})()")"
-check "índice con Plantilla · Entreno · Tareas · Partidos" "$(ev "(()=>{const t=document.querySelector('nav[aria-label=\"Navegación principal\"]')?.textContent||'';return t.includes('Plantilla')&&t.includes('Entreno')&&t.includes('Tareas')&&t.includes('Partidos')&&!t.includes('Hoy')})()")"
-check "la entrada «Entreno» apunta a /dashboard/calendario (el planificador semanal; «HOY no se tiene qeu llamar, te dije Entreno»)" "$(ev "(()=>{const a=Array.from(document.querySelectorAll('nav[aria-label=\"Navegación principal\"] a')).find(l=>l.textContent.trim()==='Entreno');return !!a&&a.getAttribute('href')==='/dashboard/calendario'})()")"
+check "índice con Plantilla · Planificación · Tareas · Partidos" "$(ev "(()=>{const t=document.querySelector('nav[aria-label=\"Navegación principal\"]')?.textContent||'';return t.includes('Plantilla')&&t.includes('Planificación')&&t.includes('Tareas')&&t.includes('Partidos')&&!t.includes('Hoy')&&!t.includes('Entreno')})()")"
+check "la entrada «Planificación» apunta a /dashboard/calendario (el planificador semanal; míster 27-12-2026: «cambiar entreno por planificacion en el indice izquierdo»)" "$(ev "(()=>{const a=Array.from(document.querySelectorAll('nav[aria-label=\"Navegación principal\"] a')).find(l=>l.textContent.trim()==='Planificación');return !!a&&a.getAttribute('href')==='/dashboard/calendario'})()")"
 
 echo "=== 3 · cada tarjeta con sus 4 botones: pizarra AZUL, previo/partido/estadísticas ROJO/VERDE ==="
 HREF=$(ev "(()=>{const b=document.querySelector('a[data-testid=btn-pizarra-partido]');return b?b.getAttribute('href'):''})()")
