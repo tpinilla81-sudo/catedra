@@ -492,15 +492,14 @@ if (coachSession2) {
     "matches: pestaña «Pizarra» junto a «Partidos», «Análisis» y «Estadísticas»",
     matchesPage.text.includes("/dashboard/matches?tab=pizarra"),
   );
-  check(
-    "matches: el menú lateral ya NO enlaza /dashboard/pizarra (míster: «quitala del indice» → dentro de Partidos)",
-    !matchesPage.text.includes('href="/dashboard/pizarra"'),
-  );
   // El menú lateral concreto (nav aria-label="Navegación principal") — la
   // página contiene el botón legítimo «Calendario» del diálogo de temporada,
-  // así que el check se acota al nav del índice.
+  // así que el check se acota al nav del índice. Y SU nav «Modo libre»
+  // aparte (míster 27-12-2026: accesos libres debajo del índice).
   const navIndice =
     matchesPage.text.split('aria-label="Navegación principal"')[1]?.split("</nav>")[0] ?? "";
+  const navModoLibre =
+    matchesPage.text.split('aria-label="Modo libre"')[1]?.split("</nav>")[0] ?? "";
   check(
     "matches: el menú lateral SIN «Calendario», SIN «Hoy», SIN «Entreno» y SIN «Pizarra Táctica»; con «Planificación» (míster 27-12-2026: «cambiar entreno por planificacion en el indice izquierdo»)",
     navIndice.length > 0 &&
@@ -515,9 +514,20 @@ if (coachSession2) {
       navIndice.includes("Tareas") &&
       navIndice.includes("Partidos"),
   );
+  // MODO LIBRE (míster 27-12-2026): la pizarra y la estadística vuelven al
+  // índice como ACCESOS LIBRES (scope="free") en SU nav «Modo libre» — la
+  // «Navegación principal» de 4 se queda SIN ellas (míster 23-12-2026:
+  // «quitala del indice» / «la has sacado otra vez afuera» → siguen DENTRO de
+  // Partidos como pestañas y botones de cada tarjeta).
   check(
-    "matches: el menú lateral ya NO enlaza /dashboard/estadisticas (la has sacado otra vez afuera → dentro de Partidos)",
-    !matchesPage.text.includes('href="/dashboard/estadisticas"'),
+    "matches: el MODO LIBRE enlaza la pizarra libre (/dashboard/pizarra) y la «Navegación principal» NO (23-12: «quitala del indice» → dentro de Partidos; 27-12: acceso libre debajo)",
+    navModoLibre.includes('href="/dashboard/pizarra"') &&
+      !navIndice.includes("/dashboard/pizarra"),
+  );
+  check(
+    "matches: el MODO LIBRE enlaza la estadística libre (/dashboard/estadisticas) y la «Navegación principal» NO (23-12: «la has sacado otra vez afuera»; 27-12: acceso libre debajo)",
+    navModoLibre.includes('href="/dashboard/estadisticas"') &&
+      !navIndice.includes("/dashboard/estadisticas"),
   );
   check("matches: el enlace canónico a la ingesta sigue intacto", matchesPage.text.includes(`/dashboard/match?g=${testMatch.id}`));
 

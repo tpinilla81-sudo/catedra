@@ -59,6 +59,27 @@
 //     Y «Partidos» se queda en el índice: es el día de partido completo
 //     (cabecera VS + marcador + pizarra + análisis + estadísticas), el que
 //     el míster levantó a botón por partido.
+//   MODO LIBRE (míster 27-12-2026, Autopilot «máximo 1 archivo»: «En el
+//   sidebar… mantén los 4 ítems principales (Plantilla, Planificación,
+//   Tareas, Partidos). Añade debajo un separador fino, la etiqueta "MODO
+//   LIBRE" en tamaño pequeño y 3 accesos secundarios de menor peso visual:
+//   Pizarra táctica (scope="free", sin exigir partido), Análisis (scope=
+//   "free", sin exigir partido), Estadística (scope="free", sin exigir
+//   partido). No los anides bajo Partidos ni uses la píldora activa
+//   principal (solo indicador lateral fino cuando estén activos)»): DEBAJO
+//   del índice de 4 van un separador fino, la etiqueta pequeña MODO LIBRE y
+//   los 3 accesos con MENOS peso visual (13 px semibold, icono de 16, sin
+//   píldora activa — solo una barrita lateral fina de 3 px cuando el acceso
+//   está activo) y SIN anidarlos bajo Partidos, en SU nav «Modo libre»
+//   aparte de la «Navegación principal» de los 4 de siempre (que queda
+//   INTACTA línea a línea). Las tres rutas YA existían por URL y ya son
+//   libres (ninguna exige partido): /dashboard/pizarra monta LA MISMA
+//   PizarraFisica SIN partido marcado, /dashboard/analisis-cualitativo es
+//   la Suite Maestra (el CRONO libre + vídeo local + registro de eventos —
+//   el «DIRECTO & VIDEO» del spec FNF) y /dashboard/estadisticas monta LA
+//   MISMA EstadisticasView global. Esta vuelta solo las DA A VER en el
+//   índice, con los iconos de los botones de partido (Presentation/Radio/
+//   BarChart3) para que se reconozcan al instante.
 // • Desktop (lg+): sidebar fijo verde corteza + contenido fijo en viewport:
 //   SIN scroll de página (cada sección compone su interior).
 // • Móvil: barra superior con logo + wordmark y drawer (Sheet) lateral.
@@ -69,12 +90,15 @@ import { useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import {
+  BarChart3,
   Calendar,
   CalendarDays,
   CheckSquare,
   Landmark,
   LogOut,
   Menu,
+  Presentation,
+  Radio,
   Users,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -125,6 +149,22 @@ const NAV_ITEMS: Array<{
   // viven DENTRO de Partidos (pestañas «Partidos | Análisis | Estadísticas
   // | Pizarra» + botones de cada tarjeta). /dashboard/pizarra sigue viva
   // por URL con la MISMA herramienta.
+];
+
+// MODO LIBRE (míster 27-12-2026) — accesos secundarios DEBAJO del índice
+// principal, con menos peso visual y SIN píldora activa. scope="free": las
+// tres rutas ya son libres (sin exigir partido). Sus claves son las que las
+// páginas ya pasan a AppShell (active), así que el indicador lateral fino
+// se enciende solo cuando el acceso está activo.
+const FREE_TOOLS: Array<{
+  key: AppShellKey;
+  href: string;
+  name: string;
+  icon: typeof Users;
+}> = [
+  { key: "pizarra", href: "/dashboard/pizarra", name: "Pizarra táctica", icon: Presentation },
+  { key: "cualitativo", href: "/dashboard/analisis-cualitativo", name: "Análisis", icon: Radio },
+  { key: "estadisticas", href: "/dashboard/estadisticas", name: "Estadística", icon: BarChart3 },
 ];
 
 function Wordmark({ compact = false }: { compact?: boolean }) {
@@ -205,6 +245,47 @@ function SidebarBody({ active, userName, role, pendingIngest, onNavigate }: {
 
       <div className="flex-1 overflow-y-auto py-2">
         <NavList active={active} pendingIngest={pendingIngest} onNavigate={onNavigate} />
+
+        {/* MODO LIBRE (míster 27-12-2026) — separador fino + etiqueta pequeña
+            + 3 accesos secundarios, debajo de los 4 ítems principales y sin
+            anidarlos bajo Partidos. Peso visual menor y, cuando uno está
+            activo, SOLO el indicador lateral fino (nada de píldora). */}
+        <div className="px-3 mt-3">
+          <div className="h-px bg-white/10" aria-hidden />
+          <p className="px-4 pt-3 pb-1.5 text-[10px] font-black uppercase tracking-[0.28em] text-[#9db29a]">
+            MODO LIBRE
+          </p>
+          <nav aria-label="Modo libre" className="flex flex-col gap-0.5">
+            {FREE_TOOLS.map((item) => {
+              const Icon = item.icon;
+              const isActive = item.key === active;
+              return (
+                <Link
+                  key={item.key}
+                  href={item.href}
+                  onClick={onNavigate}
+                  aria-current={isActive ? "page" : undefined}
+                  title={`${item.name} — libre, sin partido`}
+                  className={`relative flex items-center gap-2.5 min-h-[40px] px-4 rounded-xl text-[13px] font-semibold transition-colors ${
+                    isActive
+                      ? "text-[#f5f2e4]"
+                      : "text-[#a7b8a3] hover:bg-white/5 hover:text-[#f5f2e4]"
+                  }`}
+                >
+                  {isActive && (
+                    <span
+                      className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-full bg-[#a8d878]"
+                      aria-hidden
+                    />
+                  )}
+                  <Icon className="w-4 h-4 shrink-0" aria-hidden />
+                  {item.name}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+
         {role === "PLATFORM_ADMIN" && (
           <div className="px-3 mt-4">
             <Link

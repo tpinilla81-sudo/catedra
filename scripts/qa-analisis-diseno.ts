@@ -573,15 +573,24 @@ ok(panel.includes("onSuiteLiveRowsChanged"), "panel: la libreta se refresca en v
 // «HOY no se tiene qeu llamar, te dije Entreno») y queda en «Planificación»
 // (míster 27-12-2026: «cambiar entreno por planificacion en el indice
 // izquierdo»); «Pizarra Táctica» SALE del menú.
-ok(!shell.includes('label: "Análisis"'), "mock tachado: «Análisis» ya NO está en el menú lateral");
-ok(!shell.includes('label: "Estadísticas"'), "el míster (23-12-2026): «la has sacado otra vez afuera» — «Estadísticas» ya NO está en el menú lateral");
-ok(!shell.includes('label: "Pizarra Táctica"'), "el míster (23-12-2026): «quitala del indice» — «Pizarra Táctica» ya NO está en el menú lateral");
+ok(!shell.includes('label: "Análisis"'), "mock tachado: «Análisis» NO es píldora principal del NAV_ITEMS — el MODO LIBRE lo ofrece debajo como acceso secundario (míster 27-12-2026)");
+ok(!shell.includes('label: "Estadísticas"'), "el míster (23-12-2026): «la has sacado otra vez afuera» — «Estadísticas» NO es píldora principal; el MODO LIBRE la ofrece como acceso secundario «Estadística» (27-12-2026)");
+ok(!shell.includes('label: "Pizarra Táctica"'), "el míster (23-12-2026): «quitala del indice» — «Pizarra Táctica» NO es píldora principal; el MODO LIBRE la ofrece como acceso secundario «Pizarra táctica» (27-12-2026)");
 ok(!shell.includes('/dashboard/estadisticas", label'), "menú lateral: ninguna entrada apunta a /dashboard/estadisticas");
 ok(!shell.includes('/dashboard/analisis-cualitativo", label'), "mock tachado: la entrada al cualitativo fuera del NAV_ITEMS");
 ok(!shell.includes('/dashboard/pizarra", label'), "menú lateral: ninguna entrada apunta a /dashboard/pizarra (la herramienta vive dentro de Partidos)");
 ok(shell.includes('label: "Plantilla & Cap"') && shell.includes('label: "Planificación"') && shell.includes('label: "Tareas"') && shell.includes('label: "Partidos"'), "menú lateral COMPLETO con sus 4 entradas: Plantilla & Cap (nombre EXACTO del módulo 3 de la spec FNF §4), Planificación, Tareas y Partidos");
 ok(!shell.includes('label: "Plantilla"'), "alineación FNF §4: la entrada ya no se llama solo «Plantilla» sino «Plantilla & Cap», como la pestaña «PLANTILLA & CAP» de la Suite");
 ok(shell.includes("ALINEACIÓN FNF"), "el shell documenta el mapa de los 5 módulos FNF (DIRECTO & VIDEO, DATOS, PLANTILLA & CAP, MÓDULO A.B.P., PLANIFICACIÓN/BIBLIOTECA) sin romper el índice cerrado por el mock");
+
+// MODO LIBRE (míster 27-12-2026, «máximo 1 archivo»): separador fino + etiqueta
+// pequeña + 3 accesos secundarios DEBAJO del índice de 4, sin anidarlos bajo
+// Partidos y sin la píldora activa principal.
+ok(shell.includes("MODO LIBRE"), "el índice estrena la etiqueta pequeña «MODO LIBRE» bajo los 4 ítems principales");
+ok(shell.includes('aria-label="Modo libre"'), "los accesos libres viven en SU nav «Modo libre», separada de la «Navegación principal» (sin anidar bajo Partidos)");
+ok(shell.includes('href: "/dashboard/pizarra", name: "Pizarra táctica"') && shell.includes('href: "/dashboard/analisis-cualitativo", name: "Análisis"') && shell.includes('href: "/dashboard/estadisticas", name: "Estadística"'), "los 3 accesos libres con los nombres EXACTOS del míster: Pizarra táctica, Análisis y Estadística (scope=\"free\", sin exigir partido — las tres rutas ya existían y ya eran libres)");
+const modoLibre = shell.split('aria-label="Modo libre"')[1]?.split("</nav>")[0] ?? "";
+ok(modoLibre.includes("w-[3px] h-5") && !modoLibre.includes("bg-[#1f7a3d]") && !modoLibre.includes("min-h-[52px]"), "los activos del Modo libre llevan SOLO el indicador lateral fino de 3 px — ni píldora principal (bg verde) ni su altura de 52 px");
 ok(!shell.includes('label: "Calendario"'), "el míster (23-12-2026): «renombrar en el indice calndario» — la entrada «Calendario» ya NO existe");
 ok(shell.includes('{ key: "today", href: "/dashboard/calendario", label: "Planificación", icon: Calendar }'), "la entrada renombrada dice «Planificación» (míster 27-12-2026: «cambiar entreno por planificacion en el indice izquierdo»; antes «Entreno») y sigue llevando al planificador semanal (/dashboard/calendario, AppShell active=\"today\")");
 ok(!shell.includes('label: "Hoy"') && !shell.includes('label: "Calendario"') && !shell.includes('label: "Entreno"'), "correcciones del míster («HOY no se tiene qeu llamar, te dije Entreno» + «cambiar entreno por planificacion en el indice izquierdo»): la entrada NO se llama «Hoy» ni «Calendario» ni «Entreno»");
