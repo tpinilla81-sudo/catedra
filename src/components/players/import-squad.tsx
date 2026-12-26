@@ -5,7 +5,7 @@
 // ----------------------------------------------------------------------------
 // • Zona de arrastre táctil: soltar o tocar para elegir (.csv, .xlsx, .xls).
 // • Plantilla CSV descargable para que el míster sepa el formato en 2 segundos.
-// • "⚡ Procesar" llama a importSquadFile (Server Action) y muestra el
+// • "Procesar" llama a importSquadFile (Server Action) y muestra el
 //   resultado al instante: creados / actualizados / errores por fila.
 // ============================================================================
 
@@ -177,7 +177,7 @@ export function ImportSquadDialog() {
                 <Loader2 className="w-5 h-5 animate-spin" aria-hidden /> Procesando…
               </>
             ) : (
-              "⚡ Procesar"
+              "Procesar"
             )}
           </Button>
         </div>

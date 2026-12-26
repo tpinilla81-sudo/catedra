@@ -617,13 +617,13 @@ ok(
 
 // ---- herramientas de dibujo (las 7 del mock) ----
 const herramientas: [string, string][] = [
-  ["suite-live-tool-none", "🖱️ Ver"],
-  ["suite-live-tool-move", "✋ Mover / Girar"],
-  ["suite-live-tool-pass", "➔ Flecha"],
-  ["suite-live-tool-run", "⚡ Carrera"],
-  ["suite-live-tool-zone", "⭕ Zona"],
-  ["suite-live-tool-line", "📏 Línea"],
-  ["suite-live-tool-text", "🏷️ Texto"],
+  ["suite-live-tool-none", "Ver"],
+  ["suite-live-tool-move", "Mover / Girar"],
+  ["suite-live-tool-pass", "Flecha"],
+  ["suite-live-tool-run", "Carrera"],
+  ["suite-live-tool-zone", "Zona"],
+  ["suite-live-tool-line", "Línea"],
+  ["suite-live-tool-text", "Texto"],
 ];
 for (const [tid, label] of herramientas) {
   ok(PANEL.includes(`data-testid="${tid}"`), `panel: herramienta ${tid} («${label}»)`);
@@ -678,7 +678,7 @@ ok(
 ok(PANEL.includes('data-testid="suite-live-text"'), "panel: input de escritura libre");
 ok(PANEL.includes('data-testid="suite-live-start"') && PANEL.includes("▶ Inicio"), "panel: botón Inicio del intervalo");
 ok(PANEL.includes('data-testid="suite-live-finish"') && PANEL.includes("Fin"), "panel: botón Fin del intervalo");
-ok(PANEL.includes('data-testid="suite-live-instant"') && PANEL.includes("Registrar ➔"), "panel: registro instantáneo 1-toque");
+ok(PANEL.includes('data-testid="suite-live-instant"') && PANEL.includes("Registrar"), "panel: registro instantáneo 1-toque");
 ok(PANEL.includes('data-testid="suite-live-start-chip"') && PANEL.includes("Inicio marcado"), "panel: chip «Inicio marcado: mm:ss»");
 ok(PANEL.includes("durationSec"), "panel: la duración del intervalo viaja al tablón");
 ok(PANEL.includes("formatSecondsShort(startSec)"), "panel: rango sellado en mm:ss (formato de la Suite)");
@@ -719,10 +719,10 @@ ok(PANEL.includes("onPickLocalVideo"), "panel: el picker es el del tablero (un s
 ok(PANEL.includes('data-testid="suite-live-history"'), "panel: libreta con testid");
 ok(PANEL.includes("suite-live-empty"), "panel: estado vacío de la libreta");
 ok(PANEL.includes("suite-live-row-"), "panel: filas de libreta parametrizadas");
-ok(PANEL.includes("🎨") && PANEL.includes("restoreEventAnnotations"), "panel: restaurar dibujos 🎨 del evento");
+ok(PANEL.includes("Palette") && PANEL.includes("restoreEventAnnotations"), "panel: restaurar dibujos 🎨 del evento");
 ok(PANEL.includes("▶ Clip") && PANEL.includes("playClip"), "panel: clip −3s/+2s del instante");
 ok(PANEL.includes("Math.max(0, offset - 3)") && PANEL.includes("offset + 2"), "panel: ventana del clip −3s/+2s (igual que el Dinámico)");
-ok(PANEL.includes("🗑️") && PANEL.includes("handleDeleteRow"), "panel: borrar fila de la libreta");
+ok(PANEL.includes("Trash2") && PANEL.includes("handleDeleteRow"), "panel: borrar fila de la libreta");
 ok(
   leer("src/lib/suite-live.ts").includes("slice(0, SUITE_LIVE_MAX_ROWS)") &&
     leer("src/lib/suite-live.ts").includes("SUITE_LIVE_MAX_ROWS = 60"),

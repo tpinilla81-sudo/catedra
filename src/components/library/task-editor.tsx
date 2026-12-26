@@ -1504,7 +1504,7 @@ export function TaskEditor({
                     Ubicación asignada
                   </span>
                   <p className="text-xs font-black text-[#1c2b36]">
-                    {currentTipoMeta.emoji} {currentTipoMeta.name}
+                    {currentTipoMeta.name}
                     {selectedSubTarea ? ` · ${selectedSubTarea.name}` : ""}
                   </p>
                 </div>
@@ -1524,7 +1524,7 @@ export function TaskEditor({
                     >
                       {TASK_TIPOS.map((tipo) => (
                         <option key={tipo.id} value={tipo.id}>
-                          {tipo.emoji} {tipo.name}
+                          {tipo.name}
                         </option>
                       ))}
                     </select>

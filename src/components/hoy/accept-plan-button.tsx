@@ -55,7 +55,7 @@ export function AcceptPlanButton({
       className="w-full h-20 text-2xl font-black rounded-3xl bg-brand-600 hover:bg-brand text-white shadow-lg shadow-brand-600/25 min-h-[44px]"
     >
       <CheckCheck className="w-7 h-7 mr-3" aria-hidden />
-      {done ? "Plan aceptado" : pending ? "Aceptando…" : "✅ Aceptar Plan"}
+      {done ? "Plan aceptado" : pending ? "Aceptando…" : "Aceptar Plan"}
     </Button>
   );
 }

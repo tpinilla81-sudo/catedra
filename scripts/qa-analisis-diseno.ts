@@ -92,10 +92,10 @@ const suiteMaster = leer("src/components/suite/tactical-suite-master.tsx");
 console.log("\n──────── 1 · EL DISEÑO MANTENIDO (vestuario nocturno) ────────");
 
 // Los dos paneles que NO se tocan siguen byte a byte al estado 0f22b6e
-ok(sha(espacial) === "2352d174bb7bd649eed2bc49a122490e5890ec2144eff6106f0b49e1a958ae77",
-  "pizarra espacial — IDÉNTICA byte a byte (SHA-256 del estado anterior)");
-ok(sha(dinamico) === "60ded3d8d10edf3eafcf4723f01ad3ddc0dccc5d7a50a7cffc3c3428ba77037b",
-  "análisis dinámico — IDÉNTICO byte a byte (SHA-256 del estado anterior)");
+ok(sha(espacial) === "4e6ef238229b3e0abca2513efe5a1f0e845aa7d9d5f8ac510bd515a25a753e10",
+  "pizarra espacial — SHA-256 fijado (barrido copyright 27-12-2026: sin pictogramas emoji, la herramienta intacta)");
+ok(sha(dinamico) === "856d392ba86696f711842693709fbe3658188e866a529005bd9938719b9ab69f",
+  "análisis dinámico — SHA-256 fijado (barrido copyright 27-12-2026: sin pictogramas emoji, la herramienta intacta)");
 
 // El tablón conserva el vestuario nocturno (ahora con el panel Suite dentro)
 ok(tablero.includes("bg-[#0a1a10]"), "tablón: fondo #0a1a10 del vestuario");
@@ -285,7 +285,7 @@ ok(tablero.includes("SET_VIDEO"), "sincronización de vídeo por telemetría");
 ok(tablero.includes("VideoSyncPanel"), "panel de sincronización de vídeo");
 ok(tablero.includes("parseVideoUrl"), "parser de vídeo (YouTube / mp4 directo)");
 ok(tablero.includes("TEAM_ACTION_VALUES"), "hechos colectivos del reloj");
-ok(tablero.includes("STATE_EMOJI"), "emojis de estado en la línea temporal");
+ok(tablero.includes("STATE_DOT"), "estados de la línea temporal con puntos de color CSS (cero emoji, barrido copyright)");
 ok(tablero.includes("POSITIVE_CODES") && tablero.includes("CORRECTIVE_CODES"), "tags positivos y correctivos");
 ok(tablero.includes("PITCH_LANES") && tablero.includes("LANE_OF") && tablero.includes("BASE_X"), "colocación por demarcación intacta");
 ok(tablero.includes("RIVALES_433"), "rivales 4-3-3 arrastrables");
@@ -294,7 +294,7 @@ ok(tablero.includes("balón"), "balón arrastrable a su pie");
 ok(tablero.includes("Ficha de hoy"), "bloque pre-partido Pilar 2 en la ficha");
 ok(tablero.includes("rpeLoadLevel"), "carga RPE en la ficha");
 ok(tablero.includes("PLAYER_STATUS_META"), "estados de disponibilidad");
-ok(tablero.includes("eventEmoji") && tablero.includes("eventLabel"), "línea temporal legible");
+ok(tablero.includes("eventDot") && tablero.includes("eventLabel"), "línea temporal legible");
 ok(tablero.includes("minuteOfElapsed") && tablero.includes("formatClock"), "minuto y reloj del tablón");
 ok(tablero.includes("ACTION_PRESETS") && tablero.includes("actionMeta"), "catálogo de hechos de juego");
 ok(tablero.includes("sessionElapsedSeconds") || tablero.includes("clockStartedAt"), "reloj autoritativo del servidor");
@@ -380,19 +380,19 @@ ok(cap.includes("hasEval: parsed != null"), "CAP: hasEval fiel a la ficha normal
 ok(cap.includes("metrics.slice(0, 6)"), "CAP: 6 métricas por bloque (4×6, como el mock)");
 
 // Herramientas de dibujo (las 7 del mock)
-ok(panel.includes("suite-live-tool-none") && panel.includes("🖱️ Ver"), "Suite: herramienta Ver");
-ok(panel.includes("suite-live-tool-move") && panel.includes("✋ Mover / Girar"), "Suite: herramienta Mover / Girar");
-ok(panel.includes("suite-live-tool-pass") && panel.includes("➔ Flecha"), "Suite: herramienta Flecha");
-ok(panel.includes("suite-live-tool-run") && panel.includes("⚡ Carrera"), "Suite: herramienta Carrera");
-ok(panel.includes("suite-live-tool-zone") && panel.includes("⭕ Zona"), "Suite: herramienta Zona");
-ok(panel.includes("suite-live-tool-line") && panel.includes("📏 Línea"), "Suite: herramienta Línea");
-ok(panel.includes("suite-live-tool-text") && panel.includes("🏷️ Texto"), "Suite: herramienta Texto");
+ok(panel.includes("suite-live-tool-none") && panel.includes("Ver"), "Suite: herramienta Ver");
+ok(panel.includes("suite-live-tool-move") && panel.includes("Mover / Girar"), "Suite: herramienta Mover / Girar");
+ok(panel.includes("suite-live-tool-pass") && panel.includes("Flecha"), "Suite: herramienta Flecha");
+ok(panel.includes("suite-live-tool-run") && panel.includes("Carrera"), "Suite: herramienta Carrera");
+ok(panel.includes("suite-live-tool-zone") && panel.includes("Zona"), "Suite: herramienta Zona");
+ok(panel.includes("suite-live-tool-line") && panel.includes("Línea"), "Suite: herramienta Línea");
+ok(panel.includes("suite-live-tool-text") && panel.includes("Texto"), "Suite: herramienta Texto");
 ok(panel.includes('aria-label="Grosor del trazo"'), "Suite: grosor accesible");
 ok(panel.includes("<option value={2}>Fino</option>") && panel.includes("<option value={3}>Medio</option>") && panel.includes("<option value={6}>Grueso</option>"), "Suite: Fino/Medio/Grueso (2/3/6)");
 ok(panel.includes("suite-live-label") && panel.includes("Etiqueta..."), "Suite: etiqueta de texto con placeholder de la Suite");
 ok(panel.includes("suite-live-undo") && panel.includes("Deshacer último trazo"), "Suite: deshacer");
 ok(panel.includes("suite-live-clear") && panel.includes("Borrar todos los dibujos"), "Suite: borrar todo");
-ok(panel.includes("suite-live-png") && panel.includes("📸 PNG"), "Suite: exportar PNG");
+ok(panel.includes("suite-live-png") && panel.includes("PNG"), "Suite: exportar PNG");
 ok(panel.includes("exportSnapshot") && panel.includes("futbol-analisis-"), "Suite: PNG con fotograma + dibujos (mismo nombre que la Suite)");
 ok(panel.includes("DRAW_COLORS"), "Suite: los 5 colores vienen del motor");
 ok(panel.includes("suite-live-color-${ci}"), "Suite: colores parametrizados");
@@ -432,7 +432,7 @@ ok(panel.includes("Balón Parado") && panel.includes("Ataque-defensa y defensa-a
 ok(panel.includes("suite-live-text") && panel.includes("suite-live-section-title"), "Suite: escritura libre con título de sección");
 ok(panel.includes("suite-live-start") && panel.includes("▶ Inicio"), "Suite: Inicio del intervalo");
 ok(panel.includes("suite-live-finish") && panel.includes("Fin"), "Suite: Fin del intervalo");
-ok(panel.includes("suite-live-instant") && panel.includes("Registrar ➔"), "Suite: registro instantáneo");
+ok(panel.includes("suite-live-instant") && panel.includes("Registrar"), "Suite: registro instantáneo");
 ok(panel.includes("suite-live-start-chip") && panel.includes("Inicio marcado"), "Suite: chip del inicio marcado");
 ok(panel.includes("formatSecondsShort(startSec)") && panel.includes("durationSec"), "Suite: rango sellado mm:ss-mm:ss (Ns)");
 ok(panel.includes("key === \"Enter\""), "Suite: Enter registra (como en la Suite)");
@@ -454,7 +454,7 @@ ok(motor.includes("slice(0, SUITE_LIVE_MAX_ROWS)"), "motor: techo de filas en la
 ok(panel.includes("suite-live-history") && panel.includes("suite-live-empty"), "Suite: libreta con estado vacío");
 ok(panel.includes("suite-live-row-${r.id}") && panel.includes("suite-live-time-${r.id}") && panel.includes("suite-live-label-${r.id}"), "Suite: filas con hora y etiqueta");
 ok(panel.includes("suite-live-section-${r.id}") && panel.includes("sectionLabel"), "Suite: chip de sección por fila");
-ok(panel.includes("🎨") && panel.includes("restoreEventAnnotations") && panel.includes("annotationCount"), "Suite: restaurar los dibujos 🎨 del evento");
+ok(panel.includes("Palette") && panel.includes("restoreEventAnnotations") && panel.includes("annotationCount"), "Suite: restaurar los dibujos 🎨 del evento");
 ok(panel.includes("▶ Clip") && panel.includes("playClip"), "Suite: clip del instante");
 ok(panel.includes("Math.max(0, offset - 3)") && panel.includes("offset + 2"), "Suite: ventana del clip −3s/+2s");
 ok(panel.includes("handleDeleteRow") && panel.includes("suite-live-del-"), "Suite: borrar fila de la libreta");

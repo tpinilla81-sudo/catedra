@@ -31,10 +31,10 @@ import {
 } from "@/lib/suite-live";
 
 const SECCIONES: { id: SuiteSectionId; label: string; emoji: string }[] = [
-  { id: "OFENSIVA", label: "Ofensiva", emoji: "⚽" },
-  { id: "DEFENSIVA", label: "Defensiva", emoji: "🛡️" },
-  { id: "ABP", label: "A.B.P.", emoji: "🚩" },
-  { id: "TRANSICIONES", label: "Transiciones", emoji: "🔄" },
+  { id: "OFENSIVA", label: "Ofensiva", emoji: "" },
+  { id: "DEFENSIVA", label: "Defensiva", emoji: "" },
+  { id: "ABP", label: "A.B.P.", emoji: "" },
+  { id: "TRANSICIONES", label: "Transiciones", emoji: "" },
 ];
 
 const STATE_METAS = {
@@ -87,7 +87,7 @@ export function AnalisisEstadisticas({
       const prev = counts.get(key);
       counts.set(key, {
         label: meta?.label ?? e.value,
-        emoji: meta?.emoji ?? "📌",
+        emoji: meta?.emoji ?? "",
         n: (prev?.n ?? 0) + 1,
       });
     }

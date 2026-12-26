@@ -125,7 +125,7 @@ export function TaskDetailSheet({
                 </span>
                 {tipoMeta && (
                   <span className="rounded-lg border border-[#dcd6be] bg-white px-2 py-0.5 text-[10px] font-bold text-[#2a4630]">
-                    {tipoMeta.emoji} {tipoMeta.name}
+                    {tipoMeta.name}
                   </span>
                 )}
               </div>

@@ -23,7 +23,7 @@
 // ============================================================================
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, MonitorPlay, Palette, Trash2 } from "lucide-react";
 import { formatClock, type MatchSessionDTO } from "@/lib/pilar3";
 import { parseVideoUrl } from "@/lib/video-url";
 import { SuiteAbpModule, SuiteCapModule } from "@/components/match/suite-modules";
@@ -88,7 +88,7 @@ const SUITE_LIVE_SECTIONS: {
     id: "OFENSIVA",
     label: "Ofensiva",
     hint: "Construcción & Ataque",
-    emoji: "⚽",
+    emoji: "",
     active: "bg-brand-600 text-cream border-brand-600 shadow-lg",
     chip: "bg-brand-600/15 text-brand-400 border-brand-600/40",
   },
@@ -96,7 +96,7 @@ const SUITE_LIVE_SECTIONS: {
     id: "DEFENSIVA",
     label: "Defensiva",
     hint: "Pressing & Bloque",
-    emoji: "🛡️",
+    emoji: "",
     active: "bg-[#c62f32] text-cream border-[#c62f32] shadow-lg",
     chip: "bg-[#c62f32]/15 text-[#f3b0b0] border-[#c62f32]/40",
   },
@@ -104,7 +104,7 @@ const SUITE_LIVE_SECTIONS: {
     id: "ABP",
     label: "A.B.P.",
     hint: "Balón Parado",
-    emoji: "🚩",
+    emoji: "",
     active: "bg-[#e3a93c] text-[#0a1a10] border-[#e3a93c] shadow-lg",
     chip: "bg-[#e3a93c]/15 text-[#e3a93c] border-[#e3a93c]/40",
   },
@@ -112,7 +112,7 @@ const SUITE_LIVE_SECTIONS: {
     id: "TRANSICIONES",
     label: "Transiciones",
     hint: "Ataque-defensa y defensa-ataque",
-    emoji: "🔄",
+    emoji: "",
     active: "bg-[#8b5cf6] text-cream border-[#8b5cf6] shadow-lg",
     chip: "bg-[#8b5cf6]/15 text-[#c4b5fd] border-[#8b5cf6]/40",
   },
@@ -915,9 +915,7 @@ export function SuiteMasterPanel({
                 className="flex aspect-video w-full flex-col items-center justify-center gap-1.5 p-4 text-center text-[#8aa28d]"
                 data-testid="suite-live-video-empty"
               >
-                <span className="text-xl" aria-hidden>
-                  📺
-                </span>
+                <MonitorPlay className="h-5 w-5" aria-hidden />
                 <p className="text-[11px]">
                   Carga el MP4 de la grabación para dibujar sobre el vídeo.
                 </p>
@@ -933,7 +931,7 @@ export function SuiteMasterPanel({
                   data-testid="suite-live-video-pick"
                   className="mt-1 rounded-lg border border-brand-600/60 bg-brand-600/10 px-3 py-1.5 text-[11px] font-bold text-brand-400 transition-colors hover:bg-brand-600/20"
                 >
-                  📂 MP4 local
+                  MP4 local
                 </button>
               </div>
             )}
@@ -957,7 +955,7 @@ export function SuiteMasterPanel({
                       : "bg-[#1c3a26]/60 text-[#a9bca9] hover:bg-[#1c3a26]"
                   }`}
                 >
-                  🖱️ Ver
+                  Ver
                 </button>
                 <button
                   type="button"
@@ -970,7 +968,7 @@ export function SuiteMasterPanel({
                       : "bg-[#1c3a26]/60 text-[#a9bca9] hover:bg-[#1c3a26]"
                   }`}
                 >
-                  ✋ Mover / Girar
+                  Mover / Girar
                 </button>
                 <button
                   type="button"
@@ -983,7 +981,7 @@ export function SuiteMasterPanel({
                       : "bg-[#1c3a26]/60 text-[#a9bca9] hover:bg-[#1c3a26]"
                   }`}
                 >
-                  ➔ Flecha
+                  Flecha
                 </button>
                 <button
                   type="button"
@@ -996,7 +994,7 @@ export function SuiteMasterPanel({
                       : "bg-[#1c3a26]/60 text-[#a9bca9] hover:bg-[#1c3a26]"
                   }`}
                 >
-                  ⚡ Carrera
+                  Carrera
                 </button>
                 <button
                   type="button"
@@ -1009,7 +1007,7 @@ export function SuiteMasterPanel({
                       : "bg-[#1c3a26]/60 text-[#a9bca9] hover:bg-[#1c3a26]"
                   }`}
                 >
-                  ⭕ Zona
+                  Zona
                 </button>
                 <button
                   type="button"
@@ -1022,7 +1020,7 @@ export function SuiteMasterPanel({
                       : "bg-[#1c3a26]/60 text-[#a9bca9] hover:bg-[#1c3a26]"
                   }`}
                 >
-                  📏 Línea
+                  Línea
                 </button>
                 <button
                   type="button"
@@ -1035,7 +1033,7 @@ export function SuiteMasterPanel({
                       : "bg-[#1c3a26]/60 text-[#a9bca9] hover:bg-[#1c3a26]"
                   }`}
                 >
-                  🏷️ Texto
+                  Texto
                 </button>
               </div>
 
@@ -1101,7 +1099,7 @@ export function SuiteMasterPanel({
                     data-testid="suite-live-clear"
                     className="rounded-md border border-[#2a4a34] bg-[#1c3a26]/60 px-1.5 py-0.5 text-[10px] font-bold text-[#dfe9d8] disabled:opacity-35"
                   >
-                    🗑️
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden />
                   </button>
                   <button
                     type="button"
@@ -1111,7 +1109,7 @@ export function SuiteMasterPanel({
                     data-testid="suite-live-png"
                     className="rounded-md bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-cream hover:bg-brand-500"
                   >
-                    📸 PNG
+                    PNG
                   </button>
                 </div>
               </div>
@@ -1124,7 +1122,7 @@ export function SuiteMasterPanel({
                 className="truncate font-mono text-[10px] text-brand-400"
                 data-testid="suite-live-video-name"
               >
-                🎞️ {localVideo ? localVideo.name : "MP4 de la sesión"} · {speed}x
+                {localVideo ? localVideo.name : "MP4 de la sesión"} · {speed}x
               </p>
               <button
                 type="button"
@@ -1190,7 +1188,7 @@ export function SuiteMasterPanel({
                             className="shrink-0 rounded bg-[#e3a93c]/15 px-1.5 py-0.5 text-[9px] font-black text-[#e3a93c]"
                             data-testid={`suite-live-art-${r.id}`}
                           >
-                            🎨 {r.annotationCount}
+                            <Palette className="h-3 w-3" aria-hidden /> {r.annotationCount}
                           </button>
                         )}
                       </div>
@@ -1214,7 +1212,7 @@ export function SuiteMasterPanel({
                           className="rounded border border-[#2a4a34] bg-[#0a1a10] px-2 py-0.5 text-[10px] font-bold text-[#f3b0b0] hover:bg-[#1c3a26]"
                           data-testid={`suite-live-del-${r.id}`}
                         >
-                          🗑️
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden />
                         </button>
                       </div>
                     </li>
@@ -1246,7 +1244,7 @@ export function SuiteMasterPanel({
                   aria-label={`Sección ${s.label}`}
                 >
                   <span>
-                    <span aria-hidden>{s.emoji}</span> {s.label}
+                    {s.label}
                   </span>
                   <span className="text-[8px] font-normal opacity-80">{s.hint}</span>
                 </button>
@@ -1334,7 +1332,7 @@ export function SuiteMasterPanel({
                 }`}
                 data-testid="suite-live-instant"
               >
-                Registrar ➔
+                Registrar
               </button>
             </div>
 

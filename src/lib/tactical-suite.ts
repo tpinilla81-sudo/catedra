@@ -30,7 +30,7 @@ export const SUITE_SECTIONS: {
     id: "OFENSIVA",
     label: "Ofensiva",
     hint: "Construcción & Ataque",
-    emoji: "⚽",
+    emoji: "",
     active: "bg-brand-600 text-cream border-brand-600 shadow-lg",
     chip: "bg-brand-600/10 text-brand-700 border-brand-600/30",
   },
@@ -38,7 +38,7 @@ export const SUITE_SECTIONS: {
     id: "DEFENSIVA",
     label: "Defensiva",
     hint: "Pressing & Bloque",
-    emoji: "🛡️",
+    emoji: "",
     active: "bg-[#c62f32] text-cream border-[#c62f32] shadow-lg",
     chip: "bg-[#c62f32]/10 text-[#8f1f22] border-[#c62f32]/30",
   },
@@ -46,7 +46,7 @@ export const SUITE_SECTIONS: {
     id: "ABP",
     label: "A.B.P.",
     hint: "Balón Parado",
-    emoji: "🚩",
+    emoji: "",
     active: "bg-[#e3a93c] text-[#3a2a05] border-[#e3a93c] shadow-lg",
     chip: "bg-[#e3a93c]/15 text-[#7a5a10] border-[#e3a93c]/40",
   },
@@ -54,7 +54,7 @@ export const SUITE_SECTIONS: {
     id: "INTEGRADAS",
     label: "Integradas",
     hint: "Globales / Situacionales",
-    emoji: "🔥",
+    emoji: "",
     active: "bg-[#c2410c] text-cream border-[#c2410c] shadow-lg",
     chip: "bg-[#c2410c]/10 text-[#8a2e08] border-[#c2410c]/30",
   },
@@ -163,7 +163,7 @@ export const SUITE_TAXONOMY: SuiteTaxonomyCategory[] = [
   {
     id: "fisicas",
     title: "1. Tareas Físicas (Fuerza, Resistencia, Velocidad, Flexibilidad, Coordinación)",
-    emoji: "⚡",
+    emoji: "",
     cells: [
       { head: "Fuerza", detail: "General, máxima, explosiva, resistencia a la fuerza" },
       { head: "Resistencia", detail: "Aeróbica, anaeróbica, intermitente" },
@@ -174,7 +174,7 @@ export const SUITE_TAXONOMY: SuiteTaxonomyCategory[] = [
   {
     id: "tecnicas",
     title: "2. Tareas Técnicas (Pase, Control, Conducción, Regate, Tiro, Juego aéreo, Entrada, Portero)",
-    emoji: "⚽",
+    emoji: "",
     cells: [
       { head: "Pase", detail: "Corto, medio, largo, interior, exterior" },
       { head: "Control", detail: "Orientado, aéreo, superficies" },
@@ -187,7 +187,7 @@ export const SUITE_TAXONOMY: SuiteTaxonomyCategory[] = [
   {
     id: "tacticas",
     title: "3. Tareas Tácticas (Ofensiva, Defensiva, Transiciones, Estrategia)",
-    emoji: "🛡️",
+    emoji: "",
     cells: [
       { head: "Táctica Individual/Colectiva Ofensiva y Defensiva", detail: "" },
       { head: "Transiciones & Estrategia (A.B.P.)", detail: "" },
@@ -196,7 +196,7 @@ export const SUITE_TAXONOMY: SuiteTaxonomyCategory[] = [
   {
     id: "integradas",
     title: "5. Tareas Integradas o Globales (Juegos de posición, Juegos de conservación, Rondos, Reducidos, Partidos condicionados, Situaciones reales)",
-    emoji: "🔥",
+    emoji: "",
     cells: [
       { head: "Juegos de Posición", detail: "Ocupación racional de espacios" },
       { head: "Juegos de Conservación", detail: "Mantenimiento de la posesión ante oposición" },

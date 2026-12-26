@@ -16,6 +16,7 @@
 // ============================================================================
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MonitorPlay } from "lucide-react";
 import {
   SPATIAL_OUTCOMES,
   SPATIAL_CATEGORIES,
@@ -317,7 +318,7 @@ export function SpatialEventWhiteboard({
     async (text: string) => {
       const parse = parseVoiceEvent(text);
       if (parse.status === "none") {
-        setVoiceMsg(`🤔 «${text.trim()}» — no lo entendí. Ej.: «recuperamos banda derecha».`);
+        setVoiceMsg(`«${text.trim()}» — no lo entendí. Ej.: «recuperamos banda derecha».`);
         return;
       }
       if (parse.status === "partial") {
@@ -326,7 +327,7 @@ export function SpatialEventWhiteboard({
         return;
       }
       setPendingVoice(null);
-      setVoiceMsg(`✅ ${VOICE_OUTCOME_LABEL[parse.outcome]} · ${parse.zones.join(" → ")}`);
+      setVoiceMsg(`${VOICE_OUTCOME_LABEL[parse.outcome]} · ${parse.zones.join(" → ")}`);
       const videoSeconds = getVideoTime();
       await saveVector({
         startX: parse.origin.x,
@@ -378,9 +379,9 @@ export function SpatialEventWhiteboard({
       };
       rec.onerror = (e) => {
         if (e.error === "not-allowed") {
-          setVoiceMsg("🎙️ Permiso de micrófono denegado — actívalo en el navegador.");
+          setVoiceMsg("Permiso de micrófono denegado — actívalo en el navegador.");
         } else if (e.error && e.error !== "no-speech" && e.error !== "aborted") {
-          setVoiceMsg(`🎙️ Error de voz: ${e.error}`);
+          setVoiceMsg(`Error de voz: ${e.error}`);
         }
       };
       rec.onend = () => {
@@ -403,7 +404,7 @@ export function SpatialEventWhiteboard({
       setPendingVoice(null);
       rec.start();
     } catch {
-      setVoiceMsg("🎙️ Tu navegador no permite voz en este momento.");
+      setVoiceMsg("Tu navegador no permite voz en este momento.");
     }
   }, [handleFinalTranscript]);
 
@@ -412,7 +413,7 @@ export function SpatialEventWhiteboard({
     const outcome = pendingVoice.outcome;
     const { origin, end } = completePartial(outcome, zone);
     setPendingVoice(null);
-    setVoiceMsg(`✅ ${VOICE_OUTCOME_LABEL[outcome]} · ${zone.label}`);
+    setVoiceMsg(`${VOICE_OUTCOME_LABEL[outcome]} · ${zone.label}`);
     const videoSeconds = getVideoTime();
     await saveVector({
       startX: origin.x,
@@ -478,7 +479,7 @@ export function SpatialEventWhiteboard({
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h4 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-[#a9bca9]">
-          <span aria-hidden>⚽</span> Pizarra espacial · causa → efecto
+          Pizarra espacial · causa → efecto
           {events.length > 0 && (
             <span className="rounded-full border border-[#2a4a34] px-2 py-0.5 text-[10px] font-bold text-[#dfe9d8]">
               {events.length}
@@ -492,7 +493,7 @@ export function SpatialEventWhiteboard({
               data-testid="local-video-name"
               title={localVideo.name}
             >
-              📁 {localVideo.name}
+              {localVideo.name}
             </span>
           )}
           {effectiveVideo ? (
@@ -510,7 +511,7 @@ export function SpatialEventWhiteboard({
             aria-label="Cargar vídeo MP4 desde el ordenador"
             data-testid="btn-local-video-board"
           >
-            📂 MP4 del ordenador
+            MP4 del ordenador
           </button>
         </span>
       </div>
@@ -531,11 +532,11 @@ export function SpatialEventWhiteboard({
               }`}
               data-testid="voice-toggle"
             >
-              {listening ? "⏹️ Parar voz" : "🎙️ Hablar"}
+              {listening ? "Parar voz" : "Hablar"}
             </button>
           ) : (
             <span className="text-[11px] text-[#6d8070]">
-              🎙️ Voz no disponible en este navegador — usa Chrome o Safari actualizado.
+              Voz no disponible en este navegador — usa Chrome o Safari actualizado.
             </span>
           )}
           {listening && (
@@ -620,7 +621,7 @@ export function SpatialEventWhiteboard({
               </div>
             ) : (
               <div className="flex h-full flex-col items-center justify-center gap-2.5 px-6 text-center text-xs text-[#6d8070]">
-                <span className="text-2xl" aria-hidden>📺</span>
+                <MonitorPlay className="h-6 w-6" aria-hidden />
                 <p>
                   Ningún vídeo cargado — pizarra pura: los vectores se sellan con
                   el reloj del partido.
@@ -631,7 +632,7 @@ export function SpatialEventWhiteboard({
                   aria-label="Cargar vídeo MP4 desde el ordenador"
                   data-testid="btn-local-video-empty"
                 >
-                  📂 Cargar MP4 desde Ordenador
+                  Cargar MP4 desde Ordenador
                 </button>
               </div>
             )}

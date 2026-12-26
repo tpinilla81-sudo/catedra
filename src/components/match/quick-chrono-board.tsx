@@ -17,6 +17,7 @@
 // nada del slate del mock.
 // ============================================================================
 
+import { MonitorPlay } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { formatClock, type MatchSessionDTO } from "@/lib/pilar3";
 import { parseVideoUrl } from "@/lib/video-url";
@@ -53,7 +54,7 @@ const QUICK_SECTIONS: {
     id: "OFENSIVA",
     label: "Ofensiva",
     hint: "Construcción & Ataque",
-    emoji: "⚽",
+    emoji: "",
     active: "bg-brand-600 text-cream border-brand-600 shadow-lg",
     dot: "bg-brand-400",
   },
@@ -61,7 +62,7 @@ const QUICK_SECTIONS: {
     id: "DEFENSIVA",
     label: "Defensiva",
     hint: "Pressing & Bloque",
-    emoji: "🛡️",
+    emoji: "",
     active: "bg-[#c62f32] text-cream border-[#c62f32] shadow-lg",
     dot: "bg-[#e05252]",
   },
@@ -69,7 +70,7 @@ const QUICK_SECTIONS: {
     id: "ABP",
     label: "A.B.P.",
     hint: "Balón Parado",
-    emoji: "🚩",
+    emoji: "",
     active: "bg-[#e3a93c] text-[#0a1a10] border-[#e3a93c] shadow-lg",
     dot: "bg-[#e3a93c]",
   },
@@ -77,7 +78,7 @@ const QUICK_SECTIONS: {
     id: "TRANSICION",
     label: "Transición",
     hint: "Ataque / Defensa",
-    emoji: "⚡",
+    emoji: "",
     active: "bg-[#8b5cf6] text-cream border-[#8b5cf6] shadow-lg",
     dot: "bg-[#a78bfa]",
   },
@@ -229,9 +230,7 @@ export function QuickChronoBoard({
                 className="flex aspect-video w-full flex-col items-center justify-center gap-1 p-4 text-center text-[#8aa28d]"
                 data-testid="quick-video-empty"
               >
-                <span className="text-xl" aria-hidden>
-                  📺
-                </span>
+                <MonitorPlay className="h-5 w-5" aria-hidden />
                 <p className="text-[11px]">
                   Sincroniza con un MP4 o usa solo el cronómetro de partido.
                 </p>
@@ -245,14 +244,14 @@ export function QuickChronoBoard({
             aria-label="Cargar vídeo MP4 desde el ordenador"
             data-testid="btn-local-video-quick"
           >
-            📂 {localVideo ? "Cambiar MP4" : "MP4 local"}
+            {localVideo ? "Cambiar MP4" : "MP4 local"}
           </button>
           {localVideo && (
             <span
               className="max-w-[220px] truncate rounded-lg border border-[#2a4a34] bg-[#0a1a10] px-2 py-1 font-mono text-[10px] text-brand-400"
               data-testid="quick-video-name"
             >
-              📁 {localVideo.name}
+              {localVideo.name}
             </span>
           )}
 
@@ -371,7 +370,7 @@ export function QuickChronoBoard({
                     {eventItem}
                   </span>
                   <span className="shrink-0 rounded border border-[#1c3a26] bg-[#0a1a10] px-2 py-0.5 font-mono text-[10px] text-[#a9bca9] transition group-hover:text-brand-400">
-                    Registrar ➔
+                    Registrar
                   </span>
                 </button>
               ))}

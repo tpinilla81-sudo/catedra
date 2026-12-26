@@ -119,10 +119,10 @@ const ANALISIS_CATEGORIAS: {
   hint: string;
   emoji: string;
 }[] = [
-  { id: "OFENSIVA", label: "Ofensiva", hint: "Construcción & Ataque", emoji: "⚽" },
-  { id: "DEFENSIVA", label: "Defensiva", hint: "Pressing & Bloque", emoji: "🛡️" },
-  { id: "ABP", label: "A.B.P.", hint: "Balón Parado", emoji: "🚩" },
-  { id: "TRANSICIONES", label: "TRANSICIONES", hint: "Ataque-defensa y defensa-ataque", emoji: "🔄" },
+  { id: "OFENSIVA", label: "Ofensiva", hint: "Construcción & Ataque", emoji: "" },
+  { id: "DEFENSIVA", label: "Defensiva", hint: "Pressing & Bloque", emoji: "" },
+  { id: "ABP", label: "A.B.P.", hint: "Balón Parado", emoji: "" },
+  { id: "TRANSICIONES", label: "TRANSICIONES", hint: "Ataque-defensa y defensa-ataque", emoji: "" },
 ];
 
 // ---------- Tipos ----------
@@ -179,18 +179,19 @@ const TEAM_ACTIONS = TEAM_ACTION_VALUES.map(
   (v) => ACTION_PRESETS.find((a) => a.value === v)!,
 );
 
-/// Emoji + tono por valor de evento de estado (para la línea temporal)
-const STATE_EMOJI: Record<string, string> = {
-  FRESH: "🟢", HEAVY: "🟡", EXHAUSTED: "🔴",
-  MINOR: "⚠️", FORCED_SUB: "❌",
-  EXPLOITING: "⭐", STRUGGLING: "⚠️",
+/// Marcador por valor de evento de estado (para la línea temporal): un punto
+/// de color CSS — cero pictogramas emoji (barrido copyright 27-12-2026)
+const STATE_DOT: Record<string, string> = {
+  FRESH: "bg-emerald-400", HEAVY: "bg-amber-400", EXHAUSTED: "bg-rose-400",
+  MINOR: "bg-amber-400", FORCED_SUB: "bg-rose-500",
+  EXPLOITING: "bg-violet-400", STRUGGLING: "bg-orange-400",
 };
 
-function eventEmoji(e: TelemetryEventDTO): string {
+function eventDot(e: TelemetryEventDTO): string {
   if (e.type === "ACTION") {
-    return actionMeta(e.value)?.emoji ?? "📌";
+    return "";
   }
-  return STATE_EMOJI[e.value] ?? "•";
+  return STATE_DOT[e.value] ?? "";
 }
 
 function eventLabel(e: TelemetryEventDTO): string {
@@ -894,7 +895,7 @@ export function LiveMatchBoard({
         return next;
       });
       toast({
-        title: "Consejero: once óptimo propuesto ⚡",
+        title: "Consejero: once óptimo propuesto",
         description: `${toAdd.length} entran · ${toRemove.length} salen · form score = perfiles (1-5) − fatiga RPE − dudas.`,
       });
     } catch (err) {
@@ -1084,7 +1085,7 @@ export function LiveMatchBoard({
         throw new Error(data?.error ?? "No se pudo crear el clip.");
       }
       setBookmarked((prev) => new Set(prev).add(data.bookmark!.telemetryEventId));
-      toast({ title: "Clip marcado en el vídeo 🎬" });
+      toast({ title: "Clip marcado en el vídeo" });
     } catch (err) {
       console.error("Error creando el marcador de vídeo:", err);
       toast({
@@ -1126,7 +1127,7 @@ export function LiveMatchBoard({
           setBookmarked((prev) => new Set(prev).add(ev.id));
         }
       }
-      toast({ title: "Causa→efecto registrada ⚡" });
+      toast({ title: "Causa→efecto registrada" });
     } catch (err) {
       console.error("Error en la pizarra espacial:", err);
       toast({
@@ -1179,7 +1180,7 @@ export function LiveMatchBoard({
           ...prev,
         ]);
       }
-      toast({ title: "Evento registrado en directo ⚡" });
+      toast({ title: "Evento registrado en directo" });
     } catch (err) {
       console.error("Error en el análisis dinámico:", err);
       toast({
@@ -1331,7 +1332,7 @@ export function LiveMatchBoard({
     title: string,
     accent: string,
     axis: StatusAxis,
-    meta: Record<string, { label: string; hint: string; emoji: string; btn: string }>,
+    meta: Record<string, { label: string; hint: string; emoji: string; dot: string; btn: string }>,
     codes: string[],
   ) => {
     const active = currentStatuses ? currentStatuses[axis] : null;
@@ -1355,7 +1356,7 @@ export function LiveMatchBoard({
                 aria-label={`${m.label} — ${m.hint}`}
               >
                 <span className="flex items-center gap-2 min-w-0">
-                  <span className="text-base shrink-0" aria-hidden>{m.emoji}</span>
+                  <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${m.dot}`} aria-hidden />
                   <span className="min-w-0">
                     <span className="block text-sm leading-tight truncate">{m.label}</span>
                     <span className="block text-[10px] leading-tight opacity-70 truncate">{m.hint}</span>
@@ -1596,7 +1597,7 @@ export function LiveMatchBoard({
               aria-label="Cargar vídeo MP4 desde el ordenador"
               data-testid="btn-local-video"
             >
-              📂 {localVideo ? "Cambiar MP4" : "MP4 local"}
+              {localVideo ? "Cambiar MP4" : "MP4 local"}
             </button>
             {localVideo && (
               <button
@@ -1608,7 +1609,7 @@ export function LiveMatchBoard({
                 title="Quitar el vídeo local"
                 data-testid="local-video-name"
               >
-                <span className="truncate">📁 {localVideo.name}</span> ✕
+                <span className="truncate">{localVideo.name}</span> ✕
               </button>
             )}
             <button
@@ -1712,7 +1713,7 @@ export function LiveMatchBoard({
                 }`}
                 aria-label={`Registrar ${a.label}`}
               >
-                <span aria-hidden>{a.emoji}</span> {a.label}
+                {a.label}
                 {pendingAction === a.value && (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden />
                 )}
@@ -1751,7 +1752,7 @@ export function LiveMatchBoard({
               }`}
             >
               <span className="flex items-center gap-1.5 text-sm font-black text-cream">
-                <span aria-hidden>{c.emoji}</span> {c.label}
+                {c.label}
               </span>
               <span className="mt-0.5 block text-[10px] font-semibold leading-snug text-[#8aa28d]">
                 {c.hint}
@@ -1815,7 +1816,7 @@ export function LiveMatchBoard({
             }`}
             title="Balón arrastrable: suéltalo junto a un titular y queda a su pie"
           >
-            <span aria-hidden>⚽</span> {ball ? "Quitar balón" : "Balón"}
+            {ball ? "Quitar balón" : "Balón"}
           </button>
           <button
             type="button"
@@ -1828,7 +1829,7 @@ export function LiveMatchBoard({
             }`}
             title="11 fichas rivales arrastrables para explicar la presión y el bloque contrario"
           >
-            <span aria-hidden>🟥</span> {rivals.length > 0 ? "Quitar rivales" : "Rivales 4-3-3"}
+            {rivals.length > 0 ? "Quitar rivales" : "Rivales 4-3-3"}
           </button>
         </div>
         <p className="mb-3 text-[11px] leading-snug text-[#8aa28d]">
@@ -1945,9 +1946,6 @@ export function LiveMatchBoard({
                 }}
                 className="absolute flex items-center justify-center h-5 w-5 sm:h-6 sm:w-6 rounded-full bg-white border-2 border-neutral-800 shadow-md cursor-grab active:cursor-grabbing"
               >
-                <span className="text-[10px] leading-none" aria-hidden>
-                  ⚽
-                </span>
               </div>
             )}
 
@@ -1993,7 +1991,7 @@ export function LiveMatchBoard({
 
         {players.length > 0 && (
           <p className="mt-2 text-center text-[10px] text-lime-soft/50" aria-hidden>
-            🟢 arriba · 🟡 al límite · 🔴 pide cambio · ⚠️/❌ clínico · ⭐ plan claro · el balón soltado junto a un titular queda a su pie
+            Fresco arriba · cargado al límite · fundido pide cambio · clínico · plan claro · el balón soltado junto a un titular queda a su pie
           </p>
         )}
       </div>
@@ -2181,7 +2179,6 @@ export function LiveMatchBoard({
                       }`}
                       aria-label={`Registrar ${a.label} para ${selected.firstName} ${selected.lastName}`}
                     >
-                      <span className="text-base shrink-0" aria-hidden>{a.emoji}</span>
                       <span className="truncate">{a.label}</span>
                       {pendingAction === a.value && (
                         <Loader2 className="w-3.5 h-3.5 animate-spin ml-auto shrink-0" aria-hidden />
@@ -2276,7 +2273,7 @@ export function LiveMatchBoard({
                 </h4>
                 {session?.videoUrl && (
                   <span className="text-[10px] text-[#6d8070]">
-                    📌 marca el instante exacto del vídeo
+                    marca el instante exacto del vídeo
                   </span>
                 )}
               </div>
@@ -2293,7 +2290,10 @@ export function LiveMatchBoard({
                 <span className="font-black tabular-nums text-cream shrink-0 w-9 text-right">
                   {e.minute}&prime;
                 </span>
-                <span aria-hidden>{eventEmoji(e)}</span>
+                <span
+                  className={`inline-block w-2.5 h-2.5 rounded-full shrink-0 ${eventDot(e)}`}
+                  aria-hidden
+                />
                 <span className="truncate text-[#dfe9d8]">
                   {eventLabel(e)}
                   {e.playerId && playerName.get(e.playerId) && (
@@ -2508,7 +2508,7 @@ function VideoSyncPanel({
           ? session?.videoOffsetSeconds ?? 0
           : Math.max(-7200, Math.min(7200, parsedSecond - Math.floor(elapsedSeconds)));
       await onSave(url.trim() ? url.trim() : null, offset);
-      toast({ title: "Vídeo sincronizado 🎬", description: "Los clips se marcarán con el timecode exacto." });
+      toast({ title: "Vídeo sincronizado", description: "Los clips se marcarán con el timecode exacto." });
     } catch (err) {
       console.error("Error guardando el vídeo:", err);
       toast({
@@ -2576,7 +2576,7 @@ function VideoSyncPanel({
               );
             return (
               <p className="text-[11px] font-semibold text-amber-400">
-                ⚠ El enlace no parece una URL de vídeo válida (http/https).
+                  El enlace no parece una URL de vídeo válida (http/https).
               </p>
             );
           })()}
@@ -2585,7 +2585,7 @@ function VideoSyncPanel({
         <p className="text-[11px] leading-snug text-[#8aa28d]">
           ¿El partido está grabado en tu disco duro? No hace falta subir nada:
           en la cabecera del tablero usa{" "}
-          <strong className="text-[#a9bca9]">📂 MP4 local</strong> y la pizarra lo
+          <strong className="text-[#a9bca9]">MP4 local</strong> y la pizarra lo
           reproduce con el mismo timecode y auto-clips.
         </p>
 

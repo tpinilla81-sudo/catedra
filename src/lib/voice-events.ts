@@ -195,7 +195,7 @@ export const VOICE_ZONE_CHIPS: ZoneDef[] = ZONES;
 
 /** Etiqueta corta legible de un outcome (para mensajes de voz). */
 export const VOICE_OUTCOME_LABEL: Record<VoiceOutcome, string> = {
-  SHOT_AGAINST: "🎯 Disparo rival",
-  COUNTER_ATTACK: "⚡ Transición / contra",
-  RECOVERED_BALL: "🛡️ Balón recuperado",
+  SHOT_AGAINST: "Disparo rival",
+  COUNTER_ATTACK: "Transición / contra",
+  RECOVERED_BALL: "Balón recuperado",
 };

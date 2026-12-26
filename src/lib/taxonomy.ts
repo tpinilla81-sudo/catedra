@@ -242,7 +242,7 @@ export const FATIGUE_FLAG_META: Record<
   FRESH: {
     label: "Fresco / Arriba",
     hint: "Rindiendo al máximo",
-    emoji: "🟢",
+    emoji: "",
     dot: "bg-brand-400",
     btn: "bg-brand-600/15 border-brand-600/60 hover:bg-brand-600/25 text-lime-brand",
     chip: "bg-brand-600/15 text-brand-400 border-brand-600/40",
@@ -250,7 +250,7 @@ export const FATIGUE_FLAG_META: Record<
   HEAVY: {
     label: "Cargado / Al límite",
     hint: "Vigila sus minutos",
-    emoji: "🟡",
+    emoji: "",
     dot: "bg-amber-400",
     btn: "bg-amber-500/15 border-amber-500/60 hover:bg-amber-500/25 text-amber-200",
     chip: "bg-amber-500/15 text-amber-300 border-amber-500/40",
@@ -258,7 +258,7 @@ export const FATIGUE_FLAG_META: Record<
   EXHAUSTED: {
     label: "Fundido / Pide cambio",
     hint: "Avisa al banquillo ya",
-    emoji: "🔴",
+    emoji: "",
     dot: "bg-rose-400",
     btn: "bg-rose-500/15 border-rose-500/60 hover:bg-rose-500/25 text-rose-200",
     chip: "bg-rose-500/15 text-rose-300 border-rose-500/40",
@@ -272,7 +272,7 @@ export const CLINICAL_FLAG_META: Record<
   MINOR: {
     label: "Molestia leve / En observación",
     hint: "Sigue jugando, con vigilancia",
-    emoji: "⚠️",
+    emoji: "",
     dot: "bg-amber-400",
     btn: "bg-amber-500/15 border-amber-500/60 hover:bg-amber-500/25 text-amber-200",
     chip: "bg-amber-500/15 text-amber-300 border-amber-500/40",
@@ -280,7 +280,7 @@ export const CLINICAL_FLAG_META: Record<
   FORCED_SUB: {
     label: "Golpe fuerte / Cambio forzado",
     hint: "Prioridad máxima en la banqueta",
-    emoji: "❌",
+    emoji: "",
     dot: "bg-rose-400",
     btn: "bg-rose-500/15 border-rose-500/60 hover:bg-rose-500/25 text-rose-200",
     chip: "bg-rose-500/15 text-rose-300 border-rose-500/40",
@@ -294,7 +294,7 @@ export const TACTICAL_FLAG_META: Record<
   EXPLOITING: {
     label: "Explotando su fortaleza",
     hint: "El plan le beneficia: mantiene",
-    emoji: "⭐",
+    emoji: "",
     dot: "bg-violet-400",
     btn: "bg-violet-500/15 border-violet-500/60 hover:bg-violet-500/25 text-violet-200",
     chip: "bg-violet-500/15 text-violet-300 border-violet-500/40",
@@ -302,7 +302,7 @@ export const TACTICAL_FLAG_META: Record<
   STRUGGLING: {
     label: "Sufriendo / Necesita ajuste",
     hint: "Revisa el plan con él",
-    emoji: "⚠️",
+    emoji: "",
     dot: "bg-orange-400",
     btn: "bg-orange-500/15 border-orange-500/60 hover:bg-orange-500/25 text-orange-200",
     chip: "bg-orange-500/15 text-orange-300 border-orange-500/40",

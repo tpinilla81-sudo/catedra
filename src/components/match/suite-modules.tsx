@@ -179,7 +179,7 @@ export function SuiteAbpModule({
                 : "cursor-not-allowed bg-[#1c3a26] text-[#4a5f4c]"
             }`}
           >
-            Registrar en directo ➔
+            Registrar en directo
           </button>
           {abpFlash && (
             <p

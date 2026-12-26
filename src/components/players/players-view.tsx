@@ -557,7 +557,7 @@ export function PlayersView({
                           className="rounded-lg bg-rose-500/10 border border-rose-500/30 px-2 py-0.5 text-xs font-bold text-rose-300 max-w-full truncate"
                           title={`Precaución médica: ${p.medicalNotes}`}
                         >
-                          ⚕ Precaución médica
+                          Precaución médica
                         </span>
                       )}
                       {p.academicStress && (
@@ -565,7 +565,7 @@ export function PlayersView({
                           className="rounded-lg bg-sky-500/10 border border-sky-500/30 px-2 py-0.5 text-xs font-bold text-sky-300 max-w-full truncate"
                           title={`Horarios / estrés académico: ${p.academicStress}`}
                         >
-                          🎓 Carga invisible
+                          Carga invisible
                         </span>
                       )}
                       {p.tacticalStrength && (

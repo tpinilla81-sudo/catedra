@@ -52,14 +52,14 @@ export type ActionPreset = {
 };
 
 export const ACTION_PRESETS: ActionPreset[] = [
-  { value: "GOAL_FOR", label: "Gol a favor", emoji: "⚽", tone: "positive" },
-  { value: "GOAL_AGAINST", label: "Gol en contra", emoji: "😱", tone: "negative" },
-  { value: "SHOT", label: "Remate propio", emoji: "🎯", tone: "positive" },
-  { value: "OPP_CHANCE", label: "Ocasión rival", emoji: "🚨", tone: "negative" },
-  { value: "BALL_LOSS", label: "Pérdida", emoji: "❌", tone: "negative" },
-  { value: "BALL_RECOVERY", label: "Recuperación", emoji: "🔁", tone: "positive" },
-  { value: "CORNER_FOR", label: "Córneck a favor", emoji: "🚩", tone: "positive" },
-  { value: "SET_PIECE_GOAL", label: "Gol de ABP", emoji: "📋", tone: "positive" },
+  { value: "GOAL_FOR", label: "Gol a favor", emoji: "", tone: "positive" },
+  { value: "GOAL_AGAINST", label: "Gol en contra", emoji: "", tone: "negative" },
+  { value: "SHOT", label: "Remate propio", emoji: "", tone: "positive" },
+  { value: "OPP_CHANCE", label: "Ocasión rival", emoji: "", tone: "negative" },
+  { value: "BALL_LOSS", label: "Pérdida", emoji: "", tone: "negative" },
+  { value: "BALL_RECOVERY", label: "Recuperación", emoji: "", tone: "positive" },
+  { value: "CORNER_FOR", label: "Córneck a favor", emoji: "", tone: "positive" },
+  { value: "SET_PIECE_GOAL", label: "Gol de ABP", emoji: "", tone: "positive" },
 ];
 
 export const ACTION_VALUES = new Set(ACTION_PRESETS.map((a) => a.value));
@@ -78,9 +78,9 @@ export type SpatialOutcome = {
 /// El analista pulsa donde se PIERDE el balón (causa) y arrastra hasta la
 /// consecuencia (efecto): coordinatesX/Y = origen · coordinatesX2/Y2 = fin.
 export const SPATIAL_OUTCOMES: SpatialOutcome[] = [
-  { value: "SHOT_AGAINST", label: "Disparo rival", hint: "Alto peligro", emoji: "🎯", tone: "negative" },
-  { value: "COUNTER_ATTACK", label: "Transición / contra", hint: "Medio", emoji: "⚡", tone: "neutral" },
-  { value: "RECOVERED_BALL", label: "Balón recuperado", hint: "Controlado", emoji: "🛡️", tone: "positive" },
+  { value: "SHOT_AGAINST", label: "Disparo rival", hint: "Alto peligro", emoji: "", tone: "negative" },
+  { value: "COUNTER_ATTACK", label: "Transición / contra", hint: "Medio", emoji: "", tone: "neutral" },
+  { value: "RECOVERED_BALL", label: "Balón recuperado", hint: "Controlado", emoji: "", tone: "positive" },
 ];
 
 export const SPATIAL_VALUES = new Set(SPATIAL_OUTCOMES.map((s) => s.value));
@@ -119,22 +119,22 @@ export type SpatialCatalogItem = {
 
 export const SPATIAL_CATALOG: SpatialCatalogItem[] = [
   // ---- Pérdida (TURNOVER) ----
-  { value: "TURNOVER_BUILDUP", label: "Pérdida en Salida", emoji: "🚫", categoryId: "TURNOVER", dotClass: "bg-red-500" },
-  { value: "TURNOVER_MISPASS", label: "Pérdida por Pase Erróneo", emoji: "🚫", categoryId: "TURNOVER", dotClass: "bg-red-500" },
-  { value: "TURNOVER_DRIBBLE", label: "Pérdida en Regate", emoji: "🚫", categoryId: "TURNOVER", dotClass: "bg-red-500" },
-  { value: "TURNOVER_CLEARANCE", label: "Despeje Forzado", emoji: "🧱", categoryId: "TURNOVER", dotClass: "bg-rose-500" },
+  { value: "TURNOVER_BUILDUP", label: "Pérdida en Salida", emoji: "", categoryId: "TURNOVER", dotClass: "bg-red-500" },
+  { value: "TURNOVER_MISPASS", label: "Pérdida por Pase Erróneo", emoji: "", categoryId: "TURNOVER", dotClass: "bg-red-500" },
+  { value: "TURNOVER_DRIBBLE", label: "Pérdida en Regate", emoji: "", categoryId: "TURNOVER", dotClass: "bg-red-500" },
+  { value: "TURNOVER_CLEARANCE", label: "Despeje Forzado", emoji: "", categoryId: "TURNOVER", dotClass: "bg-rose-500" },
   // ---- Robo (RECOVERY) ----
-  { value: "RECOVERY_PRESS", label: "Robo por Presión Alta", emoji: "🛡️", categoryId: "RECOVERY", dotClass: "bg-emerald-500" },
-  { value: "RECOVERY_INTERCEPT", label: "Interceptación", emoji: "🛡️", categoryId: "RECOVERY", dotClass: "bg-emerald-500" },
-  { value: "RECOVERY_AERIAL", label: "Duelo Aéreo Ganado", emoji: "🛡️", categoryId: "RECOVERY", dotClass: "bg-emerald-500" },
-  { value: "RECOVERY_SECOND_BALL", label: "Recuperación 2º Balón", emoji: "♻️", categoryId: "RECOVERY", dotClass: "bg-teal-500" },
+  { value: "RECOVERY_PRESS", label: "Robo por Presión Alta", emoji: "", categoryId: "RECOVERY", dotClass: "bg-emerald-500" },
+  { value: "RECOVERY_INTERCEPT", label: "Interceptación", emoji: "", categoryId: "RECOVERY", dotClass: "bg-emerald-500" },
+  { value: "RECOVERY_AERIAL", label: "Duelo Aéreo Ganado", emoji: "", categoryId: "RECOVERY", dotClass: "bg-emerald-500" },
+  { value: "RECOVERY_SECOND_BALL", label: "Recuperación 2º Balón", emoji: "", categoryId: "RECOVERY", dotClass: "bg-teal-500" },
   // ---- Tiro (SHOT) ----
-  { value: "SHOT_ON_TARGET", label: "Tiro a Puerta Rival", emoji: "🎯", categoryId: "SHOT", dotClass: "bg-amber-500" },
-  { value: "SHOT_BLOCKED", label: "Tiro Bloqueado", emoji: "🎯", categoryId: "SHOT", dotClass: "bg-amber-500" },
-  { value: "CHANCE_CLEAR_FOR", label: "Ocasión Clara Favor", emoji: "✨", categoryId: "SHOT", dotClass: "bg-sky-500" },
+  { value: "SHOT_ON_TARGET", label: "Tiro a Puerta Rival", emoji: "", categoryId: "SHOT", dotClass: "bg-amber-500" },
+  { value: "SHOT_BLOCKED", label: "Tiro Bloqueado", emoji: "", categoryId: "SHOT", dotClass: "bg-amber-500" },
+  { value: "CHANCE_CLEAR_FOR", label: "Ocasión Clara Favor", emoji: "", categoryId: "SHOT", dotClass: "bg-sky-500" },
   // ---- Falta (FOUL) ----
-  { value: "FOUL_TACTICAL", label: "Falta Táctica", emoji: "🟪", categoryId: "FOUL", dotClass: "bg-purple-500" },
-  { value: "FOUL_BREAK_INTERRUPT", label: "Interrupción Transición", emoji: "🟪", categoryId: "FOUL", dotClass: "bg-purple-500" },
+  { value: "FOUL_TACTICAL", label: "Falta Táctica", emoji: "", categoryId: "FOUL", dotClass: "bg-purple-500" },
+  { value: "FOUL_BREAK_INTERRUPT", label: "Interrupción Transición", emoji: "", categoryId: "FOUL", dotClass: "bg-purple-500" },
 ];
 
 export const SPATIAL_CATALOG_VALUES = new Set(SPATIAL_CATALOG.map((d) => d.value));

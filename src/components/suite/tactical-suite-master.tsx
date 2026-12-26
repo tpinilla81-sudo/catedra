@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { MonitorPlay, Palette, RotateCcw, Trash2 } from "lucide-react";
 import {
   SUITE_SECTIONS,
   SUITE_ABP_ACTIONS,
@@ -107,7 +108,7 @@ const EXTRA_SECTION_META: Record<
   { emoji: string; label: string; hint: string; chip: string }
 > = {
   TRANSICIONES: {
-    emoji: "🔄",
+    emoji: "",
     label: "TRANSICIONES",
     hint: "Ataque-defensa y defensa-ataque",
     chip: "border-amber-600/30 bg-amber-100/80 text-amber-900",
@@ -1128,7 +1129,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                 data-testid="suite-crono-reset"
                 className="rounded px-1.5 py-0.5 text-[10px] text-cream/80 hover:text-cream"
               >
-                🔄
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden />
               </button>
             </div>
 
@@ -1207,9 +1208,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                     className="flex aspect-video w-full flex-col items-center justify-center gap-2 p-4 text-center text-[#96ab9a]"
                     data-testid="suite-video-empty"
                   >
-                    <span className="text-2xl" aria-hidden>
-                      📺
-                    </span>
+                    <MonitorPlay className="h-6 w-6" aria-hidden />
                     <p className="text-[11px] font-medium">
                       Sincroniza con un MP4 o usa solo el cronómetro de partido.
                     </p>
@@ -1250,7 +1249,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                           : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
                       }`}
                     >
-                      🖱️ Ver
+                      Ver
                     </button>
                     <button
                       type="button"
@@ -1262,7 +1261,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                           : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
                       }`}
                     >
-                      ✋ Mover / Girar
+                      Mover / Girar
                     </button>
                     <button
                       type="button"
@@ -1274,7 +1273,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                           : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
                       }`}
                     >
-                      ➔ Flecha
+                      Flecha
                     </button>
                     <button
                       type="button"
@@ -1286,7 +1285,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                           : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
                       }`}
                     >
-                      ⚡ Carrera
+                      Carrera
                     </button>
                     <button
                       type="button"
@@ -1298,7 +1297,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                           : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
                       }`}
                     >
-                      ⭕ Zona
+                      Zona
                     </button>
                     <button
                       type="button"
@@ -1310,7 +1309,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                           : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
                       }`}
                     >
-                      📏 Línea
+                      Línea
                     </button>
                     <button
                       type="button"
@@ -1322,7 +1321,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                           : "bg-cream-dark/70 text-[#37513f] hover:bg-cream-dark"
                       }`}
                     >
-                      🏷️ Texto
+                      Texto
                     </button>
                   </div>
 
@@ -1383,7 +1382,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                         title="Borrar todos los dibujos"
                         className="rounded-md border border-cream-border-strong bg-cream-dark/60 px-1.5 py-0.5 text-[10px] font-bold disabled:opacity-35"
                       >
-                        🗑️
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden />
                       </button>
                       <button
                         type="button"
@@ -1391,7 +1390,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                         title="Guardar captura PNG con dibujos"
                         className="rounded-md bg-brand-600 px-2 py-0.5 text-[10px] font-bold text-cream hover:bg-brand"
                       >
-                        📸 PNG
+                        PNG
                       </button>
                     </div>
                   </div>
@@ -1404,7 +1403,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                     className="truncate text-[10px] font-semibold text-[#516a58]"
                     data-testid="suite-video-name"
                   >
-                    🎞️ {videoFileName} · {speed}x
+                    {videoFileName} · {speed}x
                   </p>
                   <button
                     type="button"
@@ -1474,7 +1473,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                               className="rounded bg-[#fef3c7] px-1.5 py-0.5 text-[9px] font-black text-[#78350f]"
                               title={`${ev.annotations!.length} elemento(s) dibujado(s) en este evento`}
                             >
-                              🎨 {ev.annotations!.length}
+                              <Palette className="h-3 w-3" aria-hidden /> {ev.annotations!.length}
                             </span>
                           )}
                         </div>
@@ -1486,7 +1485,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                               title="Cargar dibujos de este evento en el vídeo"
                               className="rounded-lg border border-cream-border-strong bg-cream px-2 py-0.5 text-[10px] font-bold text-[#17301f] hover:bg-cream-dark"
                             >
-                              🎨 Dibujos
+                              Dibujos
                             </button>
                           )}
                           {videoSrc && (
@@ -1506,7 +1505,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                             title="Borrar este evento"
                             className="rounded-lg border border-cream-border-strong bg-cream px-2 py-0.5 text-[10px] font-bold text-[#8f1f22] hover:bg-[#fee2e2]"
                           >
-                            🗑️
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden />
                           </button>
                         </div>
                       </li>
@@ -1623,7 +1622,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                       : "cursor-not-allowed bg-cream-border text-[#9aa89b]"
                   }`}
                 >
-                  Registrar ➔
+                  Registrar
                 </button>
               </div>
 
@@ -1930,7 +1929,7 @@ export function TacticalSuiteMaster({ players }: Props) {
                   : "cursor-not-allowed bg-cream-border text-[#9aa89b]"
               }`}
             >
-              Registrar en Directo ➔
+              Registrar en Directo
             </button>
             {abpFlash && (
               <p
