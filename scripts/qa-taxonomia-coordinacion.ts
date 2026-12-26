@@ -23,8 +23,11 @@ check("TASK_TIPOS orden", TASK_TIPOS.map((t) => t.id), [
   "fase-defensiva", "transicion-ofensiva", "rondos", "ssg",
   "partidos-condicionados", "abp",
 ]);
+// Barrido copyright (míster 27-12-2026: «quitar todos estos simbolos… qeu nos
+// pueden comprometer al copyright»): el campo emoji de los catálogos queda
+// VACÍO («») — el texto manda, el acordeón pinta el nombre y el color de casa.
 check("TASK_TIPOS[1] meta", { name: TASK_TIPOS[1].name, emoji: TASK_TIPOS[1].emoji, color: TASK_TIPOS[1].color },
-  { name: "COORDINACIÓN Y JUEGOS LÚDICOS", emoji: "🤹", color: "#ea580c" });
+  { name: "COORDINACIÓN Y JUEGOS LÚDICOS", emoji: "", color: "#ea580c" });
 check("TASK_FAMILY_IDS incluye coordinacion", TASK_FAMILY_IDS.includes("coordinacion"), true);
 check("Árbol orden", PLANIFICACION_METODOLOGICA.map((n) => n.label), [
   "ACTIVACIÓN", "COORDINACIÓN Y JUEGOS LÚDICOS", "FASE OFENSIVA", "TRANSICIÓN DEFENSIVA",
@@ -63,7 +66,7 @@ check("fila vacía sin pistas → default", resolveTipoId(null, "Tarea nueva", "
 check("deriveLevel3Ids coordinacion (sin hijos)", deriveLevel3Ids(null, "coordinacion", "x"), []);
 const meta = taskTipoMeta("coordinacion");
 check("taskTipoMeta coordinacion", meta?.name, "COORDINACIÓN Y JUEGOS LÚDICOS");
-check("taskTipoMeta variante legacy", taskTipoMeta("JUEGOS_LUDICOS")?.emoji, "🤹");
+check("taskTipoMeta variante legacy (sin glifo tras el barrido copyright)", taskTipoMeta("JUEGOS_LUDICOS")?.emoji, "");
 
 // --- Simulación resolverSubTareaCanonica: slug con la sección del árbol ---
 const slug = "sub-coordinacion-mi-subtarea";

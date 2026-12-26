@@ -38,6 +38,27 @@
 //   La Cátedra aparece solo para PLATFORM_ADMIN (contexto de plataforma).
 //   (Biblioteca y Tareas UNIFICADAS en la única sección «Tareas» — petición
 //   del míster; /dashboard/library redirige a /dashboard/tareas.)
+//   ALINEACIÓN FNF (especificación «CÁTEDRA BY MÉTODO (FNF)» §4, 27-12-2026:
+//   «La navegación principal debe exponer de forma clara estos módulos») —
+//   los 5 módulos del spec viven así, SIN romper el índice de 4 entradas que
+//   el míster cerró con el mock (entrada al cualitativo tachada, #23):
+//     1. DIRECTO & VIDEO — el CRONO, el vídeo local y el registro de eventos
+//        en vivo de la Suite, DENTRO de Partidos (pestañas «Análisis previo»
+//        y «Análisis partido», botón de cada tarjeta) y por URL en
+//        /dashboard/analisis-cualitativo (pestaña «DIRECTO & VIDEO»).
+//     2. DATOS — la telemetría del tablón (mismo modelo de eventos) y los
+//        contadores reales de /dashboard/analisis-cuantitativo (por URL).
+//     3. PLANTILLA & CAP — ESTA entrada, renombrada al nombre EXACTO del
+//        módulo (el índice dice «Plantilla & Cap»; la pestaña «PLANTILLA &
+//        CAP» de la Suite comparte la misma ficha de datos).
+//     4. MÓDULO A.B.P. — córner/banda/falta a favor y en contra, en la Suite
+//        (Partidos → Análisis y /dashboard/analisis-cualitativo).
+//     5. PLANIFICACIÓN / BIBLIOTECA DE TAREAS — las DOS entradas del índice:
+//        «Planificación» (microciclo semanal enlazado al partido) y «Tareas»
+//        (biblioteca, edición a mano en TaskEditor).
+//     Y «Partidos» se queda en el índice: es el día de partido completo
+//     (cabecera VS + marcador + pizarra + análisis + estadísticas), el que
+//     el míster levantó a botón por partido.
 // • Desktop (lg+): sidebar fijo verde corteza + contenido fijo en viewport:
 //   SIN scroll de página (cada sección compone su interior).
 // • Móvil: barra superior con logo + wordmark y drawer (Sheet) lateral.
@@ -91,7 +112,7 @@ const NAV_ITEMS: Array<{
   label: string;
   icon: typeof Users;
 }> = [
-  { key: "players", href: "/dashboard/players", label: "Plantilla", icon: Users },
+  { key: "players", href: "/dashboard/players", label: "Plantilla & Cap", icon: Users },
   // «Planificación» — el planificador semanal (míster: «renombrar en el
   // indice calendario», «HOY no se tiene qeu llamar, te dije Entreno» y
   // corrección final 27-12-2026 «cambiar entreno por planificacion en el

@@ -216,6 +216,7 @@ export const POSITION_SHORT: Record<string, string> = {
   LWB: "CI",
   RWB: "CD",
   PD: "PD",
+  PO: "PO",
   CM: "MC",
   AM: "MCO",
   LM: "MI",
