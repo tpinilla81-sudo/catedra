@@ -3,13 +3,16 @@
 // PIZARRA DE ESTADÍSTICA — registro de acciones de partido (mock del míster)
 // ----------------------------------------------------------------------------
 // Réplica del mock + indicaciones del doc ESTADISTICA:
-//   · CAMPO con zonas NUMERADAS (1-12, ataque hacia arriba) a la izquierda.
+//   · CAMPO con zonas NUMERADAS (1-16 · rejilla 4×4, ataque hacia arriba) a
+//     la izquierda, como el mock de los borrones.
 //   · Panel a la derecha: CRONO (00:00:00 · INICIAR/PAUSAR/reinicio), A
 //     (amarillo · propio) / R (rojo · rival), HEAT MAP, GRÁFICOS, tramos
-//     (0 A 15 … 76 A 90 · DESCUENTO 1/2), JUGADORES amarillos LIBRES (el
-//     míster teclea los dorsales) y botones: GRISES = acciones principales
-//     (GOLES al frente, al otro extremo de los grises) y blancos =
-//     complementos INCLUIDOS los dos errores (sin gris, petición del míster).
+//     (0 A 15 … 76 A 90 · DESCUENTO 1/2), JUGADORES amarillos LIBRES (16
+//     como el mock: los 4 primeros nacen escritos 1-4 y los 12 siguientes
+//     son BORRONES — el míster les pone el dorsal a cada uno) y botones:
+//     GRISES = acciones principales (GOLES al frente, al otro extremo de los
+//     grises) y blancos = complementos INCLUIDOS los dos errores (sin gris,
+//     petición del míster).
 //   · REGISTRO DE ACCIONES abajo: «Duelos - Ganados - Zona 4 - Jugador 5».
 //     El PRIMER clic registra (sin tiempos); los demás botones COMPLETAN la
 //     fila abierta (complementos toggleables, zona y jugador editables).
@@ -50,6 +53,7 @@ import {
   COMPLEMENTOS,
   MAX_JUGADORES,
   PERIODOS,
+  ZONAS_TOTAL,
   cronoTexto,
   labelDe,
   lineaRegistro,
@@ -145,9 +149,12 @@ export function EstadisticaBoard({
   const [periodoSel, setPeriodoSel] = useState<string | null>(null);
 
   // ---------- Botones amarillos de jugador: números LIBRES ----------
-  const [jugadores, setJugadores] = useState<string[]>(
-    Array.from({ length: MAX_JUGADORES }, (_, i) => String(i + 1)),
-  );
+  // Mock de los borrones (míster): 16 botones, los 4 primeros nacen
+  // escritos (1-4) y los 12 siguientes quedan EN BLANCO para que cada uno
+  // les ponga sus dorsales (Editar nº / Plantilla).
+  const dorsalesPorDefecto = () =>
+    Array.from({ length: MAX_JUGADORES }, (_, i) => (i < 4 ? String(i + 1) : ""));
+  const [jugadores, setJugadores] = useState<string[]>(dorsalesPorDefecto);
   const [editandoNumeros, setEditandoNumeros] = useState(false);
   const jugadoresCargados = useRef(false);
 
@@ -158,6 +165,12 @@ export function EstadisticaBoard({
         const arr = JSON.parse(raw);
         if (Array.isArray(arr) && arr.length === MAX_JUGADORES) {
           setJugadores(arr.map((v) => (typeof v === "string" ? v : "")));
+        } else if (Array.isArray(arr) && arr.length === 24) {
+          // Antes había 24 botones: se conservan los dorsales ya escritos
+          // dentro de los 16 primeros (mock de los borrones del míster).
+          setJugadores(
+            arr.slice(0, MAX_JUGADORES).map((v) => (typeof v === "string" ? v : "")),
+          );
         }
       }
     } catch {
@@ -381,7 +394,7 @@ export function EstadisticaBoard({
   }, [filtradas]);
 
   // ---------- Renders auxiliares ----------
-  const pitchZonas = Array.from({ length: 12 }, (_, i) => i + 1);
+  const pitchZonas = Array.from({ length: ZONAS_TOTAL }, (_, i) => i + 1);
 
   const chipFiltro = (code: string, texto: string, testid: string, activo: boolean) => (
     <button
@@ -517,9 +530,10 @@ export function EstadisticaBoard({
               heatOn ? "cursor-default" : "cursor-pointer"
             }`}
             style={{
-              // Proporción 3:4 → las 12 zonas (3×4) son CUADRADOS EXACTOS e
-              // IGUALES entre sí (petición del míster). Las franjas del césped
-              // se alinean con las zonas: cada franja = media zona (12.5%).
+              // Proporción 3:4 → las 16 zonas (4×4) son IGUALES entre sí, con
+              // la proporción del mock de los borrones del míster. Las franjas
+              // del césped se alinean con las zonas: cada franja = media zona
+              // (12.5% → dos franjas por fila).
               backgroundImage: "linear-gradient(180deg, #43a047 0 50%, #3e9843 50% 100%)",
               backgroundSize: "100% 12.5%",
             }}
@@ -539,8 +553,8 @@ export function EstadisticaBoard({
               aria-hidden
             />
 
-            {/* rejilla de zonas numeradas (3 × 4, ataque hacia arriba) */}
-            <div className="absolute inset-0 grid grid-cols-3 grid-rows-4">
+            {/* rejilla de zonas numeradas (4 × 4, ataque hacia arriba) */}
+            <div className="absolute inset-0 grid grid-cols-4 grid-rows-4">
               {pitchZonas.map((n) => {
                 const conteo = conteoZona.get(n) ?? 0;
                 const alpha = conteo === 0 ? 0 : 0.18 + 0.62 * (conteo / maxZona);

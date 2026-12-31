@@ -6,7 +6,7 @@
 //     - Zona 6». El primer clic REGISTRA (acciones puntuales, sin tiempo de
 //     inicio ni fin); los demás botones COMPLETAN esa misma fila.
 //   · Los botones GRISES son acciones principales; el resto, complementos.
-//   · Las zonas del campo van NUMERADAS (1-12) para no estorbar la vista.
+//   · Las zonas del campo van NUMERADAS (1-16) para no estorbar la vista.
 //   · Los botones amarillos de jugador son LIBRES: el entrenador teclea los
 //     dorsales de su plantilla.
 //   · Con el registro filtrado (p. ej. todas las recuperaciones): HEAT MAP =
@@ -59,11 +59,15 @@ export const PERIODOS = [
   { code: "D2", label: "DESCUENTO 2" },
 ] as const;
 
-/** Zonas numeradas del campo: 3 columnas × 4 filas, ataque hacia arriba */
-export const ZONAS_TOTAL = 12;
+/** Zonas numeradas del campo: 4 columnas × 4 filas, ataque hacia arriba (mock del míster) */
+export const ZONAS_TOTAL = 16;
 
-/** Botones amarillos de jugador: 4 columnas × 6 filas, como el mock */
-export const MAX_JUGADORES = 24;
+/**
+ * Botones amarillos de jugador: 16 como el mock de los borrones del míster —
+ * los 4 primeros nacen escritos (1-4) y los 12 siguientes quedan LIBRES en
+ * blanco para que cada uno les ponga sus dorsales (Editar nº / Plantilla).
+ */
+export const MAX_JUGADORES = 16;
 
 export type AccionCode = (typeof ACCIONES_PRINCIPALES)[number]["code"];
 export type ComplementoCode = (typeof COMPLEMENTOS)[number]["code"];

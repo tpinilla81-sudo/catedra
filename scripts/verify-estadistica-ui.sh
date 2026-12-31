@@ -1,16 +1,19 @@
 #!/bin/bash
 # E2E UI LOCAL — PIZARRA DE ESTADÍSTICA (/dashboard/estadisticas)
 #   Mock del míster + doc ESTADISTICA: registro de acciones de partido
-# · CAMPO con zonas NUMERADAS 1-12 (3×4, ataque arriba) · clic = zona de la acción
+# · CAMPO con zonas NUMERADAS 1-16 (4×4, ataque arriba, mock de los borrones)
+#   · clic = zona de la acción
 # · CRONO 00:00:00 · INICIAR/PAUSAR/reinicio · TRAMO automático (0 A 15 … 76 A 90)
 #   · DESCUENTO 1/2 a mano · A (amarillo · propio) / R (rojo · rival)
-# · JUGADORES: 24 botones amarillos LIBRES (dorsales tecleados) + Plantilla
+# · JUGADORES: 16 botones amarillos LIBRES como el mock de los borrones
+#   (los 4 primeros nacen escritos 1-4 y los 12 siguientes en blanco para
+#   que cada uno les ponga sus dorsales) + Editar nº + Plantilla
 # · ACCIONES grises (primer clic REGISTRA la fila; GOLES al frente) +
 #   COMPLEMENTOS blancos (completan la FILA ABIERTA, toggleables; errores
 #   ejecución/decisión SIN gris, petición del míster) — «Duelos - Ganados -
 #   Zona 4 - Jugador 5» y «Pérdidas - Error decisión - Zona 6 - Jugador 8»
 #   EXACTOS al mock
-# · ZONAS del campo: 12 CUADRADOS IGUALES (campo 3:4, petición del míster)
+# · ZONAS del campo: 16 IGUALES ENTRE SÍ, proporción del mock (campo 3:4)
 # · la página COMPLETA como antes (míster 23-12-2026: «estadísticas como
 #   antes, con todo igual, mapa de calor… etc, NO QUITES NADA»): KPIs del
 #   encabezado (balance/goles/ejecución/pulso vestuario) + paneles de abajo
@@ -100,6 +103,9 @@ for i in $(seq 1 30); do
 done
 check "login completado" "$([ "$L" = "true" ] && echo 1)"
 
+# estado limpio de dorsales para ver los BORRONES del mock tal como nacen
+$AB eval "(()=>{Object.keys(localStorage).filter(k=>k.startsWith('estadistica-jugadores')).forEach(k=>localStorage.removeItem(k));return 'ok'})()" >/dev/null 2>&1
+
 echo "=== 2 · la pizarra monta con TODO el mock ==="
 $AB open "$BASE/dashboard/estadisticas" >/dev/null 2>&1
 waitfor "document.querySelector('[data-testid=estadistica-root]')" 25
@@ -108,23 +114,25 @@ check "estadistica-root monta" "$(ev "!!document.querySelector('[data-testid=est
 check "selector de partido con el partido de la batería" "$([ "$(pick_partido)" = "ok" ] && echo 1)"
 sleep 1
 check "campo con zonas numeradas presente" "$(ev "!!document.querySelector('[data-testid=estadistica-pitch]')")"
-check "las 12 zonas del campo presentes y numeradas (1-12)" "$(ev "(()=>{for(let n=1;n<=12;n++){const z=document.querySelector('[data-testid=estadistica-zona-'+n+']');if(!z||!z.textContent.includes(String(n)))return false}return true})()")"
-check "24 botones amarillos de jugador" "$(ev "(()=>{let c=0;for(let i=1;i<=24;i++){if(document.querySelector('[data-testid=estadistica-jugador-slot-'+i+']'))c++}return c===24})()")"
+check "las 16 zonas del campo presentes y numeradas (1-16)" "$(ev "(()=>{for(let n=1;n<=16;n++){const z=document.querySelector('[data-testid=estadistica-zona-'+n+']');if(!z||!z.textContent.includes(String(n)))return false}return true})()")"
+check "16 botones amarillos de jugador (mock de los borrones)" "$(ev "(()=>{let c=0;for(let i=1;i<=16;i++){if(document.querySelector('[data-testid=estadistica-jugador-slot-'+i+']'))c++}return c===16})()")"
+check "borrones: los slots 1-4 nacen escritos (1-4)" "$(ev "(()=>{return [1,2,3,4].every(n=>{const s=document.querySelector('[data-testid=estadistica-jugador-slot-'+n+']');return !!s&&s.textContent.trim()===String(n)})})()")"
+check "borrones: los 12 slots siguientes nacen LIBRES (en blanco)" "$(ev "(()=>{for(let n=5;n<=16;n++){const s=document.querySelector('[data-testid=estadistica-jugador-slot-'+n+']');if(!s)return false;const v=(s.tagName==='INPUT')?s.value:s.textContent;const limpio=v.trim()===''||v.trim()==='—';if(!limpio)return false}return true})()")"
 check "CRONO a 00:00:00" "$(ev "(document.querySelector('[data-testid=estadistica-crono]')||{textContent:''}).textContent.includes('00:00:00')")"
 check "TRAMO sin definir al inicio («—»)" "$(ev "(document.querySelector('[data-testid=estadistica-tramo]')||{textContent:''}).textContent.includes('—')")"
 check "botones A (amarillo) y R (rojo)" "$(ev "!!document.querySelector('[data-testid=estadistica-equipo-a]')&&!!document.querySelector('[data-testid=estadistica-equipo-r]')")"
 check "los 17 botones de acción/complemento presentes" "$(ev "(()=>{const c=['DUELOS','TIROS','BALON_AEREO','CENTROS','ATAQUES','PERDIDAS','RECUPERACIONES','GOLES'].every(x=>!!document.querySelector('[data-testid=estadistica-accion-'+x+']'));const d=['GANADOS','PERDIDOS','FAVOR','CONTRA','IZQUIERDA','DERECHA','CENTRO','ERROR_EJECUCION','ERROR_DECISION'].every(x=>!!document.querySelector('[data-testid=estadistica-comp-'+x+']'));return c&&d})()")"
 check "GOLES encabeza los grises (el otro extremo de donde estaba)" "$(ev "(()=>{const col=document.querySelector('[data-testid=estadistica-col-acciones]');if(!col)return false;const b=col.querySelectorAll('button')[0];return !!b&&b.getAttribute('data-testid')==='estadistica-accion-GOLES'})()")"
 check "errores ejecución/decisión en BLANCO (sin gris)" "$(ev "(()=>{const e=document.querySelector('[data-testid=estadistica-comp-ERROR_EJECUCION]');const d=document.querySelector('[data-testid=estadistica-comp-ERROR_DECISION]');if(!e||!d)return false;return getComputedStyle(e).backgroundColor==='rgb(255, 255, 255)'&&getComputedStyle(d).backgroundColor==='rgb(255, 255, 255)'})()")"
-check "las 12 zonas del campo son cuadrados IGUALES" "$(ev "(()=>{const zs=Array.from(document.querySelectorAll('[data-testid=estadistica-pitch] [data-testid^=estadistica-zona-]'));if(zs.length!==12)return false;const r0=zs[0].getBoundingClientRect();return zs.every(z=>{const r=z.getBoundingClientRect();return Math.abs(r.width-r0.width)<1.5&&Math.abs(r.height-r0.height)<1.5&&Math.abs(r.width-r.height)<2})})()")"
+check "las 16 zonas del campo son IGUALES entre sí (proporción del mock)" "$(ev "(()=>{const zs=Array.from(document.querySelectorAll('[data-testid=estadistica-pitch] [data-testid^=estadistica-zona-]'));if(zs.length!==16)return false;const r0=zs[0].getBoundingClientRect();const misma=zs.every(z=>{const r=z.getBoundingClientRect();return Math.abs(r.width-r0.width)<1.5&&Math.abs(r.height-r0.height)<1.5});const ratio=r0.width/r0.height;return misma&&Math.abs(ratio-0.75)<0.06})()")"
 check "la página COMPLETA como antes (KPIs + pizarra + paneles, NADA fuera)" "$(ev "(()=>{const t=document.body.textContent||'';return t.includes('Balance (V-E-D)')&&t.includes('Goles (GF - GC)')&&t.includes('Reparto de goles')&&t.includes('Plantilla activa')&&t.includes('Pulso vestuario')&&t.includes('Ejecución / Carga')})()")"
 check "8 tramos de partido (0 A 15 … DESCUENTO 2)" "$(ev "(()=>{const c=['0-15','16-30','31-45','46-60','61-75','76-90','D1','D2'];return c.every(x=>!!document.querySelector('[data-testid=estadistica-periodo-'+x+']'))})()")"
 check "registro vacío al empezar" "$([ "$(lineas)" = "0" ] && echo 1)"
 
-echo "=== 3 · dorsales LIBRES: slots garantizados 1..24 para la batería ==="
+echo "=== 3 · dorsales LIBRES: slots garantizados 1..16 para la batería ==="
 click "[data-testid=estadistica-jugadores-editar]"
 sleep 0.4
-$AB eval "(()=>{const s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;let ok=0;for(let i=1;i<=24;i++){const inp=document.querySelector('[data-testid=estadistica-jugador-slot-'+i+']');if(inp){s.call(inp,String(i));inp.dispatchEvent(new Event('input',{bubbles:true}));ok++}}return ok})()" >/dev/null 2>&1
+$AB eval "(()=>{const s=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;let ok=0;for(let i=1;i<=16;i++){const inp=document.querySelector('[data-testid=estadistica-jugador-slot-'+i+']');if(inp){s.call(inp,String(i));inp.dispatchEvent(new Event('input',{bubbles:true}));ok++}}return ok})()" >/dev/null 2>&1
 click "[data-testid=estadistica-jugadores-editar]"
 sleep 0.4
 check "slot 5 muestra el dorsal 5 (editable, guardado)" "$(ev "(document.querySelector('[data-testid=estadistica-jugador-slot-5]')||{textContent:''}).textContent.trim()==='5'")"
