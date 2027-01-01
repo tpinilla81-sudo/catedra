@@ -81,6 +81,50 @@ export function fichaConclusiones(notas: FichaMatchNoteRow[]): {
   return { total, green, amber, red, pctGreen, tone };
 }
 
+// ─── EL MINUTO EN LA NOTA (T del vídeo, [12:00]): «minuto cuarenta y tres
+// error por distracción». Convención honesta SIN migración: la ingesta
+// compone la nota como «min N — texto» y aquí se parsea para enseñar el
+// minuto como chip. Una nota escrita a mano con el mismo formato también lo
+// pilla — la convención es de la app, no de un campo nuevo.
+export const MINUTO_NOTA_RE = /^min (\d{1,3})(?: — ([\s\S]*))?$/;
+
+export function minutoDeNota(
+  note: string,
+): { minuto: number; texto: string | null } | null {
+  const m = MINUTO_NOTA_RE.exec(note.trim());
+  if (!m) return null;
+  const minuto = Number(m[1]);
+  if (!Number.isFinite(minuto) || minuto <= 0 || minuto > 130) return null;
+  const texto = m[2]?.trim() || null;
+  return { minuto, texto };
+}
+
+/// La ingesta compone: minuto válido → «min N — texto» (tope 140 de
+/// siempre); minuto raro o vacío → la nota tal cual, sin corromper nada.
+export function composeNotaConMinuto(minute: string, note: string): string | null {
+  const texto = note.trim();
+  const mm = minute.trim();
+  if (!mm) return texto || null;
+  if (!/^\d{1,3}$/.test(mm)) return texto || null;
+  const minuto = Number(mm);
+  if (minuto <= 0 || minuto > 130) return texto || null;
+  const compuesta = texto ? `min ${minuto} — ${texto}` : `min ${minuto}`;
+  return compuesta.slice(0, 140);
+}
+
+// ─── «ERROR RECURRENTE» (T del vídeo, [13:27]): «puede decir: "oye, esto si
+// es un error recurrente… lo tienes aquí en este partido, en ese otro, en
+// ese otro». SOLO aritmética: partidos DISTINTOS (fecha + rival) con
+// semáforo ámbar o rojo. Verde no es pendiente; nada de semántica inventada.
+export function recurrenciaPendiente(notas: FichaMatchNoteRow[]): number {
+  const partidos = new Set(
+    notas
+      .filter((n) => n.flag !== "GREEN")
+      .map((n) => `${n.kickoffAt}|${n.opponent}`),
+  );
+  return partidos.size;
+}
+
 type EvaluationWithNotes = PlayerEvaluationData & {
   comments?: string;
 };
@@ -156,6 +200,9 @@ export function PlayerEvaluationView({
   }
 
   const conclusiones = useMemo(() => fichaConclusiones(matchNotes), [matchNotes]);
+
+  // «Error recurrente» del vídeo: partidos distintos con pendiente (ámbar/rojo)
+  const pendientesRecurrentes = recurrenciaPendiente(matchNotes);
 
   const dirty = useMemo(() => {
     const blocksChanged = JSON.stringify(blocks) !== JSON.stringify(baseBlocks);
@@ -470,14 +517,25 @@ export function PlayerEvaluationView({
               <span className="text-xs font-black uppercase tracking-wider text-[#2a4630]">
                 Comentarios de los partidos
               </span>
-              {conclusiones.total > 0 && (
-                <span
-                  className="text-[10px] font-black rounded-lg px-1.5 py-0.5 bg-brand-600/15 text-brand-600"
-                  data-testid="eval-notas-count"
-                >
-                  {conclusiones.total}
-                </span>
-              )}
+              <div className="flex items-center gap-1.5">
+                {pendientesRecurrentes >= 2 && (
+                  <span
+                    className="text-[10px] font-black rounded-lg px-1.5 py-0.5 bg-[#8a6206]/15 text-[#8a6206]"
+                    data-testid="eval-notas-recurrente"
+                    title="Semáforo ámbar o rojo en partidos distintos — «error recurrente» (el míster)"
+                  >
+                    Recurrente en {pendientesRecurrentes} partido{pendientesRecurrentes === 1 ? "" : "s"}
+                  </span>
+                )}
+                {conclusiones.total > 0 && (
+                  <span
+                    className="text-[10px] font-black rounded-lg px-1.5 py-0.5 bg-brand-600/15 text-brand-600"
+                    data-testid="eval-notas-count"
+                  >
+                    {conclusiones.total}
+                  </span>
+                )}
+              </div>
             </div>
             {conclusiones.total > 0 ? (
               <p
@@ -513,7 +571,9 @@ export function PlayerEvaluationView({
             )}
             {matchNotes.length > 0 && (
               <ul className="space-y-1" data-testid="eval-notas-lista">
-                {matchNotes.map((n) => (
+                {matchNotes.map((n) => {
+                  const conMin = n.note ? minutoDeNota(n.note) : null;
+                  return (
                   <li
                     key={n.id}
                     className="flex items-start gap-2 rounded-xl border border-cream-border bg-cream px-2.5 py-1.5"
@@ -533,7 +593,15 @@ export function PlayerEvaluationView({
                       </span>
                       {n.note ? (
                         <span className="block text-[12px] text-[#3d5844] leading-snug">
-                          {n.note}
+                          {conMin && (
+                            <span
+                              className="mr-1.5 inline-block rounded-md bg-brand-600/15 px-1.5 py-0.5 text-[10px] font-black text-brand-600"
+                              data-testid="eval-nota-minuto"
+                            >
+                              min {conMin.minuto}&apos;
+                            </span>
+                          )}
+                          {conMin ? conMin.texto : n.note}
                         </span>
                       ) : (
                         <span className="block text-[10px] text-[#8a9a8d]">
@@ -542,7 +610,8 @@ export function PlayerEvaluationView({
                       )}
                     </span>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
           </section>

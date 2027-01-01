@@ -41,6 +41,7 @@ import { Slider } from "@/components/ui/slider";
 import { submitMatchReport, type EventInput, type NoteInput, type SubmitResult } from "@/app/dashboard/match/actions";
 import { ACTION_PRESETS } from "@/lib/pilar3";
 import { SEMAPHORE_META } from "@/lib/taxonomy";
+import { composeNotaConMinuto } from "@/components/players/player-evaluation-view";
 import { useToast } from "@/hooks/use-toast";
 
 // ---------- Tipos ----------
@@ -74,7 +75,7 @@ export type IngestReportData = {
   playerNotes: Array<{ playerId: string; flag: string; note: string | null }>;
 };
 
-type PlayerNoteState = { flag: string | null; note: string };
+type PlayerNoteState = { flag: string | null; note: string; minute: string };
 
 type TabKey = "summary" | "locker" | "data" | "done";
 
@@ -250,7 +251,7 @@ export function IngestFlow({
   const [notes, setNotes] = useState<Record<string, PlayerNoteState>>(() => {
     const base: Record<string, PlayerNoteState> = {};
     for (const pn of initialReport?.playerNotes ?? []) {
-      base[pn.playerId] = { flag: pn.flag, note: pn.note ?? "" };
+      base[pn.playerId] = { flag: pn.flag, note: pn.note ?? "", minute: "" };
     }
     return base;
   });
@@ -266,7 +267,7 @@ export function IngestFlow({
     const playerNotes: NoteInput[] = [];
     for (const [playerId, n] of Object.entries(notes)) {
       if (n.flag !== null || n.note.trim() !== "") {
-        playerNotes.push({ playerId, flag: n.flag ?? "GREEN", note: n.note.trim() || null });
+        playerNotes.push({ playerId, flag: n.flag ?? "GREEN", note: composeNotaConMinuto(n.minute, n.note) });
       }
     }
     startTransition(async () => {
@@ -496,7 +497,8 @@ export function IngestFlow({
         {tab === "locker" && (
           <section aria-label="Vestuario: notas individuales post-partido" className="space-y-3">
             <p className="text-sm text-[#5d7263]">
-              Un semáforo por jugador y, si quieres, un apunte corto.{" "}
+              Un semáforo por jugador y, si quieres, un apunte corto con su minuto — el ejemplo
+              del míster: «min 43 — error por distracción».{" "}
               <span className="font-bold text-[#2a4630]">
                 {notesFilled} de {players.length} anotados
               </span>
@@ -504,7 +506,7 @@ export function IngestFlow({
 
             <div className="space-y-2 max-h-[56vh] overflow-y-auto rounded-2xl border border-cream-border p-2">
               {players.map((p) => {
-                const st = notes[p.id] ?? { flag: null, note: "" };
+                const st = notes[p.id] ?? { flag: null, note: "", minute: "" };
                 return (
                   <div key={p.id} className="rounded-2xl bg-white border border-cream-border p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -539,18 +541,36 @@ export function IngestFlow({
                         })}
                       </div>
                     </div>
-                    <Input
-                      className="min-h-[44px] rounded-xl bg-cream border-cream-border text-peel text-sm placeholder:text-[#8a9a8d]"
-                      placeholder="Añadir nota de rendimiento…"
-                      maxLength={140}
-                      value={st.note}
-                      onChange={(e) =>
-                        setNotes((prev) => ({
-                          ...prev,
-                          [p.id]: { ...st, note: e.target.value },
-                        }))
-                      }
-                    />
+                    <div className="flex gap-1.5">
+                      <Input
+                        className="min-h-[44px] flex-1 rounded-xl bg-cream border-cream-border text-peel text-sm placeholder:text-[#8a9a8d]"
+                        placeholder="Añadir nota de rendimiento…"
+                        maxLength={140}
+                        value={st.note}
+                        onChange={(e) =>
+                          setNotes((prev) => ({
+                            ...prev,
+                            [p.id]: { ...st, note: e.target.value },
+                          }))
+                        }
+                      />
+                      <Input
+                        inputMode="numeric"
+                        placeholder="min"
+                        maxLength={3}
+                        data-testid="nota-minuto"
+                        aria-label={`Minuto de la nota de ${p.firstName} ${p.lastName}`}
+                        title="Minuto del partido (0-130) — se guarda dentro de la nota: «min 43 — …»"
+                        className="w-16 shrink-0 min-h-[44px] rounded-xl bg-cream border-cream-border text-peel text-sm text-center placeholder:text-[#8a9a8d]"
+                        value={st.minute}
+                        onChange={(e) =>
+                          setNotes((prev) => ({
+                            ...prev,
+                            [p.id]: { ...st, minute: e.target.value.replace(/[^\d]/g, "") },
+                          }))
+                        }
+                      />
+                    </div>
                   </div>
                 );
               })}
