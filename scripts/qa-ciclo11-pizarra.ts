@@ -58,7 +58,7 @@ check("cero del crono con RotateCcw (pizarra-crono-cero)", pizSrc.includes('data
 check("el intervalo corre SOLO con el crono en marcha (y acotado a 99:59)", pizSrc.includes("if (!cronoCorriendo) return;") && pizSrc.includes("Math.min(s + 1, 5999)"));
 check("el sello CRONO armable en la paleta de sellos", pizSrc.includes('data-testid="pizarra-sello-crono"') && pizSrc.includes('setSelloArmado("crono")'));
 check("estampa el MINUTO en marcha (cronoMinuto = 43’)", pizSrc.includes("cronoMinuto") && pizSrc.includes("Math.floor(cronoSegs / 60)}’") || pizSrc.includes("cronoMinuto"));
-check("el estampado distingue bloque / número / crono", pizSrc.includes('selloArmado !== "numero" && selloArmado !== "crono"') && pizSrc.includes('selloArmado === "crono"'));
+check("el estampado distingue bloque / cobertura / número / crono", pizSrc.includes('selloArmado.startsWith("bloque-")') && pizSrc.includes('selloArmado.startsWith("cobertura-")') && pizSrc.includes('selloArmado === "crono"'));
 check("el reinicio APAGA y pone a cero el crono", pizSrc.includes("setCronoSegs(0);") && pizSrc.includes("setCronoCorriendo(false);"));
 check("el bloque del sello del crono se estampa con clase «crono»", pizSrc.includes("clase: selloArmado"));
 
@@ -90,7 +90,7 @@ check("el reinicio vuelve a EQUIPO UNO/DOS", pizSrc.includes('setNombres({ propi
 // ── 5 · EL SERVIDOR (actions.ts) ────────────────────────────────────────────
 check("EstadoPizarra gana dorsal OPCIONAL en los imanes", actSrc.includes("dorsal?: number"));
 check("EstadoPizarra gana los DOS sombreados en figuras", actSrc.includes('"zona-libre"') && actSrc.includes('"zona-ocupada"') && actSrc.includes('TIPOS_FIGURA.has'));
-check("EstadoPizarra gana el sello crono", actSrc.includes('"bloque-bajo" | "bloque-medio" | "bloque-alto" | "numero" | "crono"'));
+check("EstadoPizarra gana el sello crono", actSrc.includes('"crono"') && actSrc.includes('"cobertura-2x1"'));
 check("EstadoPizarra gana nombres OPCIONAL y dorsales booleano", actSrc.includes("nombres?: { propio?: string; rival?: string }") && actSrc.includes("dorsales?: boolean"));
 
 // La regex de texto de sellos, probada DE VERDAD: acepta los sellos de

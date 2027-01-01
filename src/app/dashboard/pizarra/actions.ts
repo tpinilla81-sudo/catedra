@@ -64,15 +64,36 @@ export type EstadoPizarra = {
   }>;
   /** Sellos del vídeo (T, 07:41 y 08:10): bloques bajo/medio/alto y número
    *  de pizarra (P1…P99). El Ciclo 11 añade el CRONO (P4, 07:41): el minuto
-   *  estampado para sincronizar con el vídeo («ir poniendo el crono»).
-   *  OPCIONAL: las pizarras guardadas antes del Ciclo 8 no lo llevan y se
-   *  abren igual. */
+   *  estampado para sincronizar con el vídeo («ir poniendo el crono»). El
+   *  Ciclo 12 añade las ILUSTRACIONES del vídeo (P6, 09:08) y el chip del
+   *  CAMBIO (P7, 10:05): 8↔15. OPCIONAL: las pizarras guardadas antes del
+   *  Ciclo 8 no lo llevan y se abren igual. */
   etiquetas?: Array<{
     id: string;
-    clase: "bloque-bajo" | "bloque-medio" | "bloque-alto" | "numero" | "crono";
+    clase:
+      | "bloque-bajo"
+      | "bloque-medio"
+      | "bloque-alto"
+      | "numero"
+      | "crono"
+      | "cambio"
+      | "cobertura-2x1"
+      | "cobertura-tercer-hombre"
+      | "fallo-marcaje";
     texto: string;
     x: number;
     y: number;
+  }>;
+  /** Los CAMBIOS con su comentario (P7, 10:05-11:03): «clicar el cambio (el
+   *  8 por el 15) y escribir «minuto 73: cambio al jugador 8 por el 15; pasa
+   *  a ocupar la posición de central y el 16 pasará al medio centro» — es
+   *  importante porque los cambios son frecuentes». OPCIONAL. */
+  cambios?: Array<{
+    id: string;
+    sale: number; // dorsal que sale (1-99)
+    entra: number; // dorsal que entra (1-99)
+    minuto?: number; // 0-130 (el crono manda si viene del vídeo)
+    comentario?: string; // ≤ 280 — lo que al míster le parezca interesante
   }>;
   /** Nombres de los equipos (P1, 06:43): «equipo propio y rival, o mejor
    *  EQUIPO UNO y EQUIPO DOS cuando se analiza al de enfrente; el nombre se
@@ -100,7 +121,8 @@ const MAX_IMANES = 120;
 const MAX_TRAZOS = 500;
 const MAX_PUNTOS = 6000; // por trazo (tinta a mano alzada)
 const MAX_FIGURAS = 400;
-const MAX_ETIQUETAS = 60; // sellos de bloque y números de pizarra
+const MAX_ETIQUETAS = 60; // sellos de bloque, números, crono y coberturas
+const MAX_CAMBIOS = 30; // cambios con comentario (P7)
 const MAX_ESTADO_BYTES = 3_000_000;
 
 const TIPOS_IMAN = new Set(["jugador", "portero", "balon"]);
@@ -115,16 +137,23 @@ const TIPOS_FIGURA = new Set([
   "zona-ocupada",
 ]);
 // Sellos con TEXTO DE LA CASA: los tres bloques del vídeo, el número de
-// pizarra (P1…P99) y el CRONO del Ciclo 11 (el minuto estampado: 43’).
-// Nada de texto libre: el sello no es una nota.
+// pizarra (P1…P99), el CRONO del Ciclo 11 (el minuto estampado: 43’), el
+// chip del CAMBIO del Ciclo 12 (8↔15) y las ILUSTRACIONES de coberturas y
+// marcajes (P6: «un dos contra uno bien resuelto, la cobertura con tercer
+// hombre y el aviso del fallo de marcaje»). Nada de texto libre: el sello
+// no es una nota.
 const TIPOS_ETIQUETA = new Set([
   "bloque-bajo",
   "bloque-medio",
   "bloque-alto",
   "numero",
   "crono",
+  "cambio",
+  "cobertura-2x1",
+  "cobertura-tercer-hombre",
+  "fallo-marcaje",
 ]);
-const TEXTO_ETIQUETA = /^(BLOQUE (BAJO|MEDIO|ALTO)|P\d{1,2}|\d{1,3}’)$/;
+const TEXTO_ETIQUETA = /^(BLOQUE (BAJO|MEDIO|ALTO)|P\d{1,2}|\d{1,3}’|\d{1,2}↔\d{1,2}|2×1 BIEN RESUELTO|COBERTURA 3ER HOMBRE|FALLO DE MARCAJE)$/;
 // Nombres de equipo (P1): texto de la casa acotado — una línea corta, sin
 // saltos ni espacios de más (el sello del nombre no es una nota libre).
 const NOMBRE_EQUIPO = /^[^<>\n\r]{1,24}$/;
@@ -255,6 +284,33 @@ function normalizarEstado(bruto: unknown): EstadoPizarra | null {
   // (true o false); una pizarra del Ciclo 10 o antes no trae la clave y
   // abre con los dorsales a la vista (por defecto del vídeo).
   if (typeof e.dorsales === "boolean") estado.dorsales = e.dorsales;
+
+  // Los CAMBIOS con su comentario (P7): dorsales acotados, minuto acotado y
+  // comentario de UNA línea sin caracteres de control (≤ 280).
+  if (Array.isArray(e.cambios)) {
+    const cambios: NonNullable<EstadoPizarra["cambios"]> = [];
+    for (const c of e.cambios.slice(0, MAX_CAMBIOS)) {
+      if (!c || typeof c !== "object") continue;
+      const r = c as Record<string, unknown>;
+      if (typeof r.id !== "string" || !ID_OK.test(r.id)) continue;
+      const sale = num(r.sale, 1, 99, 0);
+      const entra = num(r.entra, 1, 99, 0);
+      if (sale < 1 || entra < 1) continue;
+      const limpio: NonNullable<EstadoPizarra["cambios"]>[number] = {
+        id: r.id,
+        sale: Math.round(sale),
+        entra: Math.round(entra),
+      };
+      if (typeof r.minuto === "number" && Number.isFinite(r.minuto)) {
+        limpio.minuto = Math.round(num(r.minuto, 0, 130, 0));
+      }
+      if (typeof r.comentario === "string" && r.comentario.trim().length > 0) {
+        limpio.comentario = r.comentario.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 280);
+      }
+      cambios.push(limpio);
+    }
+    if (cambios.length > 0) estado.cambios = cambios;
+  }
 
   if (JSON.stringify(estado).length > MAX_ESTADO_BYTES) return null;
   return estado;

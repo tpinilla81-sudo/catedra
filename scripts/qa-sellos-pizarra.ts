@@ -65,7 +65,7 @@ check("abrir una pizarra restaura los sellos si vienen (y [] si no)", pizSrc.inc
 check("el reinicio limpia los sellos", pizSrc.includes("setSeleccionada(null);\n    setEtiquetas([]);"));
 
 // ── 4 · EL SERVIDOR: lista blanca estricta ───────────────────────────────────
-check("EstadoPizarra lleva etiquetas OPCIONAL (compatibilidad con lo guardado antes)", actSrc.includes("etiquetas?: Array<{") && actSrc.includes('clase: "bloque-bajo" | "bloque-medio" | "bloque-alto" | "numero" | "crono";'));
+check("EstadoPizarra lleva etiquetas OPCIONAL (compatibilidad con lo guardado antes)", actSrc.includes("etiquetas?: Array<{") && actSrc.includes('"bloque-bajo"') && actSrc.includes('"crono"') && actSrc.includes('"cobertura-2x1"'));
 check("tope de sellos por pizarra (MAX_ETIQUETAS = 60)", actSrc.includes("const MAX_ETIQUETAS = 60"));
 check("valida clase y texto con LISTA BLANCA (el sello no es una nota libre)", actSrc.includes("TIPOS_ETIQUETA.has(r.clase)") && actSrc.includes("TEXTO_ETIQUETA.test(r.texto.trim())"));
 check("las pizarras sin sellos se guardan sin la clave (compatible byte a byte)", actSrc.includes("...(etiquetas.length > 0 ? { etiquetas } : {})"));

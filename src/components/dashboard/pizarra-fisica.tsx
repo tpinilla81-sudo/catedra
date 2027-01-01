@@ -109,6 +109,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ArrowLeftRight,
   Contrast,
   FolderOpen,
   Hand,
@@ -116,6 +117,7 @@ import {
   Maximize2,
   Minimize2,
   Pause,
+  Pencil,
   Play,
   RotateCcw,
   Save,
@@ -176,12 +178,34 @@ type Figura = {
 // (P1…P99 con su −/+) y, desde el Ciclo 11 (P4, 07:41), el CRONO (el minuto
 // en marcha, estampado como 43’ para sincronizar con el vídeo). Tocar un
 // sello lo quita; tocar espacio libre estampa.
-type ClaseSello = "bloque-bajo" | "bloque-medio" | "bloque-alto" | "numero" | "crono";
+type ClaseSello =
+  | "bloque-bajo"
+  | "bloque-medio"
+  | "bloque-alto"
+  | "numero"
+  | "crono"
+  | "cambio"
+  | "cobertura-2x1"
+  | "cobertura-tercer-hombre"
+  | "fallo-marcaje";
 type Sello = {
   id: string;
   clase: ClaseSello;
   texto: string;
   x: number; y: number; // % del tapiz (0..100)
+};
+
+// ─── LOS CAMBIOS CON SU COMENTARIO (P7 del vídeo, 10:05-11:03): «clicar el
+// cambio (el 8 por el 15) y escribir «minuto 73: cambio al jugador 8 por el
+// 15; pasa a ocupar la posición de central y el 16 pasará al medio centro»
+// — es importante porque los cambios son frecuentes». Cada cambio vive en la
+// lista del tablero y su chip 8↔15 se estampa sobre el tapiz.
+type CambioPizarra = {
+  id: string;
+  sale: number; // dorsal que sale (1-99)
+  entra: number; // dorsal que entra (1-99)
+  minuto?: number;
+  comentario?: string;
 };
 
 const BLOQUES: Array<{
@@ -199,6 +223,22 @@ const ESTILO_BLOQUE: Record<"bloque-bajo" | "bloque-medio" | "bloque-alto", stri
   "bloque-bajo": "text-[#cf3f36] border-[#cf3f36]/45",
   "bloque-medio": "text-[#8a6206] border-[#8a6206]/45",
   "bloque-alto": "text-[#1d50b5] border-[#1d50b5]/45",
+};
+
+// ─── LAS ILUSTRACIONES DE COBERTURAS Y MARCAJES (P6 del vídeo, 09:08):
+// «un dos contra uno bien resuelto, la cobertura con tercer hombre y el
+// aviso del fallo de marcaje (cuatro contra dos aparente con peligro)».
+// Tres sellos armables con las tintas de SIEMPRE, colocables donde pasa la
+// acción.
+const COBERTURAS: Array<{ clase: "cobertura-2x1" | "cobertura-tercer-hombre" | "fallo-marcaje"; nombre: string }> = [
+  { clase: "cobertura-2x1", nombre: "2×1 BIEN RESUELTO" },
+  { clase: "cobertura-tercer-hombre", nombre: "COBERTURA 3ER HOMBRE" },
+  { clase: "fallo-marcaje", nombre: "FALLO DE MARCAJE" },
+];
+const ESTILO_COBERTURA: Record<"cobertura-2x1" | "cobertura-tercer-hombre" | "fallo-marcaje", string> = {
+  "cobertura-2x1": "text-[#1f7a3d] border-[#1f7a3d]/45",
+  "cobertura-tercer-hombre": "text-[#1d50b5] border-[#1d50b5]/45",
+  "fallo-marcaje": "text-[#cf3f36] border-[#cf3f36]/45",
 };
 
 // ---------- constantes físicas ----------
@@ -592,6 +632,15 @@ export function PizarraFisica({
     rival: "EQUIPO DOS",
   });
   const [nombreEditando, setNombreEditando] = useState<EquipoIman | null>(null);
+  // ─── CAMBIOS CON COMENTARIO (P7, 10:05-11:03): la lista del tablero y su
+  // chip 8↔15 estampado. «Es importante porque los cambios son frecuentes».
+  const [cambios, setCambios] = useState<CambioPizarra[]>([]);
+  const [panelCambios, setPanelCambios] = useState(false);
+  const [cambioEditando, setCambioEditando] = useState<string | null>(null);
+  const [cambioSale, setCambioSale] = useState(8);
+  const [cambioEntra, setCambioEntra] = useState(15);
+  const [cambioMinuto, setCambioMinuto] = useState("");
+  const [cambioComentario, setCambioComentario] = useState("");
   // Toda pantalla (3ª vuelta): expansión del tablero a todo el viewport.
   const [todaPantalla, setTodaPantalla] = useState(false);
   // Guardar y abrir pizarras (4ª vuelta): tarjetas sobre el tablero.
@@ -783,6 +832,9 @@ export function PizarraFisica({
     setNombreEditando(null);
     setCronoSegs(0);
     setCronoCorriendo(false);
+    setCambios([]);
+    setPanelCambios(false);
+    setCambioEditando(null);
   }, [limpiarTinta]);
 
   // ---------- guardar y abrir pizarras (4ª vuelta) ----------
@@ -793,7 +845,7 @@ export function PizarraFisica({
   }, []);
 
   // La foto física del tablero: fichas, tinta, trazos con regla, sellos,
-  // superficie, dorsales y los nombres de los equipos.
+  // superficie, dorsales, nombres y los cambios con su comentario.
   const construirEstado = useCallback((): EstadoPizarra => {
     return {
       version: 1,
@@ -802,10 +854,11 @@ export function PizarraFisica({
       trazos: trazosRef.current,
       figuras,
       etiquetas,
+      cambios,
       nombres,
       dorsales: dorsalesVisibles,
     };
-  }, [superficie, imanes, figuras, etiquetas, nombres, dorsalesVisibles]);
+  }, [superficie, imanes, figuras, etiquetas, cambios, nombres, dorsalesVisibles]);
 
   const guardarEn = useCallback(
     async (partido: PartidoPizarra, reemplazarId?: string) => {
@@ -867,6 +920,11 @@ export function PizarraFisica({
           rival: e.nombres?.rival?.trim() || "EQUIPO DOS",
         });
         setDorsalesVisibles(e.dorsales !== false);
+        // Ciclo 12: los cambios con su comentario vuelven tal cual; una
+        // pizarra del Ciclo 11 o antes abre sin ellos.
+        setCambios(Array.isArray(e.cambios) ? e.cambios : []);
+        setPanelCambios(false);
+        setCambioEditando(null);
         setNombreEditando(null);
         setSeleccionada(null);
         setFiguraViva(null);
@@ -894,6 +952,92 @@ export function PizarraFisica({
     } catch {
       setAviso({ texto: "No se pudo quitar la pizarra.", tipo: "rojo" });
     }
+  }, []);
+
+  // ---------- CAMBIOS con comentario (P7, 10:05-11:03) ----------
+  // «clicar el cambio (el 8 por el 15) y escribir…». El formulario abre con
+  // el MINUTO DEL CRONO (mismo sincronismo del vídeo) y al guardar, el chip
+  // 8↔15 se estampa al momento sobre el tapiz (tocar el chip lo quita; el
+  // cambio sigue en la lista y puede re-estamparse).
+  const abrirFormCambio = useCallback(
+    (c: CambioPizarra | null) => {
+      if (c) {
+        setCambioEditando(c.id);
+        setCambioSale(c.sale);
+        setCambioEntra(c.entra);
+        setCambioMinuto(c.minuto != null ? String(c.minuto) : "");
+        setCambioComentario(c.comentario ?? "");
+      } else {
+        setCambioEditando(null);
+        setCambioSale(8);
+        setCambioEntra(15);
+        setCambioMinuto(String(Math.floor(cronoSegs / 60)));
+        setCambioComentario("");
+      }
+    },
+    [cronoSegs],
+  );
+
+  const guardarCambio = useCallback(() => {
+    const sale = Math.min(99, Math.max(1, Math.round(cambioSale || 0)));
+    const entra = Math.min(99, Math.max(1, Math.round(cambioEntra || 0)));
+    if (sale < 1 || entra < 1) return;
+    const minutoRaw = parseInt(cambioMinuto, 10);
+    const comentario = cambioComentario.trim().slice(0, 280);
+    const conMinuto = Number.isFinite(minutoRaw)
+      ? { minuto: Math.min(130, Math.max(0, minutoRaw)) }
+      : {};
+    const conComentario = comentario ? { comentario } : {};
+    if (cambioEditando) {
+      setCambios((prev) =>
+        prev.map((c) =>
+          c.id === cambioEditando ? { ...c, sale, entra, ...conMinuto, ...conComentario } : c,
+        ),
+      );
+      setEtiquetas((prev) =>
+        prev.map((s) =>
+          s.id === `cambio-${cambioEditando}` ? { ...s, texto: `${sale}↔${entra}` } : s,
+        ),
+      );
+    } else {
+      const id = `cambio-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      const nuevo: CambioPizarra = { id, sale, entra, ...conMinuto, ...conComentario };
+      setCambios((prev) => [...prev, nuevo].slice(0, 30));
+      setEtiquetas((prev) => [
+        ...prev,
+        {
+          id: `cambio-${id}`,
+          clase: "cambio" as ClaseSello,
+          texto: `${sale}↔${entra}`,
+          x: 50,
+          y: 12 + (prev.filter((s) => s.clase === "cambio").length % 6) * 6,
+        },
+      ]);
+    }
+    setCambioEditando(null);
+    setCambioComentario("");
+  }, [cambioSale, cambioEntra, cambioMinuto, cambioComentario, cambioEditando]);
+
+  const borrarCambio = useCallback((id: string) => {
+    setCambios((prev) => prev.filter((c) => c.id !== id));
+    setEtiquetas((prev) => prev.filter((s) => s.id !== `cambio-${id}`));
+  }, []);
+
+  const estamparCambio = useCallback((c: CambioPizarra) => {
+    setEtiquetas((prev) =>
+      prev.some((s) => s.id === `cambio-${c.id}`)
+        ? prev
+        : [
+            ...prev,
+            {
+              id: `cambio-${c.id}`,
+              clase: "cambio" as ClaseSello,
+              texto: `${c.sale}↔${c.entra}`,
+              x: 50,
+              y: 12 + (prev.filter((s) => s.clase === "cambio").length % 6) * 6,
+            },
+          ],
+    );
   }, []);
 
   // ---------- gestos sobre el tapiz (Pointer Events; táctil incluido) ----------
@@ -986,7 +1130,8 @@ export function PizarraFisica({
       }
       const nx = clamp01((e.clientX - rect.left) / rect.width);
       const ny = clamp01((e.clientY - rect.top) / rect.height);
-      const esBloque = selloArmado !== "numero" && selloArmado !== "crono";
+      const esBloque = selloArmado.startsWith("bloque-");
+      const esCobertura = selloArmado.startsWith("cobertura-");
       const nueva: Sello = {
         id: `sello-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
         clase: selloArmado,
@@ -994,7 +1139,11 @@ export function PizarraFisica({
           ? BLOQUES.find((b) => b.clase === selloArmado)!.nombre
           : selloArmado === "crono"
             ? cronoMinuto
-            : `P${numeroPizarra}`,
+            : selloArmado === "numero"
+              ? `P${numeroPizarra}`
+              : esCobertura
+                ? COBERTURAS.find((c) => c.clase === selloArmado)!.nombre
+                : `P${numeroPizarra}`,
         x: nx * 100,
         y: ny * 100,
       };
@@ -1345,9 +1494,13 @@ export function PizarraFisica({
                 className={
                   s.clase === "numero"
                     ? "absolute z-20 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#2e2c27]/85 text-[11px] font-black text-white shadow"
-                    : s.clase === "crono"
+                    : s.clase === "crono" || s.clase === "cambio"
                       ? "absolute z-20 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-[#2e2c27]/85 px-1.5 py-0.5 font-mono text-[10px] font-black text-white shadow"
-                      : `absolute z-20 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md border bg-white/90 px-1.5 py-0.5 text-[10px] font-black shadow ${ESTILO_BLOQUE[s.clase as "bloque-bajo" | "bloque-medio" | "bloque-alto"]}`
+                      : `absolute z-20 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md border bg-white/90 px-1.5 py-0.5 text-[10px] font-black shadow ${
+                          s.clase.startsWith("cobertura-")
+                            ? ESTILO_COBERTURA[s.clase as "cobertura-2x1" | "cobertura-tercer-hombre" | "fallo-marcaje"]
+                            : ESTILO_BLOQUE[s.clase as "bloque-bajo" | "bloque-medio" | "bloque-alto"]
+                        }`
                 }
                 style={{ left: `${s.x}%`, top: `${s.y}%` }}
               >
@@ -1373,7 +1526,7 @@ export function PizarraFisica({
                 <div
                   key={m.id}
                   data-iman={m.id}
-                  className="absolute transition-transform duration-150"
+                  className="absolute"
                   style={{
                     left: `${m.x}%`,
                     top: `${m.y}%`,
@@ -1756,6 +1909,20 @@ export function PizarraFisica({
               >
                 {cronoMinuto}
               </button>
+              {/* COBERTURAS y MARCAJES armables (P6 del vídeo, 09:08) */}
+              {COBERTURAS.map((c) => (
+                <button
+                  key={c.clase}
+                  type="button"
+                  onClick={() => setSelloArmado(c.clase)}
+                  title={`${c.nombre} armado — toca la pizarra para estamparlo`}
+                  aria-pressed={selloArmado === c.clase}
+                  data-testid={`pizarra-sello-${c.clase}`}
+                  className={`rounded-md border bg-white/90 px-1.5 py-0.5 text-[8px] font-black leading-none transition ${ESTILO_COBERTURA[c.clase]} ${selloArmado === c.clase ? "ring-2 ring-slate-500 ring-offset-1" : "opacity-65 hover:opacity-100"}`}
+                >
+                  {c.nombre === "2×1 BIEN RESUELTO" ? "2×1 OK" : c.nombre === "COBERTURA 3ER HOMBRE" ? "COBERTURA" : "FALLO"}
+                </button>
+              ))}
             </span>
           )}
 
@@ -1767,6 +1934,19 @@ export function PizarraFisica({
 
           {/* Acciones de la pizarra — antes en el riel superior, ahora en la
               bandeja bajo el campo (siguen fuera del campo, 5ª vuelta) */}
+          <button
+            data-esquina
+            type="button"
+            onClick={() => {
+              setPanelCambios(true);
+              abrirFormCambio(null);
+            }}
+            title={`Cambios del partido — el 8 por el 15, con su minuto y su comentario (${cambios.length})`}
+            data-testid="pizarra-cambios"
+            className={claseRiel}
+          >
+            <ArrowLeftRight className="h-4 w-4" />
+          </button>
           <button
             data-esquina
             type="button"
@@ -2015,6 +2195,202 @@ export function PizarraFisica({
                       );
                     })}
                 </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= CAMBIOS CON COMENTARIO (Ciclo 12 · P7) =================
+          «clicar el cambio (el 8 por el 15) y escribir «minuto 73: cambio al
+          jugador 8 por el 15; pasa a ocupar la posición de central…»» — la
+          tarjeta sobre el tablero, igual que Guardar/Abrir. */}
+      {panelCambios && (
+        <div
+          className="fixed inset-0 z-[95] flex items-center justify-center p-3 sm:p-4"
+          style={{ background: "rgba(16,22,18,0.52)", backdropFilter: "blur(3px)" }}
+          onClick={() => setPanelCambios(false)}
+          role="presentation"
+        >
+          <div
+            className="w-full max-w-sm overflow-hidden rounded-[18px] border border-slate-300/70 bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Cambios del partido"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <ArrowLeftRight className="h-4 w-4 shrink-0 text-brand-600" />
+                <div className="min-w-0">
+                  <p className="text-sm font-black leading-tight text-peel">Cambios del partido</p>
+                  <p className="truncate text-[10px] leading-tight text-[#6c8070]">
+                    {cambios.length} anotados · el minuto sale del crono
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPanelCambios(false)}
+                title="Cerrar"
+                className="rounded-full p-1.5 text-slate-500 transition hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="max-h-[62dvh] overflow-y-auto overscroll-contain px-3 py-2.5">
+              {/* formulario: nuevo cambio o el que se está editando */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5" data-testid="pizarra-cambio-form">
+                <p className="mb-2 text-[10px] font-black uppercase tracking-wide text-[#6c8070]">
+                  {cambioEditando ? "Editar el cambio" : "Nuevo cambio — el 8 por el 15"}
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <label className="flex items-center gap-1 text-[10px] font-black text-slate-600">
+                    Sale
+                    <input
+                      type="number"
+                      min={1}
+                      max={99}
+                      value={cambioSale}
+                      onChange={(e) => setCambioSale(parseInt(e.target.value, 10) || 0)}
+                      aria-label="Dorsal que sale"
+                      data-testid="pizarra-cambio-sale"
+                      className="w-14 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-center font-mono text-[12px] font-black text-slate-800 focus:outline-none"
+                    />
+                  </label>
+                  <ArrowLeftRight className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+                  <label className="flex items-center gap-1 text-[10px] font-black text-slate-600">
+                    Entra
+                    <input
+                      type="number"
+                      min={1}
+                      max={99}
+                      value={cambioEntra}
+                      onChange={(e) => setCambioEntra(parseInt(e.target.value, 10) || 0)}
+                      aria-label="Dorsal que entra"
+                      data-testid="pizarra-cambio-entra"
+                      className="w-14 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-center font-mono text-[12px] font-black text-slate-800 focus:outline-none"
+                    />
+                  </label>
+                  <label className="flex items-center gap-1 text-[10px] font-black text-slate-600">
+                    Min
+                    <input
+                      type="number"
+                      min={0}
+                      max={130}
+                      value={cambioMinuto}
+                      onChange={(e) => setCambioMinuto(e.target.value)}
+                      placeholder="—"
+                      aria-label="Minuto del cambio (sale del crono)"
+                      data-testid="pizarra-cambio-minuto"
+                      className="w-14 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-center font-mono text-[12px] font-black text-slate-800 focus:outline-none"
+                    />
+                  </label>
+                </div>
+                <input
+                  type="text"
+                  value={cambioComentario}
+                  maxLength={280}
+                  onChange={(e) => setCambioComentario(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      guardarCambio();
+                    }
+                  }}
+                  placeholder="minuto 73: el 8 pasa al central y el 16 al medio centro…"
+                  aria-label="Comentario del cambio"
+                  data-testid="pizarra-cambio-comentario"
+                  className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-[12px] font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none"
+                />
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <span className="text-[10px] text-slate-400">
+                    {cambioComentario.length}/280 · el chip {cambioSale}↔{cambioEntra} se estampa al guardar
+                  </span>
+                  <div className="flex gap-1.5">
+                    {cambioEditando && (
+                      <button
+                        type="button"
+                        onClick={() => abrirFormCambio(null)}
+                        className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-[10px] font-black text-slate-500 transition hover:bg-slate-100"
+                        data-testid="pizarra-cambio-cancel"
+                      >
+                        Cancelar
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={guardarCambio}
+                      disabled={cambioSale < 1 || cambioEntra < 1}
+                      className="rounded-lg bg-brand-600 px-3 py-1.5 text-[10px] font-black text-cream transition hover:bg-brand-500 disabled:opacity-50"
+                      data-testid="pizarra-cambio-guardar"
+                    >
+                      {cambioEditando ? "Guardar cambio" : "Anotar cambio"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* lista de cambios anotados */}
+              {cambios.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-slate-300 px-3 py-4 text-center text-[11px] italic text-slate-500" data-testid="pizarra-cambios-vacio">
+                  Sin cambios anotados todavía. Los cambios son frecuentes: anótalos
+                  con su minuto y lo que pasará en el campo.
+                </p>
+              ) : (
+                <ul className="mt-2 space-y-1.5" data-testid="pizarra-cambios-lista">
+                  {cambios.map((c) => (
+                    <li
+                      key={c.id}
+                      className="rounded-xl border border-slate-200 bg-white px-2.5 py-2"
+                      data-testid={`pizarra-cambio-${c.id}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[12px] font-black text-slate-800">
+                          {c.minuto != null ? `${c.minuto}’ · ` : ""}{c.sale}↔{c.entra}
+                        </span>
+                        <span className="flex shrink-0 gap-1">
+                          <button
+                            type="button"
+                            onClick={() => abrirFormCambio(c)}
+                            title="Clicar el cambio para escribir o corregir su comentario"
+                            aria-label={`Editar el cambio ${c.sale} por ${c.entra}`}
+                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                            data-testid="pizarra-cambio-editar"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => estamparCambio(c)}
+                            title="Estampar el chip del cambio sobre el tapiz"
+                            aria-label={`Estampar el chip ${c.sale}↔${c.entra}`}
+                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-brand-600"
+                            data-testid="pizarra-cambio-estampar"
+                          >
+                            <Stamp className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => borrarCambio(c.id)}
+                            title="Tirar este cambio (y su chip)"
+                            aria-label={`Tirar el cambio ${c.sale} por ${c.entra}`}
+                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-500"
+                            data-testid="pizarra-cambio-borrar"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </span>
+                      </div>
+                      {c.comentario && (
+                        <p className="mt-1 text-[11px] leading-snug text-slate-600" data-testid="pizarra-cambio-texto">
+                          {c.comentario}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
           </div>

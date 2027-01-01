@@ -125,7 +125,7 @@ CHECK("la banda va DESPUÉS del tapiz (todo fuera del campo)", (() => {
   const tapiz = fisica.indexOf("ref={tapizRef}");
   return banda >= 0 && tapiz >= 0 && tapiz < banda;
 })());
-CHECK("los 5 botones de acción usan el estilo del riel (superficie, guardar, abrir, pantalla, reinicio)", (fisicaCode.match(/className=\{claseRiel\}/g) ?? []).length === 5);
+CHECK("los 6 botones de acción usan el estilo del riel (cambios del Ciclo 12 + superficie, guardar, abrir, pantalla, reinicio)", (fisicaCode.match(/className=\{claseRiel\}/g) ?? []).length === 6);
 CHECK("el campo ya NO tiene botones de esquina absolutos encima", !/right-2\.5 top-2\.5/.test(fisicaCode) && !/left-2\.5 top-2\.5/.test(fisicaCode));
 CHECK("iconos de 16 px (visibles, «que se vean bien»)", /<Save className="h-4 w-4" \/>/.test(fisica) && /<FolderOpen className="h-4 w-4" \/>/.test(fisica));
 CHECK("NADA oculto tras el borde: flex-wrap en la banda y SIN overflow-x (8ª vuelta)", /mt-2 flex flex-none flex-wrap items-center gap-x-1 gap-y-1/.test(fisica) && !/gap-x-1\.5 overflow-x-auto \[-ms-overflow-style:none\]/.test(fisica) && !/\[scrollbar-width:none\] \[&::-webkit-scrollbar\]:hidden/.test(fisica));
@@ -240,7 +240,7 @@ CHECK("el botón es data-esquina (no arranca gestos del tapiz)", (() => {
   const btn = fisicaCode.indexOf("onClick={alternarPantallaCompleta}");
   return btn > -1 && fisicaCode.slice(Math.max(0, btn - 300), btn).includes("data-esquina");
 })());
-CHECK("6 botones data-esquina (✕ de trazo + 5 del riel)", (fisicaCode.match(/data-esquina(?!\])/g) ?? []).length === 6);
+CHECK("7 botones data-esquina (✕ de trazo + 6 del riel — entra CAMBIOS)", (fisicaCode.match(/data-esquina(?!\])/g) ?? []).length === 7);
 CHECK("a toda pantalla OCUPA todo el viewport (fijo, columna, sin scroll)", /fixed inset-0 z-\[90\] flex flex-col select-none overflow-hidden/.test(fisica));
 CHECK("sin tablero de proporción fija centrado (se acabó el tablero pequeño con negro alrededor)", !/calc\(\(100dvh - 150px\) \* 1\.6129\)/.test(fisica) && !/m-auto/.test(fisicaCode));
 CHECK("respeta las safe areas del iPhone (env(safe-area-inset-*))", (fisica.match(/env\(safe-area-inset-/g) ?? []).length === 4);
