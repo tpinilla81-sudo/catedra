@@ -9,7 +9,7 @@ import type { LibraryData } from "@/components/library/types";
 import { TaskDetailSheet, TasksTab } from "@/components/library/tasks-tab";
 import type { TreeCreatePreset } from "@/components/library/tasks-tree";
 import { TaskEditor } from "@/components/library/task-editor";
-import { saveSubTarea, deleteSubTarea } from "@/app/dashboard/library/actions";
+import { saveSubTarea, deleteSubTarea, sembrarTareasEjemplo } from "@/app/dashboard/library/actions";
 import { useToast } from "@/hooks/use-toast";
 
 // ============================================================================
@@ -49,8 +49,30 @@ export function TareasFactoryView({
   } | null>(null);
   const [taskDetailId, setTaskDetailId] = useState<string | null>(null);
   const [addBusy, startAddTransition] = useTransition();
+  const [semBusy, startSembrar] = useTransition();
   const { toast } = useToast();
   const router = useRouter();
+
+  // ─── SEMILLA DE TAREAS DE EJEMPLO (T del vídeo, 26:54-27:52): «tener una
+  // base de datos de tareas donde hayan al menos [algunas] de ejemplo… que
+  // luego las meta el que tiene la aplicación». UN toque, idempotente (si el
+  // título ya existe no se duplica); el resultado NUNCA es silencioso.
+  const sembrarEjemplos = () => {
+    if (!canWrite) return;
+    startSembrar(async () => {
+      const res = await sembrarTareasEjemplo();
+      if (res.ok) {
+        toast({
+          title: `Tareas de ejemplo: ${res.sembradas} sembradas · ${res.yaEstaban} ya estaban`,
+          description: "Están en el catálogo como tuyas: edítalas o bórralas desde el editor.",
+          duration: 5000,
+        });
+        router.refresh();
+      } else {
+        toast({ title: "No se pudo sembrar", description: res.error, duration: 5000 });
+      }
+    });
+  };
 
   // Tarea FRESCA del servidor para la ficha abierta y para el editor; si la
   // borraron por detrás (otro usuario), la ficha se cierra sola y el editor no
@@ -139,6 +161,38 @@ export function TareasFactoryView({
               <p className="text-xs text-[#6c8070]">
                 Puedes consultar el catálogo completo aquí debajo, en modo lectura.
               </p>
+            </div>
+          )}
+
+          {/* ─── SEMILLA: la base de datos de tareas de ejemplo del vídeo ─── */}
+          {canWrite && (
+            <div
+              className="rounded-2xl border border-cream-border bg-white p-4"
+              data-testid="sembrar-tareas"
+            >
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div className="min-w-0">
+                  <p className="text-sm font-black text-peel">
+                    Tareas de ejemplo de la Cátedra
+                  </p>
+                  <p className="text-xs text-[#6c8070] leading-relaxed mt-0.5 max-w-lg">
+                    La base de datos arranca con 8 tareas reales de la casa —
+                    rondos, posesión, salida de balón, las dos transiciones,
+                    bloque medio, SSG y A.B.P. — se siembran como TUYAS para
+                    editarlas o borrarlas desde el editor. Si una ya existe con
+                    el mismo nombre, no se duplica.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={sembrarEjemplos}
+                  disabled={semBusy}
+                  data-testid="btn-sembrar-tareas"
+                  className="shrink-0 min-h-[44px] rounded-2xl bg-brand-600 hover:bg-brand text-white font-black text-sm px-3 transition disabled:opacity-60"
+                >
+                  {semBusy ? "Sembrando…" : "Sembrar las 8 de ejemplo"}
+                </button>
+              </div>
             </div>
           )}
 

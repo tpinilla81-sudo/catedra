@@ -19,7 +19,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { User } from "@prisma/client";
+import type { GamePhase, User } from "@prisma/client";
 import { FIELD_ZONE_DEFAULT, FIELD_ZONE_VALUES } from "@/lib/field-zone";
 import { normalizeEquipment } from "@/lib/training-gear";
 import { getSessionUser } from "@/lib/session";
@@ -510,4 +510,167 @@ export async function deleteSubTarea(id: string): Promise<ActionResult> {
   await db.taskSubTarea.delete({ where: { id } });
   revalidateLibrary();
   return { ok: true, id };
+}
+
+// ============================================================================
+// SEMILLA DE TAREAS DE EJEMPLO (T del vídeo del míster 30-12-2026, 26:54-27:52):
+// «tener una base de datos de tareas donde hayan al menos [algunas] de
+// ejemplo… que luego las meta el que tiene la aplicación: la construye y la
+// meta aquí dentro». UN TOQUE siembra 8 tareas REALES de la casa (rondos,
+// posesión, salida de balón, transiciones, bloque medio, SSG y A.B.P.) como
+// tareas DEL CLUB — editables y borrables desde el editor de siempre.
+// Idempotente: si el título ya existe en el catálogo visible del tenant
+// (propio o Cátedra, insensible a mayúsculas), NO se duplica.
+// ============================================================================
+type SembrarResult =
+  | { ok: true; sembradas: number; yaEstaban: number }
+  | { ok: false; error: string };
+
+const TAREAS_EJEMPLO: Array<{
+  title: string;
+  objective: string;
+  family: string;
+  phases: GamePhase[];
+  playersMin: number;
+  playersMax: number | null;
+  durationMin: number;
+  space: [number, number] | null;
+}> = [
+  {
+    title: "Rondo 4v4+2 en rombo",
+    objective:
+      "Circulación rápida en rombo con dos apoyos interiores: el que la cede, cambia de posición. Primer toque orientado y cuerpo abierto.",
+    family: "rondos",
+    phases: ["OFFENSIVE"],
+    playersMin: 6,
+    playersMax: 10,
+    durationMin: 12,
+    space: [20, 20],
+  },
+  {
+    title: "Posesión 6v6+2 con dos comodines",
+    objective:
+      "Conservar y progresar con dos comodines siempre libres: romper líneas con el tercer hombre y no perder el orden de salida.",
+    family: "fase-ofensiva",
+    phases: ["OFFENSIVE"],
+    playersMin: 8,
+    playersMax: 14,
+    durationMin: 15,
+    space: [30, 25],
+  },
+  {
+    title: "Salida de balón 3+2 contra presión 2-2",
+    objective:
+      "Salida corta desde el portero contra presión en dos líneas: tres jugadores de construcción más doble pivote para superar la primera presión.",
+    family: "fase-ofensiva",
+    phases: ["OFFENSIVE"],
+    playersMin: 7,
+    playersMax: 9,
+    durationMin: 14,
+    space: [35, 30],
+  },
+  {
+    title: "Presión tras pérdida: 6 segundos",
+    objective:
+      "Al perder, presión inmediata en la zona del balón: seis segundos para robar o replegar ordenados. La reacción manda sobre la posición.",
+    family: "transicion-defensiva",
+    phases: ["DEF_TRANSITION"],
+    playersMin: 8,
+    playersMax: 12,
+    durationMin: 10,
+    space: [25, 20],
+  },
+  {
+    title: "Del robo al pase filtrante",
+    objective:
+      "Recuperar y atacar la espalda en tres toques: conducción, pase filtrante y llegada al área. El que roba, decide rápido.",
+    family: "transicion-ofensiva",
+    phases: ["OFF_TRANSITION"],
+    playersMin: 6,
+    playersMax: 10,
+    durationMin: 12,
+    space: [30, 25],
+  },
+  {
+    title: "Bloque medio 4-4-2: basculación y cobertura",
+    objective:
+      "Desplazamientos del bloque medio en 4-4-2: basculación del lateral, cobertura del central y línea compacta entre líneas.",
+    family: "fase-defensiva",
+    phases: ["DEFENSIVE"],
+    playersMin: 8,
+    playersMax: 11,
+    durationMin: 15,
+    space: [40, 30],
+  },
+  {
+    title: "SSG 4v4 con cuatro porterías exteriores",
+    objective:
+      "Cuatro miniporterías en las esquinas: decidir entre atacar la portería cercana o cambiar de juego a la contraria. Orientación corporal constante.",
+    family: "ssg",
+    phases: ["OFFENSIVE", "DEFENSIVE"],
+    playersMin: 8,
+    playersMax: 8,
+    durationMin: 16,
+    space: [30, 25],
+  },
+  {
+    title: "A.B.P.: corner a favor al palo corto",
+    objective:
+      "Corner a favor: bloqueo al palo corto, hombre al segundo palo y salida al primer toque. También la retirada defensiva si se pierde.",
+    family: "abp",
+    phases: ["SET_PIECE"],
+    playersMin: 9,
+    playersMax: 11,
+    durationMin: 12,
+    space: null,
+  },
+];
+
+export async function sembrarTareasEjemplo(): Promise<SembrarResult> {
+  const { db, clubId, user } = await requireLibraryContext();
+  if (!clubId) {
+    return {
+      ok: false,
+      error: "Las tareas de ejemplo se siembran en el Taller de un club.",
+    };
+  }
+  const titulos = TAREAS_EJEMPLO.map((t) => t.title);
+  const existentes = await db.task.findMany({
+    where: {
+      title: { in: titulos, mode: "insensitive" },
+      OR: [{ clubId }, { clubId: null }],
+    },
+    select: { title: true },
+  });
+  const yaHay = new Set(existentes.map((t) => t.title.toLowerCase()));
+  let sembradas = 0;
+  let yaEstaban = 0;
+  for (const t of TAREAS_EJEMPLO) {
+    if (yaHay.has(t.title.toLowerCase())) {
+      yaEstaban++;
+      continue;
+    }
+    await db.task.create({
+      data: {
+        clubId,
+        createdById: user.id,
+        title: t.title,
+        objective: t.objective,
+        phases: t.phases,
+        spaceLengthM: t.space?.[0] ?? null,
+        spaceWidthM: t.space?.[1] ?? null,
+        playersMin: t.playersMin,
+        playersMax: t.playersMax,
+        durationMin: t.durationMin,
+        family: t.family,
+        intensity: "MEDIUM",
+        teamSizes: [],
+        etapasFormacion: [],
+        nivel3Ids: [],
+      },
+    });
+    sembradas++;
+  }
+  revalidateLibrary();
+  return { ok: true, sembradas, yaEstaban };
 }
