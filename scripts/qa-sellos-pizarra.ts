@@ -46,7 +46,7 @@ const actSrc = readFileSync(path.join(ROOT, "src/app/dashboard/pizarra/actions.t
 // ── 1 · LA HERRAMIENTA ──────────────────────────────────────────────────────
 check('el modo «sellos» existe en la pizarra', pizSrc.includes('type Modo = "mano" | "rotulador" | "borrador" | "fichas" | "sellos" | TipoTrazo'));
 check("los 3 bloques del vídeo con su nombre exacto", ["BLOQUE BAJO", "BLOQUE MEDIO", "BLOQUE ALTO"].every((b) => pizSrc.includes(`nombre: "${b}"`)));
-check("botón de la herramienta con icono Stamp y etiqueta «Sellos»", pizSrc.includes("<Stamp className=") && pizSrc.includes("Sellos — bloque bajo/medio/alto y número de pizarra"));
+check("botón de la herramienta con icono Stamp y etiqueta «Sellos» (con el crono del Ciclo 11)", pizSrc.includes("<Stamp className=") && pizSrc.includes("Sellos — bloque bajo/medio/alto, número de pizarra y crono"));
 check("paleta de sellos SOLO con la herramienta activa", pizSrc.includes('{modo === "sellos" && ('));
 check("bloques armables con aria-pressed y anillo al activarse", pizSrc.includes("setSelloArmado(b.clase)") && pizSrc.includes("aria-pressed={selloArmado === b.clase}"));
 check("el número de pizarra con stepper −/+ acotado 1-99", pizSrc.includes('aria-label="Bajar el número de pizarra"') && pizSrc.includes('aria-label="Subir el número de pizarra"') && pizSrc.includes("Math.max(1, n - 1)") && pizSrc.includes("Math.min(99, n + 1)"));
@@ -65,7 +65,7 @@ check("abrir una pizarra restaura los sellos si vienen (y [] si no)", pizSrc.inc
 check("el reinicio limpia los sellos", pizSrc.includes("setSeleccionada(null);\n    setEtiquetas([]);"));
 
 // ── 4 · EL SERVIDOR: lista blanca estricta ───────────────────────────────────
-check("EstadoPizarra lleva etiquetas OPCIONAL (compatibilidad con lo guardado antes)", actSrc.includes("etiquetas?: Array<{") && actSrc.includes('clase: "bloque-bajo" | "bloque-medio" | "bloque-alto" | "numero";'));
+check("EstadoPizarra lleva etiquetas OPCIONAL (compatibilidad con lo guardado antes)", actSrc.includes("etiquetas?: Array<{") && actSrc.includes('clase: "bloque-bajo" | "bloque-medio" | "bloque-alto" | "numero" | "crono";'));
 check("tope de sellos por pizarra (MAX_ETIQUETAS = 60)", actSrc.includes("const MAX_ETIQUETAS = 60"));
 check("valida clase y texto con LISTA BLANCA (el sello no es una nota libre)", actSrc.includes("TIPOS_ETIQUETA.has(r.clase)") && actSrc.includes("TEXTO_ETIQUETA.test(r.texto.trim())"));
 check("las pizarras sin sellos se guardan sin la clave (compatible byte a byte)", actSrc.includes("...(etiquetas.length > 0 ? { etiquetas } : {})"));

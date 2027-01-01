@@ -153,7 +153,7 @@ try {
   CHECK("2 porteros", tipo("portero") === 2);
   CHECK("SIN árbitro (lo quita el míster)", tipo("arbitro") === 0);
   CHECK("1 balón pequeño", tipo("balon") === 1);
-  CHECK("cero texto en los imanes (sin label/nombre/dorsal)", imanes.every((m) => !("label" in m || "nombre" in m || "dorsal" in m)));
+  CHECK("los imanes sin rótulos libres (sin label/nombre — el dorsal del Ciclo 11 es número, no texto)", imanes.every((m) => !("label" in m || "nombre" in m)));
   CHECK("todos dentro del tapiz (0..100)", imanes.every((m) => (m.x as number) >= 0 && (m.x as number) <= 100 && (m.y as number) >= 0 && (m.y as number) <= 100));
 } catch (e) {
   CHECK("import ejecutable del módulo de la pizarra", false, String(e));
@@ -200,11 +200,11 @@ CHECK("círculo SIN contorno (interior relleno, nada de línea)", (() => {
   const rama = fisica.split('if (f.tipo === "circulo")')[1]?.split("// Flechas y recta")[0] ?? "";
   return /fill=\{f\.color\} stroke="none"/.test(rama) && !/stroke=\{f\.color\}/.test(rama) && !/strokeWidth=\{ANCHO_TRAZO\}/.test(rama);
 })());
-CHECK("interior rojo translúcido FIJO (no depende del rotulador)", /COLOR_CIRCULO = "rgba\(201, 54, 43, 0\.30\)"/.test(fisica) && /modo === "circulo"\s*\? COLOR_CIRCULO\s*: ROTULADORES\.find/.test(fisicaCode));
+CHECK("interior rojo translúcido FIJO (no depende del rotulador)", /COLOR_CIRCULO = "rgba\(201, 54, 43, 0\.30\)"/.test(fisica) && /modo === "circulo"\s*\? COLOR_CIRCULO\s*: modo === "zona-libre"/.test(fisicaCode));
 CHECK("glifo del círculo en la bandeja: disco rojo translúcido", /tipo === "circulo" && \(\s*<circle cx="12" cy="12" r="8" fill="rgba\(201, 54, 43, 0\.42\)"/.test(fisica));
 CHECK("la flecha remata en punta sólida", /<polygon/.test(fisicaCode) && /conPunta/.test(fisicaCode));
 CHECK("se dibujan con la tinta del rotulador activo", (fisica.match(/ROTULADORES\.find\(\(r\) => r\.id === tinta\)/g) ?? []).length >= 2);
-CHECK("los trazos son objetos individuales (data-figura)", (fisica.match(/data-figura=\{f\.id\}/g) ?? []).length === 2);
+CHECK("los trazos son objetos individuales (data-figura — 3 ramas: flechas, círculo y sombreados)", (fisica.match(/data-figura=\{f\.id\}/g) ?? []).length === 3);
 CHECK("en modo mano, un toque sobre el trazo lo selecciona", /closest\("\[data-figura\]"\)/.test(fisica) && /setSeleccionada/.test(fisica));
 CHECK("trazo seleccionado con halo visible", /seleccionada === f\.id/.test(fisica));
 CHECK("botón ✕ quita SOLO el trazo seleccionado", /quitarFigura/.test(fisica) && /prev\.filter\(\(f\) => f\.id !== id\)/.test(fisica));

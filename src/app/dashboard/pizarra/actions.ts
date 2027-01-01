@@ -37,6 +37,9 @@ export type EstadoPizarra = {
     equipo: "propio" | "rival" | null;
     x: number;
     y: number;
+    /** Dorsal del vídeo (P2, 07:12): «dorsales en la pizarra dinámica».
+     *  OPCIONAL: las pizarras guardadas antes del Ciclo 11 no lo llevan. */
+    dorsal?: number;
   }>;
   trazos: Array<{
     color: string;
@@ -46,7 +49,13 @@ export type EstadoPizarra = {
   }>;
   figuras: Array<{
     id: string;
-    tipo: "flecha" | "flecha-discontinua" | "recta" | "circulo";
+    tipo:
+      | "flecha"
+      | "flecha-discontinua"
+      | "recta"
+      | "circulo"
+      | "zona-libre"
+      | "zona-ocupada";
     color: string;
     x1: number;
     y1: number;
@@ -54,15 +63,24 @@ export type EstadoPizarra = {
     y2: number;
   }>;
   /** Sellos del vídeo (T, 07:41 y 08:10): bloques bajo/medio/alto y número
-   *  de pizarra (P1…P99). OPCIONAL: las pizarras guardadas antes del Ciclo 8
-   *  no lo llevan y se abren igual. */
+   *  de pizarra (P1…P99). El Ciclo 11 añade el CRONO (P4, 07:41): el minuto
+   *  estampado para sincronizar con el vídeo («ir poniendo el crono»).
+   *  OPCIONAL: las pizarras guardadas antes del Ciclo 8 no lo llevan y se
+   *  abren igual. */
   etiquetas?: Array<{
     id: string;
-    clase: "bloque-bajo" | "bloque-medio" | "bloque-alto" | "numero";
+    clase: "bloque-bajo" | "bloque-medio" | "bloque-alto" | "numero" | "crono";
     texto: string;
     x: number;
     y: number;
   }>;
+  /** Nombres de los equipos (P1, 06:43): «equipo propio y rival, o mejor
+   *  EQUIPO UNO y EQUIPO DOS cuando se analiza al de enfrente; el nombre se
+   *  puede cambiar». OPCIONAL: las pizarras del Ciclo 10 y antes se abren
+   *  con los nombres de siempre. */
+  nombres?: { propio?: string; rival?: string };
+  /** Dorsales VISIBLES en las fichas (P2, 07:12). OPCIONAL. */
+  dorsales?: boolean;
 };
 
 export type GuardarPizarraResult =
@@ -86,11 +104,30 @@ const MAX_ETIQUETAS = 60; // sellos de bloque y números de pizarra
 const MAX_ESTADO_BYTES = 3_000_000;
 
 const TIPOS_IMAN = new Set(["jugador", "portero", "balon"]);
-const TIPOS_FIGURA = new Set(["flecha", "flecha-discontinua", "recta", "circulo"]);
-// Sellos con TEXTO DE LA CASA: los tres bloques del vídeo y el número de
-// pizarra (P1…P99). Nada de texto libre: el sello no es una nota.
-const TIPOS_ETIQUETA = new Set(["bloque-bajo", "bloque-medio", "bloque-alto", "numero"]);
-const TEXTO_ETIQUETA = /^(BLOQUE (BAJO|MEDIO|ALTO)|P\d{1,2})$/;
+// El Ciclo 11 (P3, 07:41) añade los SOMBREADOS de zona: «sombreados para las
+// zonas (zona libre / zona ocupada)».
+const TIPOS_FIGURA = new Set([
+  "flecha",
+  "flecha-discontinua",
+  "recta",
+  "circulo",
+  "zona-libre",
+  "zona-ocupada",
+]);
+// Sellos con TEXTO DE LA CASA: los tres bloques del vídeo, el número de
+// pizarra (P1…P99) y el CRONO del Ciclo 11 (el minuto estampado: 43’).
+// Nada de texto libre: el sello no es una nota.
+const TIPOS_ETIQUETA = new Set([
+  "bloque-bajo",
+  "bloque-medio",
+  "bloque-alto",
+  "numero",
+  "crono",
+]);
+const TEXTO_ETIQUETA = /^(BLOQUE (BAJO|MEDIO|ALTO)|P\d{1,2}|\d{1,3}’)$/;
+// Nombres de equipo (P1): texto de la casa acotado — una línea corta, sin
+// saltos ni espacios de más (el sello del nombre no es una nota libre).
+const NOMBRE_EQUIPO = /^[^<>\n\r]{1,24}$/;
 const ID_OK = /^[\w:-]{1,48}$/;
 // Solo tintas de rotulador o el rojo translúcido del círculo de zona.
 const COLOR_OK = /^#[0-9a-fA-F]{3,8}$|^rgba\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*(0|1|0?\.\d+)\s*\)$/;
@@ -120,6 +157,12 @@ function normalizarEstado(bruto: unknown): EstadoPizarra | null {
       equipo,
       x: num(r.x, 0, 100, 50),
       y: num(r.y, 0, 100, 50),
+      ...(typeof r.dorsal === "number" &&
+      Number.isFinite(r.dorsal) &&
+      r.dorsal >= 1 &&
+      r.dorsal <= 99
+        ? { dorsal: Math.round(r.dorsal) }
+        : {}),
     });
   }
   if (imanes.length === 0) return null;
@@ -195,6 +238,24 @@ function normalizarEstado(bruto: unknown): EstadoPizarra | null {
     figuras,
     ...(etiquetas.length > 0 ? { etiquetas } : {}),
   };
+
+  // Nombres de equipo (P1): solo si alguno trae nombre propio legítimo
+  const nombres: NonNullable<EstadoPizarra["nombres"]> = {};
+  if (e.nombres && typeof e.nombres === "object" && !Array.isArray(e.nombres)) {
+    const n = e.nombres as Record<string, unknown>;
+    if (typeof n.propio === "string" && NOMBRE_EQUIPO.test(n.propio.trim())) {
+      nombres.propio = n.propio.trim();
+    }
+    if (typeof n.rival === "string" && NOMBRE_EQUIPO.test(n.rival.trim())) {
+      nombres.rival = n.rival.trim();
+    }
+  }
+  if (nombres.propio || nombres.rival) estado.nombres = nombres;
+  // Dorsales visibles (P2): se archiva SIEMPRE cuando el cliente lo trae
+  // (true o false); una pizarra del Ciclo 10 o antes no trae la clave y
+  // abre con los dorsales a la vista (por defecto del vídeo).
+  if (typeof e.dorsales === "boolean") estado.dorsales = e.dorsales;
+
   if (JSON.stringify(estado).length > MAX_ESTADO_BYTES) return null;
   return estado;
 }

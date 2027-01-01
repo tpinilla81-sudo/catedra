@@ -112,8 +112,11 @@ import {
   Contrast,
   FolderOpen,
   Hand,
+  Hash,
   Maximize2,
   Minimize2,
+  Pause,
+  Play,
   RotateCcw,
   Save,
   Stamp,
@@ -129,7 +132,15 @@ import {
 import { aCampoY, aPctAlto, resolverChoques } from "@/lib/pizarra-fisica";
 
 // ---------- tipos ----------
-type TipoTrazo = "flecha" | "flecha-discontinua" | "recta" | "circulo";
+// El Ciclo 11 (P3, 07:41) añade los dos SOMBREADOS de zona del vídeo:
+// «sombreados para las zonas (zona libre / zona ocupada)».
+type TipoTrazo =
+  | "flecha"
+  | "flecha-discontinua"
+  | "recta"
+  | "circulo"
+  | "zona-libre"
+  | "zona-ocupada";
 type Modo = "mano" | "rotulador" | "borrador" | "fichas" | "sellos" | TipoTrazo;
 type Superficie = "verde" | "blanca";
 type EquipoIman = "propio" | "rival";
@@ -139,6 +150,7 @@ type Iman = {
   equipo: EquipoIman | null;
   x: number; // % del ancho del tapiz (0..100)
   y: number; // % del alto del tapiz (0..100)
+  dorsal?: number; // dorsal del vídeo (P2, 07:12) — el mismo número en los cambios
 };
 type Trazo = {
   color: string;
@@ -160,9 +172,11 @@ type Figura = {
 // crono también para poder sincronizarlo y luego poder poner el número de
 // pizarra» y «dónde se colocan los jugadores en bloque bajo, en bloque medio
 // o en bloque alto… para que se pueda cambiar la disposición». Sellos de
-// texto estampados sobre el tapiz: tres BLOQUES y el NÚMERO de pizarra
-// (P1…P99 con su −/+). Tocar un sello lo quita; tocar espacio libre estampa.
-type ClaseSello = "bloque-bajo" | "bloque-medio" | "bloque-alto" | "numero";
+// texto estampados sobre el tapiz: tres BLOQUES, el NÚMERO de pizarra
+// (P1…P99 con su −/+) y, desde el Ciclo 11 (P4, 07:41), el CRONO (el minuto
+// en marcha, estampado como 43’ para sincronizar con el vídeo). Tocar un
+// sello lo quita; tocar espacio libre estampa.
+type ClaseSello = "bloque-bajo" | "bloque-medio" | "bloque-alto" | "numero" | "crono";
 type Sello = {
   id: string;
   clase: ClaseSello;
@@ -204,12 +218,15 @@ const ROTULADORES = [
   { id: "azul", nombre: "Azul", cuerpo: "#1d50b5", punta: "#10306e" },
 ] as const;
 
-// Las 4 herramientas de trazo, justo después del borrador en la bandeja.
+// Las 6 herramientas de trazo, justo después del borrador en la bandeja —
+// el Ciclo 11 añade los dos SOMBREADOS del vídeo al final de la fila.
 const HERRAMIENTAS_FIGURA: Array<{ id: TipoTrazo; nombre: string }> = [
   { id: "flecha", nombre: "Flecha continua" },
   { id: "flecha-discontinua", nombre: "Flecha discontinua" },
   { id: "recta", nombre: "Recta" },
   { id: "circulo", nombre: "Círculo rojo translúcido" },
+  { id: "zona-libre", nombre: "Sombreado de zona libre" },
+  { id: "zona-ocupada", nombre: "Sombreado de zona ocupada" },
 ];
 
 // El círculo de zona ya NO lleva contorno (3ª vuelta): su interior es rojo
@@ -217,8 +234,19 @@ const HERRAMIENTAS_FIGURA: Array<{ id: TipoTrazo; nombre: string }> = [
 // rotulador activo.
 const COLOR_CIRCULO = "rgba(201, 54, 43, 0.30)";
 
+// Los SOMBREADOS del vídeo (P3, 07:41): dos rellenos fijos con hachura —
+// la zona LIBRE se marca clara (tinta blanca del campo) y la OCUPADA
+// discutida en rojo, las tintas de SIEMPRE, nada de un color nuevo.
+const COLOR_ZONA_LIBRE = "rgba(255,255,255,0.42)";
+const COLOR_ZONA_OCUPADA = "rgba(201, 54, 43, 0.30)";
+
 const esTrazo = (m: Modo): m is TipoTrazo =>
-  m === "flecha" || m === "flecha-discontinua" || m === "recta" || m === "circulo";
+  m === "flecha" ||
+  m === "flecha-discontinua" ||
+  m === "recta" ||
+  m === "circulo" ||
+  m === "zona-libre" ||
+  m === "zona-ocupada";
 
 const ANCHO_TRAZO = 0.65; // grosor de rotulador, en unidades del tapiz (100×62)
 const GOLPE_TRAZO = 2.6; // zona de toque generosa (dedo) para seleccionar
@@ -239,13 +267,13 @@ const ONCE_RIVAL: Array<[number, number]> = ONCE_PROPIO.map(
 const Y = (fy: number) => (fy / CAMPO_ALTO) * 100;
 
 export const IMANES_INICIALES: Iman[] = [
-  { id: "portero-propio", tipo: "portero", equipo: "propio", x: 6, y: Y(31) },
+  { id: "portero-propio", tipo: "portero", equipo: "propio", x: 6, y: Y(31), dorsal: 1 },
   ...ONCE_PROPIO.map(
-    ([fx, fy], i): Iman => ({ id: `propio-${i + 1}`, tipo: "jugador", equipo: "propio", x: fx, y: Y(fy) }),
+    ([fx, fy], i): Iman => ({ id: `propio-${i + 1}`, tipo: "jugador", equipo: "propio", x: fx, y: Y(fy), dorsal: i + 2 }),
   ),
-  { id: "portero-rival", tipo: "portero", equipo: "rival", x: 94, y: Y(31) },
+  { id: "portero-rival", tipo: "portero", equipo: "rival", x: 94, y: Y(31), dorsal: 1 },
   ...ONCE_RIVAL.map(
-    ([fx, fy], i): Iman => ({ id: `rival-${i + 1}`, tipo: "jugador", equipo: "rival", x: fx, y: Y(fy) }),
+    ([fx, fy], i): Iman => ({ id: `rival-${i + 1}`, tipo: "jugador", equipo: "rival", x: fx, y: Y(fy), dorsal: i + 2 }),
   ),
   { id: "balon", tipo: "balon", equipo: null, x: 50, y: Y(31) },
 ];
@@ -378,6 +406,44 @@ function PintarFigura({
     );
   }
 
+  if (f.tipo === "zona-libre" || f.tipo === "zona-ocupada") {
+    // Sombreados del vídeo (P3, 07:41): un RECTÁNGULO hachurado entre el
+    // punto de arranque y el de suelta — zona libre clara, zona ocupada roja.
+    const bx = Math.min(x1, x2);
+    const by = Math.min(y1, y2);
+    const bw = Math.max(Math.abs(dx), 0.01);
+    const bh = Math.max(Math.abs(dy), 0.01);
+    const libre = f.tipo === "zona-libre";
+    return (
+      <g>
+        {resaltar && (
+          <rect x={bx} y={by} width={bw} height={bh} fill="none" stroke="rgba(15,23,42,0.30)" strokeDasharray="1.8 1.4" strokeWidth={0.7} />
+        )}
+        <rect
+          x={bx}
+          y={by}
+          width={bw}
+          height={bh}
+          fill={libre ? "url(#hachura-zona-libre)" : "url(#hachura-zona-ocupada)"}
+          stroke={libre ? "rgba(20,19,17,0.55)" : "rgba(124,31,24,0.65)"}
+          strokeWidth={0.5}
+          strokeDasharray="1.6 1.2"
+        />
+        <rect
+          x={bx}
+          y={by}
+          width={bw}
+          height={bh}
+          fill="none"
+          stroke="rgba(0,0,0,0)"
+          strokeWidth={GOLPE_TRAZO}
+          data-figura={f.id}
+          style={{ pointerEvents: toque }}
+        />
+      </g>
+    );
+  }
+
   // Flechas y recta: trazo recto; la flecha remata en punta sólida.
   const conPunta = f.tipo !== "recta";
   const H = 2.6; // largo de la punta
@@ -449,6 +515,18 @@ function IconoTrazo({ tipo }: { tipo: TipoTrazo }) {
       {tipo === "circulo" && (
         <circle cx="12" cy="12" r="8" fill="rgba(201, 54, 43, 0.42)" stroke="none" />
       )}
+      {tipo === "zona-libre" && (
+        <g>
+          <rect x="4" y="6" width="16" height="12" rx="1.5" fill="rgba(255,255,255,0.8)" stroke="currentColor" strokeWidth="1.6" strokeDasharray="2.4 1.8" />
+          <path d="M7 18 18 7M11 18 20 9" stroke="currentColor" strokeWidth="1.1" opacity="0.55" />
+        </g>
+      )}
+      {tipo === "zona-ocupada" && (
+        <g>
+          <rect x="4" y="6" width="16" height="12" rx="1.5" fill="rgba(201, 54, 43, 0.42)" stroke="rgba(124,31,24,0.9)" strokeWidth="1.6" strokeDasharray="2.4 1.8" />
+          <path d="M7 18 18 7M11 18 20 9" stroke="rgba(124,31,24,0.9)" strokeWidth="1.1" />
+        </g>
+      )}
     </svg>
   );
 }
@@ -485,10 +563,35 @@ export function PizarraFisica({
   const [seleccionada, setSeleccionada] = useState<string | null>(null);
   // Herramienta Fichas (3ª vuelta): color armado para PONER fichas nuevas.
   const [colorFichas, setColorFichas] = useState<EquipoIman>("rival");
-  // Sellos armados (bloque o número de pizarra) para la herramienta Sellos
+  // Sellos armados (bloque, número o crono) para la herramienta Sellos
   const [etiquetas, setEtiquetas] = useState<Sello[]>([]);
   const [selloArmado, setSelloArmado] = useState<ClaseSello>("bloque-medio");
   const [numeroPizarra, setNumeroPizarra] = useState(1);
+  // ─── CRONO (P4 del vídeo, 07:41): «ir poniendo el crono también para
+  // poder sincronizarlo». Corre en la bandeja (marcador, play/pausa, cero)
+  // y se ESTAMPA con la herramienta Sellos (el minuto en marcha, como 43’).
+  const [cronoSegs, setCronoSegs] = useState(0);
+  const [cronoCorriendo, setCronoCorriendo] = useState(false);
+  useEffect(() => {
+    if (!cronoCorriendo) return;
+    const t = setInterval(() => setCronoSegs((s) => Math.min(s + 1, 5999)), 1000);
+    return () => clearInterval(t);
+  }, [cronoCorriendo]);
+  const cronoTexto = `${Math.floor(cronoSegs / 60).toString().padStart(2, "0")}:${(cronoSegs % 60).toString().padStart(2, "0")}`;
+  const cronoMinuto = `${Math.floor(cronoSegs / 60)}’`;
+  // ─── DORSALES (P2, 07:12): «dorsales en la pizarra dinámica y poder meter
+  // el dorsal en los cambios». Las fichas llevan SU dorsal (portero 1, el
+  // once 2…12; las fichas nuevas continúan la serie) y un toque en el Hash
+  // los enseña o los esconde.
+  const [dorsalesVisibles, setDorsalesVisibles] = useState(true);
+  // ─── EQUIPOS UNO/DOS (P1, 06:43): «equipo propio y rival, o mejor EQUIPO
+  // UNO y EQUIPO DOS cuando se analiza al de enfrente; el nombre se puede
+  // cambiar». Dos rótulos de tiza en las esquinas del campo, editables.
+  const [nombres, setNombres] = useState<Record<EquipoIman, string>>({
+    propio: "EQUIPO UNO",
+    rival: "EQUIPO DOS",
+  });
+  const [nombreEditando, setNombreEditando] = useState<EquipoIman | null>(null);
   // Toda pantalla (3ª vuelta): expansión del tablero a todo el viewport.
   const [todaPantalla, setTodaPantalla] = useState(false);
   // Guardar y abrir pizarras (4ª vuelta): tarjetas sobre el tablero.
@@ -676,6 +779,10 @@ export function PizarraFisica({
     setFiguraViva(null);
     setSeleccionada(null);
     setEtiquetas([]);
+    setNombres({ propio: "EQUIPO UNO", rival: "EQUIPO DOS" });
+    setNombreEditando(null);
+    setCronoSegs(0);
+    setCronoCorriendo(false);
   }, [limpiarTinta]);
 
   // ---------- guardar y abrir pizarras (4ª vuelta) ----------
@@ -685,7 +792,8 @@ export function PizarraFisica({
     setBorradoId(null);
   }, []);
 
-  // La foto física del tablero: fichas, tinta, trazos con regla, sellos y superficie.
+  // La foto física del tablero: fichas, tinta, trazos con regla, sellos,
+  // superficie, dorsales y los nombres de los equipos.
   const construirEstado = useCallback((): EstadoPizarra => {
     return {
       version: 1,
@@ -694,8 +802,10 @@ export function PizarraFisica({
       trazos: trazosRef.current,
       figuras,
       etiquetas,
+      nombres,
+      dorsales: dorsalesVisibles,
     };
-  }, [superficie, imanes, figuras, etiquetas]);
+  }, [superficie, imanes, figuras, etiquetas, nombres, dorsalesVisibles]);
 
   const guardarEn = useCallback(
     async (partido: PartidoPizarra, reemplazarId?: string) => {
@@ -750,6 +860,14 @@ export function PizarraFisica({
         setFiguras(e.figuras);
         setEtiquetas(Array.isArray(e.etiquetas) ? e.etiquetas : []);
         setSuperficie(e.superficie);
+        // Ciclo 11: los nombres y los dorsales guardados vuelven tal cual;
+        // una pizarra del Ciclo 10 o antes abre con los de siempre.
+        setNombres({
+          propio: e.nombres?.propio?.trim() || "EQUIPO UNO",
+          rival: e.nombres?.rival?.trim() || "EQUIPO DOS",
+        });
+        setDorsalesVisibles(e.dorsales !== false);
+        setNombreEditando(null);
         setSeleccionada(null);
         setFiguraViva(null);
         setModo("mano");
@@ -839,12 +957,19 @@ export function PizarraFisica({
       const rf = ((TAM_JUGADOR / 100) * rect.width) / 2;
       const px = Math.min(rect.width - rf, Math.max(rf, e.clientX - rect.left));
       const py = Math.min(rect.height - rf, Math.max(rf, e.clientY - rect.top));
+      // El dorsal continúa la serie del equipo (P2: «a lo mejor es el
+      // veinticinco, el doce y el dieciocho»).
+      const dorsalNuevo =
+        imanes
+          .filter((it) => it.equipo === colorFichas)
+          .reduce((mx, it) => Math.max(mx, it.dorsal ?? 0), 0) + 1;
       const nueva: Iman = {
         id: `ficha-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
         tipo: "jugador",
         equipo: colorFichas,
         x: (px / rect.width) * 100,
         y: (py / rect.height) * 100,
+        dorsal: Math.min(dorsalNuevo, 99),
       };
       // Física real (6ª vuelta): dos imanes no pueden ocupar el mismo sitio.
       // La ficha nueva nace donde toca el dedo y APARTA a las vecinas.
@@ -852,7 +977,8 @@ export function PizarraFisica({
       return;
     } else if (modo === "sellos") {
       // Herramienta Sellos (T del vídeo, 07:41 y 08:10): tocar un sello lo
-      // QUITA; tocar espacio libre ESTAMPA el sello armado (bloque o número).
+      // QUITA; tocar espacio libre ESTAMPA el sello armado (bloque, número
+      // o el minuto del crono).
       const disco = objetivo.closest("[data-sello]") as HTMLElement | null;
       if (disco?.dataset.sello) {
         setEtiquetas((prev) => prev.filter((s) => s.id !== disco.dataset.sello));
@@ -860,20 +986,23 @@ export function PizarraFisica({
       }
       const nx = clamp01((e.clientX - rect.left) / rect.width);
       const ny = clamp01((e.clientY - rect.top) / rect.height);
-      const esBloque = selloArmado !== "numero";
+      const esBloque = selloArmado !== "numero" && selloArmado !== "crono";
       const nueva: Sello = {
         id: `sello-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
         clase: selloArmado,
         texto: esBloque
           ? BLOQUES.find((b) => b.clase === selloArmado)!.nombre
-          : `P${numeroPizarra}`,
+          : selloArmado === "crono"
+            ? cronoMinuto
+            : `P${numeroPizarra}`,
         x: nx * 100,
         y: ny * 100,
       };
       setEtiquetas((prev) => [...prev, nueva]);
       return;
     } else if (esTrazo(modo)) {
-      // Herramienta de trazo: nace un objeto individual (flecha/recta/círculo).
+      // Herramienta de trazo: nace un objeto individual (flecha/recta/
+      // círculo/sombreado).
       const nx = clamp01((e.clientX - rect.left) / rect.width);
       const ny = clamp01((e.clientY - rect.top) / rect.height);
       const figura: Figura = {
@@ -882,7 +1011,11 @@ export function PizarraFisica({
         color:
           modo === "circulo"
             ? COLOR_CIRCULO
-            : ROTULADORES.find((r) => r.id === tinta)!.cuerpo,
+            : modo === "zona-libre"
+              ? COLOR_ZONA_LIBRE
+              : modo === "zona-ocupada"
+                ? COLOR_ZONA_OCUPADA
+                : ROTULADORES.find((r) => r.id === tinta)!.cuerpo,
         x1: nx,
         y1: ny,
         x2: nx,
@@ -1104,13 +1237,25 @@ export function PizarraFisica({
               }}
             />
 
-            {/* Trazos con regla — objetos individuales, bajo los imanes */}
+            {/* Trazos con regla — objetos individuales, bajo los imanes.
+                Los SOMBREADOS del Ciclo 11 (P3) hachuran sus zonas con DOS
+                patrones fijos definidos una vez aquí. */}
             <svg
               viewBox="0 0 100 62"
               preserveAspectRatio="none"
               className="pointer-events-none absolute inset-0 z-[12] h-full w-full"
               aria-hidden
             >
+              <defs>
+                <pattern id="hachura-zona-libre" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <rect width="2.4" height="2.4" fill="rgba(255,255,255,0.42)" />
+                  <line x1="0" y1="0" x2="0" y2="2.4" stroke="rgba(20,19,17,0.30)" strokeWidth="0.7" />
+                </pattern>
+                <pattern id="hachura-zona-ocupada" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <rect width="2.4" height="2.4" fill="rgba(201,54,43,0.30)" />
+                  <line x1="0" y1="0" x2="0" y2="2.4" stroke="rgba(124,31,24,0.45)" strokeWidth="0.7" />
+                </pattern>
+              </defs>
               {figuras.map((f) => (
                 <PintarFigura
                   key={f.id}
@@ -1147,6 +1292,50 @@ export function PizarraFisica({
                 );
               })()}
 
+            {/* EQUIPOS UNO/DOS (P1, 06:43): «el nombre se puede cambiar» —
+                dos rótulos de tiza en las esquinas; un toque abre la edición
+                inline (un gesto en el campo NUNCA dibuja desde aquí). */}
+            {(["propio", "rival"] as EquipoIman[]).map((eq) => (
+              <span
+                key={eq}
+                className={`pointer-events-auto absolute bottom-[3%] z-30 ${eq === "propio" ? "left-[2.5%]" : "right-[2.5%]"}`}
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                {nombreEditando === eq ? (
+                  <input
+                    autoFocus
+                    value={nombres[eq]}
+                    maxLength={24}
+                    onChange={(ev) => setNombres((prev) => ({ ...prev, [eq]: ev.target.value }))}
+                    onBlur={() => setNombreEditando(null)}
+                    onKeyDown={(ev) => {
+                      if (ev.key === "Enter") {
+                        ev.preventDefault();
+                        setNombreEditando(null);
+                      }
+                      if (ev.key === "Escape") {
+                        ev.preventDefault();
+                        setNombreEditando(null);
+                      }
+                    }}
+                    aria-label={`Nombre del ${eq === "propio" ? "equipo uno (izquierda)" : "equipo dos (derecha)"}`}
+                    data-testid={`pizarra-nombre-${eq}`}
+                    className="w-36 rounded-md border border-slate-500/70 bg-white/95 px-2 py-1 text-center text-[11px] font-black uppercase text-slate-800 shadow focus:outline-none"
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setNombreEditando(eq)}
+                    title="Cambiar el nombre del equipo — EQUIPO UNO (izquierda) / EQUIPO DOS (derecha)"
+                    data-testid={`pizarra-nombre-${eq}`}
+                    className="max-w-[46vw] truncate rounded-md bg-white/78 px-2 py-1 text-[11px] font-black uppercase leading-none tracking-wide text-slate-800 shadow-sm transition hover:bg-white/95"
+                  >
+                    {nombres[eq] || (eq === "propio" ? "EQUIPO UNO" : "EQUIPO DOS")}
+                  </button>
+                )}
+              </span>
+            ))}
+
             {/* Sellos del vídeo (07:41 y 08:10): los tres bloques y el número
                 de pizarra, estampados sobre el tapiz — tocar uno lo quita */}
             {etiquetas.map((s) => (
@@ -1156,7 +1345,9 @@ export function PizarraFisica({
                 className={
                   s.clase === "numero"
                     ? "absolute z-20 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#2e2c27]/85 text-[11px] font-black text-white shadow"
-                    : `absolute z-20 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md border bg-white/90 px-1.5 py-0.5 text-[10px] font-black shadow ${ESTILO_BLOQUE[s.clase as "bloque-bajo" | "bloque-medio" | "bloque-alto"]}`
+                    : s.clase === "crono"
+                      ? "absolute z-20 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-[#2e2c27]/85 px-1.5 py-0.5 font-mono text-[10px] font-black text-white shadow"
+                      : `absolute z-20 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md border bg-white/90 px-1.5 py-0.5 text-[10px] font-black shadow ${ESTILO_BLOQUE[s.clase as "bloque-bajo" | "bloque-medio" | "bloque-alto"]}`
                 }
                 style={{ left: `${s.x}%`, top: `${s.y}%` }}
               >
@@ -1164,7 +1355,8 @@ export function PizarraFisica({
               </span>
             ))}
 
-            {/* Imanes lisos — cero texto */}
+            {/* Imanes — lisos por defecto; con los DORSALES activados
+                (P2 del vídeo) el número vive dentro del disco */}
             {imanes.map((m) => {
               const levita = arrastrando === m.id;
               const cuerpo =
@@ -1236,6 +1428,15 @@ export function PizarraFisica({
                           ))}
                         </g>
                       </svg>
+                    )}
+                    {dorsalesVisibles && m.dorsal != null && m.tipo !== "balon" && (
+                      <span
+                        className="pointer-events-none absolute inset-0 flex items-center justify-center text-[9px] font-black leading-none text-white"
+                        style={{ textShadow: "0 1px 1.5px rgba(0,0,0,0.55)" }}
+                        data-dorsal={m.dorsal}
+                      >
+                        {m.dorsal}
+                      </span>
                     )}
                   </div>
                 </div>
@@ -1412,12 +1613,66 @@ export function PizarraFisica({
           <button
             type="button"
             onClick={() => setModo(modo === "sellos" ? "mano" : "sellos")}
-            title="Sellos — bloque bajo/medio/alto y número de pizarra · tocar un sello lo quita"
+            title="Sellos — bloque bajo/medio/alto, número de pizarra y crono · tocar un sello lo quita"
             className={`${claseHerramienta(modo === "sellos")} h-9 w-10 flex-col gap-0.5 px-1`}
           >
             <Stamp className="h-4 w-4" aria-hidden />
             <span className="text-[8px] font-black uppercase leading-none tracking-wide text-slate-600">
               Sellos
+            </span>
+          </button>
+
+          {/* CRONO (P4 del vídeo, 07:41): «ir poniendo el crono también para
+              poder sincronizarlo» — marcador mm:ss con play/pausa y cero,
+              SIEMPRE visible en la bandeja; se estampa con Sellos */}
+          <span
+            className="flex shrink-0 items-center gap-0.5 rounded-xl border border-slate-300/70 bg-white/80 px-1 py-0.5"
+            data-testid="pizarra-crono"
+          >
+            <button
+              type="button"
+              onClick={() => setCronoCorriendo((v) => !v)}
+              aria-label={cronoCorriendo ? "Pausar el crono" : "Arrancar el crono"}
+              title={cronoCorriendo ? "Pausar el crono" : "Arrancar el crono"}
+              className="flex h-6 w-6 items-center justify-center rounded-lg text-slate-700 transition hover:bg-black/10"
+              data-testid="pizarra-crono-toggle"
+            >
+              {cronoCorriendo ? <Pause className="h-3.5 w-3.5" aria-hidden /> : <Play className="h-3.5 w-3.5" aria-hidden />}
+            </button>
+            <span
+              className="min-w-[44px] text-center font-mono text-[13px] font-black leading-none text-slate-800"
+              data-testid="pizarra-crono-texto"
+            >
+              {cronoTexto}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setCronoSegs(0);
+                setCronoCorriendo(false);
+              }}
+              aria-label="Poner el crono a cero"
+              title="Cero"
+              className="flex h-6 w-6 items-center justify-center rounded-lg text-slate-500 transition hover:bg-black/10"
+              data-testid="pizarra-crono-cero"
+            >
+              <RotateCcw className="h-3 w-3" aria-hidden />
+            </button>
+          </span>
+
+          {/* DORSALES (P2 del vídeo, 07:12): el número dentro de las fichas;
+              un toque los enseña o los esconde */}
+          <button
+            type="button"
+            onClick={() => setDorsalesVisibles((v) => !v)}
+            title={dorsalesVisibles ? "Dorsales visibles — toque para esconderlos" : "Dorsales escondidos — toque para verlos"}
+            aria-pressed={dorsalesVisibles}
+            data-testid="pizarra-dorsales"
+            className={`${claseHerramienta(dorsalesVisibles)} h-9 w-10 flex-col gap-0.5 px-1`}
+          >
+            <Hash className="h-4 w-4" aria-hidden />
+            <span className="text-[8px] font-black uppercase leading-none tracking-wide text-slate-600">
+              Dorsales
             </span>
           </button>
 
@@ -1489,6 +1744,18 @@ export function PizarraFisica({
                   +
                 </button>
               </span>
+              {/* CRONO armable (P4 del vídeo): estampa el minuto en marcha
+                  para sincronizar la pizarra con el vídeo */}
+              <button
+                type="button"
+                onClick={() => setSelloArmado("crono")}
+                aria-pressed={selloArmado === "crono"}
+                title={`CRONO armado — estampa el minuto en marcha (${cronoMinuto})`}
+                data-testid="pizarra-sello-crono"
+                className={`rounded-md border border-slate-400/60 bg-white/90 px-1.5 py-0.5 font-mono text-[10px] font-black leading-none transition ${selloArmado === "crono" ? "text-slate-900 ring-2 ring-slate-500 ring-offset-1" : "text-slate-500 hover:text-slate-900"}`}
+              >
+                {cronoMinuto}
+              </button>
             </span>
           )}
 
