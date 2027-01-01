@@ -1,10 +1,17 @@
 // ============================================================================
 // PILAR 2 — FICHA DE RENDIMIENTO COMPLETA /dashboard/players/[id]
 // ----------------------------------------------------------------------------
-// Server Component: carga el jugador (Tenant Guard por teamId) y su ficha de
+// Server Component: carga el jugador (Tenant Guard por teamId), su ficha de
 // rendimiento vigente (PlayerEvaluation, mock del míster
-// 'PlayerProfileEvaluationView'). Si aún no tiene evaluación, la vista abre
-// la plantilla en blanco (todo 5) — guardar la crea por upsert.
+// 'PlayerProfileEvaluationView') y — Ciclo 4, T4 del vídeo 30-12-2026 («del
+// jugador, sacar conclusiones de los comentarios hechos en cada partido… o
+// darle aquí en técnico táctico físico una puntuación») — sus puntuaciones
+// rápido (technicalRating/tacticalRating/physicalRating 1-5, las MISMAS que
+// edita la Plantilla con updatePlayerQuick) y los COMENTARIOS POR PARTIDO
+// (PlayerMatchNote del informe post-partido: semáforo + nota ≤140, «y se va
+// poniendo todo lo que al entrenador le parezca interesante»).
+// Si aún no tiene evaluación, la vista abre la plantilla en blanco (todo 5) —
+// guardar la crea por upsert. Sin notas: vacío honesto.
 // Si la ruta no existe o el jugador es de otro equipo/club → notFound().
 // ============================================================================
 import { notFound } from "next/navigation";
@@ -31,6 +38,10 @@ export default async function PlayerEvaluationPage({
       lastName: true,
       shirtNumber: true,
       primaryPosition: true,
+      technicalRating: true,
+      tacticalRating: true,
+      physicalRating: true,
+      ratingsUpdatedAt: true,
     },
   });
   if (!player) notFound();
@@ -38,6 +49,25 @@ export default async function PlayerEvaluationPage({
   const evaluation = await db.playerEvaluation.findUnique({
     where: { playerId: player.id },
     select: { data: true, updatedAt: true },
+  });
+
+  // COMENTARIOS POR PARTIDO (T4): las notas del informe post-partido de ESTE
+  // equipo, el último partido el primero (convención del míster, T1). Solo
+  // lectura aquí — se crean y editan en la ingesta, como manda el flujo.
+  const matchNotes = await db.playerMatchNote.findMany({
+    where: { playerId: player.id, report: { match: { teamId: team.id } } },
+    orderBy: [{ report: { match: { kickoffAt: "desc" } } }, { createdAt: "desc" }],
+    take: 20,
+    select: {
+      id: true,
+      flag: true,
+      note: true,
+      report: {
+        select: {
+          match: { select: { opponent: true, isHome: true, kickoffAt: true } },
+        },
+      },
+    },
   });
 
   // La ficha guardada se re-normaliza (RSC): si el JSON antiguo viniera
@@ -67,6 +97,20 @@ export default async function PlayerEvaluationPage({
           initialData={initialData}
           canWrite={canWrite}
           savedAt={evaluation?.updatedAt.toISOString() ?? null}
+          ratings={{
+            technical: player.technicalRating,
+            tactical: player.tacticalRating,
+            physical: player.physicalRating,
+          }}
+          ratingsUpdatedAt={player.ratingsUpdatedAt?.toISOString() ?? null}
+          matchNotes={matchNotes.map((n) => ({
+            id: n.id,
+            flag: n.flag,
+            note: n.note,
+            opponent: n.report.match.opponent,
+            isHome: n.report.match.isHome,
+            kickoffAt: n.report.match.kickoffAt.toISOString(),
+          }))}
         />
       </main>
     </AppShell>

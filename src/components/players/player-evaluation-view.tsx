@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowLeft, Download, Pencil, Plus, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { savePlayerEvaluation } from "@/app/dashboard/players/actions";
+import { savePlayerEvaluation, updatePlayerQuick } from "@/app/dashboard/players/actions";
+import { SEMAPHORE_META } from "@/lib/taxonomy";
 import {
   blockAverage,
   defaultEvaluationData,
@@ -27,6 +28,59 @@ export type EvalPlayerData = {
   primaryPosition: string;
 };
 
+/// Puntuación rápido 1-5 del jugador (Player.technicalRating/tacticalRating/
+/// physicalRating) — Ciclo 4, T4 del vídeo: «darle aquí en técnico táctico
+/// físico una puntuación». La MISMA que edita la Plantilla (updatePlayerQuick).
+export type FichaRatings = {
+  technical: number | null;
+  tactical: number | null;
+  physical: number | null;
+};
+
+/// Comentario por partido (PlayerMatchNote del informe post-partido): semáforo
+/// + nota ≤140, con rival y fecha para que la ficha saque conclusiones (T4:
+/// «sacar de los comentarios que hemos hecho en cada partido… sacar
+/// conclusiones»). El último partido el primero (convención del míster).
+export type FichaMatchNoteRow = {
+  id: string;
+  flag: "GREEN" | "AMBER" | "RED";
+  note: string | null;
+  opponent: string;
+  isHome: boolean;
+  kickoffAt: string;
+};
+
+const RATING_LABEL = {
+  technical: "Técnico",
+  tactical: "Táctico",
+  physical: "Físico",
+} as const;
+
+/// Conclusiones de los comentarios: SOLO aritmética honesta — cuenta de
+/// semáforos y tendencia por % de verdes (sin inventar texto alguno).
+export function fichaConclusiones(notas: FichaMatchNoteRow[]): {
+  total: number;
+  green: number;
+  amber: number;
+  red: number;
+  pctGreen: number;
+  tone: "positiva" | "equilibrada" | "necesita atención" | null;
+} {
+  const green = notas.filter((n) => n.flag === "GREEN").length;
+  const amber = notas.filter((n) => n.flag === "AMBER").length;
+  const red = notas.filter((n) => n.flag === "RED").length;
+  const total = notas.length;
+  const pctGreen = total ? Math.round((green / total) * 100) : 0;
+  const tone = !total
+    ? null
+    : pctGreen >= 60
+      ? "positiva"
+      : pctGreen <= 34
+        ? "necesita atención"
+        : "equilibrada";
+  return { total, green, amber, red, pctGreen, tone };
+}
+
 type EvaluationWithNotes = PlayerEvaluationData & {
   comments?: string;
 };
@@ -42,11 +96,17 @@ export function PlayerEvaluationView({
   initialData,
   canWrite,
   savedAt,
+  ratings: initialRatings,
+  ratingsUpdatedAt,
+  matchNotes,
 }: {
   player: EvalPlayerData;
   initialData: (PlayerEvaluationData & { comments?: string }) | null;
   canWrite: boolean;
   savedAt: string | null;
+  ratings: FichaRatings;
+  ratingsUpdatedAt: string | null;
+  matchNotes: FichaMatchNoteRow[];
 }) {
   const router = useRouter();
   const baseBlocks = useMemo(
@@ -61,6 +121,41 @@ export function PlayerEvaluationView({
   const [blocks, setBlocks] = useState<PlayerEvaluationData>(baseBlocks);
   const [comments, setComments] = useState<string>(baseComments);
   const [saving, startTransition] = useTransition();
+  const [ratings, setRatings] = useState<FichaRatings>(initialRatings);
+  const [ratingSaving, startRatingTransition] = useTransition();
+
+  /// T4: darle aquí la puntuación — mismo canal que la Plantilla
+  /// (updatePlayerQuick, acotado 1-5 y con ratingsUpdatedAt en la acción).
+  function bumpRating(key: "technical" | "tactical" | "physical", delta: number) {
+    if (!canWrite) return;
+    const current = ratings[key];
+    const next = current === null ? 3 : Math.min(5, Math.max(1, current + delta));
+    if (next === current) return;
+    setRatings((prev) => ({ ...prev, [key]: next }));
+    startRatingTransition(async () => {
+      // PlayerQuickPatch espera los nombres del modelo (technicalRating/…),
+      // no la clave del estado local — patch explícito, sin indexada.
+      const patch =
+        key === "technical"
+          ? { technicalRating: next }
+          : key === "tactical"
+            ? { tacticalRating: next }
+            : { physicalRating: next };
+      const res = await updatePlayerQuick(player.id, patch);
+      if (res.ok) {
+        toast.success(`Puntuación ${RATING_LABEL[key].toLowerCase()} actualizada`, {
+          description: `${player.firstName} ${player.lastName}: ${next}/5`,
+          duration: 2000,
+        });
+        router.refresh();
+      } else {
+        setRatings((prev) => ({ ...prev, [key]: current }));
+        toast.error("No se pudo guardar la puntuación", { description: res.error, duration: 5000 });
+      }
+    });
+  }
+
+  const conclusiones = useMemo(() => fichaConclusiones(matchNotes), [matchNotes]);
 
   const dirty = useMemo(() => {
     const blocksChanged = JSON.stringify(blocks) !== JSON.stringify(baseBlocks);
@@ -302,6 +397,155 @@ export function PlayerEvaluationView({
               <span className="text-xs text-[#6c8070]">/ 10</span>
             </p>
           </div>
+
+          <section
+            className="rounded-2xl border border-cream-border bg-white p-4 space-y-2.5"
+            data-testid="eval-ratings-section"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-black uppercase tracking-wider text-[#2a4630]">
+                Puntuación · técnico · táctico · físico
+              </span>
+              {ratingsUpdatedAt && (
+                <span className="text-[10px] text-[#8a9a8d]">
+                  Actualizada{" "}
+                  {new Date(ratingsUpdatedAt).toLocaleDateString("es-ES", {
+                    day: "numeric",
+                    month: "short",
+                  })}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+              {(["technical", "tactical", "physical"] as const).map((k) => (
+                <div
+                  key={k}
+                  className="flex items-center justify-between gap-1.5 rounded-xl border border-cream-border bg-cream px-2 py-1.5"
+                  data-testid={`eval-rating-${k}`}
+                >
+                  <span className="text-[12px] font-semibold text-[#2a4630]">
+                    {RATING_LABEL[k]}
+                  </span>
+                  <span className="shrink-0 flex items-center gap-0.5 rounded-lg border border-cream-border-strong bg-white px-1 py-0.5">
+                    <button
+                      type="button"
+                      onClick={() => bumpRating(k, -1)}
+                      disabled={!canWrite || ratings[k] === null || ratings[k] <= 1}
+                      aria-label={`Bajar puntuación ${RATING_LABEL[k]}`}
+                      data-testid={`eval-rating-minus-${k}`}
+                      className="w-8 h-8 rounded-md flex items-center justify-center text-[#6c8070] hover:bg-cream disabled:opacity-30 disabled:hover:bg-transparent font-black text-sm transition"
+                    >
+                      −
+                    </button>
+                    <span
+                      className="w-6 text-center font-mono font-black text-[13px] text-[#2a4630]"
+                      data-testid={`eval-rating-score-${k}`}
+                    >
+                      {ratings[k] ?? "–"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => bumpRating(k, +1)}
+                      disabled={!canWrite || (ratings[k] !== null && ratings[k] >= 5)}
+                      aria-label={`Subir puntuación ${RATING_LABEL[k]}`}
+                      data-testid={`eval-rating-plus-${k}`}
+                      className="w-8 h-8 rounded-md flex items-center justify-center text-[#6c8070] hover:bg-cream disabled:opacity-30 disabled:hover:bg-transparent font-black text-sm transition"
+                    >
+                      +
+                    </button>
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="text-[10px] text-[#8a9a8d]">
+              La misma puntuación 1-5 de la Plantilla — desde la ficha se ajusta al toque y se guarda al instante.
+            </p>
+          </section>
+
+          <section
+            className="rounded-2xl border border-cream-border bg-white p-4 space-y-2"
+            data-testid="eval-notas-section"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-black uppercase tracking-wider text-[#2a4630]">
+                Comentarios de los partidos
+              </span>
+              {conclusiones.total > 0 && (
+                <span
+                  className="text-[10px] font-black rounded-lg px-1.5 py-0.5 bg-brand-600/15 text-brand-600"
+                  data-testid="eval-notas-count"
+                >
+                  {conclusiones.total}
+                </span>
+              )}
+            </div>
+            {conclusiones.total > 0 ? (
+              <p
+                className="text-[11px] text-[#6c8070] leading-relaxed"
+                data-testid="eval-notas-conclusiones"
+              >
+                {conclusiones.total} partido{conclusiones.total === 1 ? "" : "s"} con
+                comentario · {conclusiones.green} verde{conclusiones.green === 1 ? "" : "s"},{" "}
+                {conclusiones.amber} ámbar{conclusiones.amber === 1 ? "" : "es"},{" "}
+                {conclusiones.red} rojo{conclusiones.red === 1 ? "" : "s"} — tendencia{" "}
+                <b
+                  className={
+                    conclusiones.tone === "positiva"
+                      ? "text-brand-600"
+                      : conclusiones.tone === "necesita atención"
+                        ? "text-[#b4232a]"
+                        : "text-[#8a6206]"
+                  }
+                >
+                  {conclusiones.tone}
+                </b>{" "}
+                ({conclusiones.pctGreen}% verdes).
+              </p>
+            ) : (
+              <p
+                className="rounded-xl border border-dashed border-cream-border-strong bg-cream/50 px-3 py-2.5 text-[12px] text-[#6c8070] leading-relaxed"
+                data-testid="eval-notas-vacio"
+              >
+                Aún no hay comentarios de partidos de este jugador. Se escriben en el informe
+                post-partido (Partidos → informe → semáforo y nota por jugador) y aquí se acumulan
+                para sacar conclusiones.
+              </p>
+            )}
+            {matchNotes.length > 0 && (
+              <ul className="space-y-1" data-testid="eval-notas-lista">
+                {matchNotes.map((n) => (
+                  <li
+                    key={n.id}
+                    className="flex items-start gap-2 rounded-xl border border-cream-border bg-cream px-2.5 py-1.5"
+                    data-testid="eval-nota"
+                  >
+                    <span
+                      className={`mt-1 shrink-0 w-2 h-2 rounded-full ${SEMAPHORE_META[n.flag].dot}`}
+                      aria-hidden
+                    />
+                    <span className="min-w-0">
+                      <span className="text-[11px] font-bold text-[#2a4630]">
+                        {new Date(n.kickoffAt).toLocaleDateString("es-ES", {
+                          day: "numeric",
+                          month: "short",
+                        })}{" "}
+                        · {n.isHome ? "vs" : "@"} {n.opponent}
+                      </span>
+                      {n.note ? (
+                        <span className="block text-[12px] text-[#3d5844] leading-snug">
+                          {n.note}
+                        </span>
+                      ) : (
+                        <span className="block text-[10px] text-[#8a9a8d]">
+                          Solo semáforo ({SEMAPHORE_META[n.flag].label.toLowerCase()})
+                        </span>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
           <section
             className="rounded-2xl border border-cream-border bg-white p-4 space-y-2"
