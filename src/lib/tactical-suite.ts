@@ -247,20 +247,37 @@ export const SUITE_CAPACITY_BLOCKS: {
 // PESTAÑA A.B.P. — módulo de balón parado del mock master
 // ============================================================================
 
-/// Acciones A.B.P.: 3 tiles del mock, cada uno con FAVOR / CONTRA
+/// Acciones A.B.P.: los SIETE tipos del vídeo (30-12-2026, 17:18-19:13),
+/// cada uno con sus CUATRO lados: A FAVOR / EN CONTRA y por LADO IZQ/DER —
+/// «lo básico serían estos botones, sí tendrían que estar todos», «a favor
+/// y en contra y por lado». La falta en campo propio cubre lo que el vídeo
+/// puso entre paréntesis: (saque inicial o penalti). Los cuatro lados caen
+/// en la rejilla 2×2 que ya renderizan la Suite Maestra y el módulo de
+/// Partidos (misma fuente, cero cambios de vista).
 export const SUITE_ABP_ACTIONS: { id: string; tile: string; sides: string[] }[] = [
-  { id: "corner", tile: "CÓRNER", sides: ["CÓRNER FAVOR", "CÓRNER CONTRA"] },
-  { id: "banda", tile: "BANDA", sides: ["BANDA FAVOR", "BANDA CONTRA"] },
-  { id: "falta", tile: "FALTA", sides: ["FALTA FAVOR", "FALTA CONTRA"] },
+  { id: "corner", tile: "CÓRNER", sides: ["CÓRNER FAVOR IZQ", "CÓRNER FAVOR DER", "CÓRNER CONTRA IZQ", "CÓRNER CONTRA DER"] },
+  { id: "banda", tile: "SAQUE DE BANDA", sides: ["BANDA FAVOR IZQ", "BANDA FAVOR DER", "BANDA CONTRA IZQ", "BANDA CONTRA DER"] },
+  { id: "falta-lateral", tile: "FALTA LATERAL", sides: ["LATERAL FAVOR IZQ", "LATERAL FAVOR DER", "LATERAL CONTRA IZQ", "LATERAL CONTRA DER"] },
+  { id: "falta-escorada", tile: "FALTA ESCORADA", sides: ["ESCORADA FAVOR IZQ", "ESCORADA FAVOR DER", "ESCORADA CONTRA IZQ", "ESCORADA CONTRA DER"] },
+  { id: "falta-alejada", tile: "FALTA ALEJADA", sides: ["ALEJADA FAVOR IZQ", "ALEJADA FAVOR DER", "ALEJADA CONTRA IZQ", "ALEJADA CONTRA DER"] },
+  { id: "falta-directa", tile: "FALTA DIRECTA", sides: ["DIRECTA FAVOR IZQ", "DIRECTA FAVOR DER", "DIRECTA CONTRA IZQ", "DIRECTA CONTRA DER"] },
+  {
+    id: "campo-propio",
+    tile: "FALTA EN CAMPO PROPIO",
+    sides: ["SAQUE INICIAL FAVOR", "SAQUE INICIAL CONTRA", "PENALTI FAVOR", "PENALTI CONTRA"],
+  },
 ];
 
-/// Resultado & franja temporal: 6 chips EXACTOS del mock
+/// Resultado & franja temporal: los chips del mock MÁS los dos que el vídeo
+/// pide para minimizar la lectura del resultado: «resultado, segunda jugada
+/// o contraataque rival» (30-12-2026, 19:13)
 export const SUITE_ABP_RESULTS = [
   "MIN 0 A 15",
   "MIN 16 A 30",
   "REMATE CABEZA",
   "REMATE PIE",
   "SEGUNDA JUGADA",
+  "CONTRAATAQUE RIVAL",
   "DESPEJE",
 ] as const;
 

@@ -9,10 +9,11 @@
 // PLANTILLA & CAP / MÓDULO A.B.P.). Estos dos módulos viven UNA sola vez y se
 // renderizan en DOS sitios: dentro del panel Suite Master (dibujo + secciones)
 // y como PESTAÑAS PROPIAS del análisis multi-herramienta del tablón.
-//   · SuiteAbpModule  — CÓRNER/BANDA/FALTA favor-contra × 6 resultados,
-//     etiqueta compuesta (composeAbpLabel, techo 140), flash «Registrado»
-//     3.5 s. El CAUCE real de registro lo aporta el padre (tablón: ACTION de
-//     telemetría + auto-clip; la misma firma que la Suite Maestra).
+//   · SuiteAbpModule  — 7 ACCIONES × 4 lados (favor/contra × izq/der; campo
+//     propio = saque inicial o penalti) × 7 resultados, etiqueta compuesta
+//     (composeAbpLabel, techo 140), flash «Registrado» 3.5 s. El CAUCE real
+//     de registro lo aporta el padre (tablón: ACTION de telemetría +
+//     auto-clip; la misma firma que la Suite Maestra).
 //   · SuiteCapModule  — 4 bloques × 6 métricas con la ficha VIGENTE (misma
 //     ruta de datos que /dashboard/analisis-cualitativo), selector de
 //     jugadores y enlace a la Ficha de Rendimiento.
@@ -82,13 +83,13 @@ export function SuiteAbpModule({
     >
       <div>
         <span className="mb-1.5 block text-[10px] font-black uppercase tracking-wider text-[#8aa28d]">
-          1. Acciones A.B.P.
+          1. Acciones A.B.P. — los 7 tipos, a favor/en contra y por lado
         </span>
-        <div className="space-y-1.5">
+        <div className="space-y-1">
           {SUITE_ABP_ACTIONS.map((a) => (
             <div
               key={a.id}
-              className="grid grid-cols-2 gap-1 rounded-xl border border-[#2a4a34] bg-[#0a1a10] p-1"
+              className="grid grid-cols-2 gap-0.5 rounded-xl border border-[#2a4a34] bg-[#0a1a10] p-1"
               data-testid={`suite-live-abp-tile-${a.id}`}
             >
               {a.sides.map((side, si) => {
@@ -99,8 +100,8 @@ export function SuiteAbpModule({
                     type="button"
                     onClick={() => setAbpAction(isActive ? null : side)}
                     aria-pressed={isActive}
-                    data-testid={`suite-live-abp-side-${a.id}-${si === 0 ? "favor" : "contra"}`}
-                    className={`rounded-lg px-1 py-2 text-center text-[10px] font-black leading-tight transition ${
+                    data-testid={`suite-live-abp-side-${a.id}-${si === 0 ? "favor-izq" : si === 1 ? "favor-der" : si === 2 ? "contra-izq" : "contra-der"}`}
+                    className={`rounded-lg px-1 py-1.5 text-center text-[9px] font-black leading-tight transition ${
                       isActive
                         ? "bg-[#e3a93c] text-[#0a1a10] shadow"
                         : "text-[#a9bca9] hover:bg-[#1c3a26]"

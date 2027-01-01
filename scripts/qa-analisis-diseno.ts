@@ -484,7 +484,7 @@ ok(panel.includes("se guarda en este navegador"), "Suite: la libreta es local (h
 // y lo usan el panel Y la pestaña MÓDULO A.B.P. del análisis)
 ok(modulos.includes("SUITE_ABP_ACTIONS") && modulos.includes("SUITE_ABP_RESULTS") && modulos.includes("composeAbpLabel"), "Suite: catálogo A.B.P. importado de tactical-suite.ts");
 ok(modulos.includes("suite-live-abp-tile-${a.id}"), "Suite: tiles A.B.P. parametrizados");
-ok(modulos.includes("suite-live-abp-side-${a.id}-${si === 0 ? \"favor\" : \"contra\"}"), "Suite: favor/contra parametrizados");
+ok(modulos.includes("suite-live-abp-side-${a.id}-${si === 0 ? \"favor-izq\" : si === 1 ? \"favor-der\" : si === 2 ? \"contra-izq\" : \"contra-der\"}"), "Suite: favor/contra IZQ/DER parametrizados (Ciclo 9: 4 lados)");
 ok(modulos.includes("suite-live-abp-result-${i}"), "Suite: 6 resultados parametrizados");
 ok(modulos.includes("suite-live-abp-compose") && modulos.includes("suite-live-abp-compose-empty"), "Suite: etiqueta compuesta visible (o su hueco honesto)");
 ok(modulos.includes("suite-live-abp-register") && modulos.includes("Registrar en directo"), "Suite: registrar A.B.P.");

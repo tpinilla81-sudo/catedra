@@ -687,7 +687,7 @@ ok(PANEL.includes("formatSecondsShort(startSec)"), "panel: rango sellado en mm:s
 ok(MODULES.includes("suite-live-abp-tile-${a.id}"), "módulo: tile CÓRNER");
 ok(MODULES.includes("suite-live-abp-tile-${a.id}"), "módulo: tile BANDA");
 ok(MODULES.includes("suite-live-abp-tile-${a.id}"), "módulo: tile FALTA");
-ok(MODULES.includes('suite-live-abp-side-${a.id}-${si === 0 ? "favor" : "contra"}'), "módulo: lados favor/contra con testid parametrizado");
+ok(MODULES.includes('suite-live-abp-side-${a.id}-${si === 0 ? "favor-izq" : si === 1 ? "favor-der" : si === 2 ? "contra-izq" : "contra-der"}'), "módulo: lados favor/contra IZQ/DER con testid parametrizado (Ciclo 9: 4 lados)");
 ok(MODULES.includes('data-testid={`suite-live-abp-result-${i}`}'), "módulo: 6 resultados con testid parametrizado");
 ok(MODULES.includes('data-testid="suite-live-abp-compose"'), "módulo: etiqueta compuesta A.B.P. visible");
 ok(MODULES.includes('data-testid="suite-live-abp-register"'), "módulo: registrar A.B.P. en directo");
