@@ -9,11 +9,11 @@
 // Este módulo pide a Gemini (mismo camino que el importador de tareas:
 // PDF inline + respuesta JSON estricta) la LISTA DE EVENTOS del calendario
 // de temporada: partidos de liga, copa, pretemporada, amistosos, torneos y
-// también los entrenamientos. La normalización es HYPER-ESTRICTA, misma
-// filosofía que task-pdf-import.ts: cualquier fila dudosa se descarta
-// (jamás se inventa un evento), las fechas se recalan a ISO YYYY-MM-DD, las
-// horas a HH:mm con valores por defecto razonables, y los duplicados (dentro
-// del PDF o contra lo ya guardado, eso lo decide el persist) se saltan.
+// también los entrenamientos. La normalización es HYPER-ESTRICTA: cualquier
+// fila dudosa se descarta (jamás se inventa un evento), las fechas se recalan
+// a ISO YYYY-MM-DD, las horas a HH:mm con valores por defecto razonables, y
+// los duplicados (dentro del PDF o contra lo ya guardado, eso lo decide el
+// persist) se saltan.
 // Sin este archivo no hay calendario; sin eventos válidos, la ventana
 // emergente queda como está y NADA se rompe.
 // ============================================================================
