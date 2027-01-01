@@ -168,26 +168,46 @@ console.log("\n──────── 2 · EL ANÁLISIS METIDO EN PARTIDOS (pe
 
 ok(partidos.includes("searchParams: Promise<{ tab?: string; g?: string; m?: string; modo?: string }>"), "matches/page acepta ?tab=, ?g=, ?m= y ?modo= (deep-link del análisis PREVIO/PARTIDO, míster 24-12-2026)");
 ok(partidos.includes('tabRaw === "analisis"') && partidos.includes('tabRaw === "estadisticas"'), "la vista se decide por ?tab= (partidos | analisis | estadisticas)");
-ok(partidos.includes('const tabActual = (t: "partidos" | "analisis" | "estadisticas" | "pizarra") =>'), "helper aria-current de las pestañas (las 4 vistas)");
+ok(partidos.includes('const tabActual = (t: "partidos" | "analisis" | "estadisticas" | "pizarra" | "tareas") =>'), "helper aria-current de las pestañas (las 5 vistas, Tareas incluida)");
 ok(
-  (partidos.match(/aria-label="Vistas de Partidos"/g) ?? []).length === 4,
-  "CUATRO navegaciones de pestañas con aria-label (vista clara, tablón oscuro, estadísticas dentro y pizarra dentro)",
+  (partidos.match(/aria-label="Vistas de Partidos"/g) ?? []).length === 5,
+  "CINCO navegaciones de pestañas con aria-label (vista clara, tablón oscuro, estadísticas dentro, pizarra dentro y tareas dentro — T2 del vídeo)",
 );
 ok(
-  (partidos.match(/hrefAnalisisConModo\("previo"\)/g) ?? []).length === 4,
-  "la pestaña «Análisis previo» existe en las CUATRO barras de vistas (míster 24-12-2026: «el boton analisis, dividirlo en dos»)",
+  (partidos.match(/hrefAnalisisConModo\("previo"\)/g) ?? []).length === 5,
+  "la pestaña «Análisis previo» existe en las CINCO barras de vistas (míster 24-12-2026: «el boton analisis, dividirlo en dos»)",
 );
 ok(
-  (partidos.match(/hrefAnalisisConModo\("partido"\)/g) ?? []).length === 4,
-  "la pestaña «Análisis partido» existe en las CUATRO barras de vistas (la otra mitad del botón partido en dos)",
+  (partidos.match(/hrefAnalisisConModo\("partido"\)/g) ?? []).length === 5,
+  "la pestaña «Análisis partido» existe en las CINCO barras de vistas (la otra mitad del botón partido en dos)",
 );
 ok(
-  (partidos.match(/href="\/dashboard\/matches\?tab=estadisticas"/g) ?? []).length === 4,
-  "la pestaña «Estadísticas» existe en las CUATRO barras de vistas (ESTADÍSTICAS DENTRO)",
+  (partidos.match(/href="\/dashboard\/matches\?tab=estadisticas"/g) ?? []).length === 5,
+  "la pestaña «Estadísticas» existe en las CINCO barras de vistas (ESTADÍSTICAS DENTRO)",
 );
 ok(
-  (partidos.match(/href="\/dashboard\/matches\?tab=pizarra"/g) ?? []).length === 4,
-  "la pestaña «Pizarra» existe en las CUATRO barras de vistas (PIZARRA DENTRO)",
+  (partidos.match(/href="\/dashboard\/matches\?tab=pizarra"/g) ?? []).length === 5,
+  "la pestaña «Pizarra» existe en las CINCO barras de vistas (PIZARRA DENTRO)",
+);
+ok(
+  (partidos.match(/href="\/dashboard\/matches\?tab=tareas"/g) ?? []).length === 5,
+  "la pestaña «Tareas» existe en las CINCO barras de vistas (T2 del vídeo: LAS TAREAS DE LA SEMANA DENTRO)",
+);
+ok(
+  partidos.includes("tareas-dentro-partidos") && partidos.includes("tareas-semana-pill") && partidos.includes("tareas-partido-picker") && partidos.includes("tareas-vacio"),
+  "la vista Tareas lleva sus testids (raíz, pill de la semana, picker de partido y vacío)",
+);
+ok(
+  partidos.includes("teamId_weekStart") && partidos.includes("mondayOf(selTareas.kickoffAt)"),
+  "la semana del partido se resuelve con el microciclo de SU semana de Madrid (mondayOf + teamId_weekStart)",
+);
+ok(
+  partidos.includes("TASK_TIPOS"),
+  "las familias de las tareas se etiquetan con la taxonomía oficial (TASK_TIPOS)",
+);
+ok(
+  partidos.includes("/dashboard/tareas") && !partidos.includes("Generar desde PDF"),
+  "flujo MANUAL: la pestaña remite al Taller y SIN rastro del importador de PDF",
 );
 ok((partidos.match(/Análisis previo/g) ?? []).length >= 4, "etiqueta visible «Análisis previo» en las pestañas (y en el botón de cada tarjeta)");
 ok((partidos.match(/Análisis partido/g) ?? []).length >= 4, "etiqueta visible «Análisis partido» en las pestañas (y en el botón de cada tarjeta)");
@@ -630,7 +650,7 @@ ok(paginaPizarra.includes("<PizarraFisica partidos={partidos} />"), "la ruta /da
 // petición del 23-12-2026: «pizarra tactica/analisis/estadisticas… la pizarra
 // tactica estara en azul… el analisis estara en rojo si no se ha analizado…
 // verde si si. Estadisticas estara en rojo como el analisis, va a la par»).
-console.log("\n──────── 17 · CUATRO BOTONES EN CADA PARTIDO — AZUL / ROJO / VERDE ────────");
+console.log("\n──────── 17 · CINCO BOTONES EN CADA PARTIDO — AZUL / ROJO / VERDE / AZUL TAREAS ────────");
 ok(partidos.includes("function BotonesPartido"), "el cuarteto vive en UNA sola pieza (<BotonesPartido>) compartida por las cuatro secciones");
 ok((partidos.match(/<BotonesPartido[\s/>]/g) ?? []).length >= 4, "4 botones en TODAS las tarjetas: ingesta pendiente, destacado, otros próximos y analizados");
 ok(partidos.includes("bg-blue-600") && partidos.includes("hover:bg-blue-500"), "PIZARRA TÁCTICA en AZUL (míster: «la pizarra tactica estara en azul para pinchar y utizarla en el partido insitu»)");
@@ -638,7 +658,9 @@ ok(partidos.includes('title="Pizarra táctica — úsala en el partido, in situ 
 ok(partidos.includes('href={`/dashboard/matches?tab=pizarra&g=${id}`}'), "la pizarra azul abre la herramienta de ESE partido (?tab=pizarra&g=), con guardar/abrir por partido");
 ok(partidos.includes("const colorPartido = analizado") && partidos.includes("const colorPrevio = previoAnalizado"), "el color de previo/partido/estadísticas depende de SU estado (previoAt y ANALYZED)");
 ok(partidos.includes('? "bg-brand-600 hover:bg-brand-400"') && partidos.includes(': "bg-red-600 hover:bg-red-500"'), "«Análisis previo»/«Análisis partido»/«Estadísticas»: ROJO si no, VERDE (brand) si sí — la estadística «va a la par» del partido");
-ok((partidos.match(/data-testid="btn-pizarra-partido"/g) ?? []).length === 1 && (partidos.match(/data-testid="btn-analisis-previo-partido"/g) ?? []).length === 1 && (partidos.match(/data-testid="btn-analisis-partido"/g) ?? []).length === 1 && (partidos.match(/data-testid="btn-estadisticas-partido"/g) ?? []).length === 1, "los CUATRO testids viven UNA vez (en la pieza compartida) y salen por tarjeta");
+ok((partidos.match(/data-testid="btn-pizarra-partido"/g) ?? []).length === 1 && (partidos.match(/data-testid="btn-analisis-previo-partido"/g) ?? []).length === 1 && (partidos.match(/data-testid="btn-analisis-partido"/g) ?? []).length === 1 && (partidos.match(/data-testid="btn-estadisticas-partido"/g) ?? []).length === 1 && (partidos.match(/data-testid="btn-tareas-partido"/g) ?? []).length === 1, "los CINCO testids viven UNA vez (en la pieza compartida) y salen por tarjeta");
+ok(partidos.includes('href={`/dashboard/matches?tab=tareas&g=${id}`}'), "«Tareas» abre la semana de ESE partido (?tab=tareas&g=) — T2 del vídeo del míster");
+ok(partidos.includes("bg-blue-600 px-3 py-1.5"), "«Tareas» en AZUL como la pizarra: ACCESO siempre disponible, sin estado rojo/verde");
 ok((partidos.match(/aria-label=\{`Pizarra táctica del partido/g) ?? []).length >= 1, "aria por partido: la pizarra azul se anuncia con SU partido");
 ok(!partidos.includes("bg-cream-dark px-3 py-1.5"), "los botones beige de la entrega anterior quedan sustituidos por el cuarteto con color");
 ok(partidos.includes("analizado={false}") && partidos.includes('analizado={m.status === "ANALYZED"}') && (partidos.match(/analizado\s*\n\s*previoAnalizado/g) ?? []).length >= 1, "el estado del PARTIDO llega bien: pendiente y próximos rojos, analizados verdes");
