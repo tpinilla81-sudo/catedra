@@ -13,7 +13,7 @@
 // ============================================================================
 
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3 } from "lucide-react";
+import { BarChart3, Maximize2, X } from "lucide-react";
 import {
   actionMeta,
   type TelemetryEventDTO,
@@ -137,26 +137,25 @@ export function AnalisisEstadisticas({
   const maxTipo = Math.max(1, ...porTipo.map((t) => t.n));
   const maxFranja = Math.max(1, ...porFranja.map((f) => f.n));
 
-  return (
-    <section
-      className="space-y-3 rounded-3xl border border-[#1c3a26] bg-[#0a1a10] p-4"
-      aria-label="Estadísticas del partido"
-      data-testid="analisis-estadisticas"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-sm font-bold text-[#dfe9d8]">
-          <BarChart3 className="w-4 h-4 text-brand-400" aria-hidden />
-          Estadísticas del partido
-          <span className="text-[#8aa28d]">// eventos reales del CRONO</span>
-        </h2>
-        <span
-          className="rounded-lg border border-[#2a4a34] bg-[#0f2317] px-2.5 py-1 font-mono text-[11px] font-black text-brand-400"
-          data-testid="analisis-est-total"
-        >
-          {events.length} eventos · {rows.length} en la libreta
-        </span>
-      </div>
+  // ── EL ORDEN DE LOS GRÁFICOS (A6 del vídeo, 24:01): «los gráficos salen
+  // de las anotaciones (estadística) y se pueden ordenar».
+  const [ordenTipo, setOrdenTipo] = useState<"n" | "az">("n");
+  const tiposOrdenados = useMemo(() => {
+    const lista = [...porTipo];
+    if (ordenTipo === "az") {
+      lista.sort((a, b) => a.label.localeCompare(b.label, "es"));
+    }
+    return lista; // "n" ya sale descendente del memo
+  }, [porTipo, ordenTipo]);
 
+  // ── EXPORTAR A UNA PANTALLA INDEPENDIENTE (A6, 02:24): «si lo podemos
+  // exportar a una página o a una pantalla independiente» — la MISMA
+  // estadística, a PÁGINA COMPLETA dentro de la app (overlay fijo), con la
+  // ventana abierta arriba y un toque para volver.
+  const [exportada, setExportada] = useState(false);
+
+  const cuerpo = (
+    <>
       {/* ---- por sección de la Suite (libreta en directo) ---- */}
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {porSeccion.map((s) => (
@@ -177,10 +176,21 @@ export function AnalisisEstadisticas({
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {/* ---- por tipo de hecho (telemetría ACTION) ---- */}
         <div className="rounded-xl border border-[#1c3a26] bg-[#0f2317] p-3">
-          <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-[#8aa28d]">
-            Hechos de juego · los 8 más registrados
-          </p>
-          {porTipo.length === 0 ? (
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-[10px] font-black uppercase tracking-wider text-[#8aa28d]">
+              Hechos de juego
+            </p>
+            <button
+              type="button"
+              onClick={() => setOrdenTipo((o) => (o === "n" ? "az" : "n"))}
+              className="rounded-lg border border-[#2a4a34] bg-[#0a1a10] px-2 py-1 text-[10px] font-black text-[#a9bca9] transition hover:border-brand-400/50 hover:text-cream"
+              aria-label={ordenTipo === "n" ? "Ordenar alfabéticamente" : "Ordenar por número de registros"}
+              data-testid="analisis-est-orden"
+            >
+              {ordenTipo === "n" ? "Orden: más registrados" : "Orden: A→Z"}
+            </button>
+          </div>
+          {tiposOrdenados.length === 0 ? (
             <p
               className="rounded-lg border border-[#1c3a26] bg-[#0a1a10]/60 px-3 py-3 text-center text-[11px] italic text-[#6d8070]"
               data-testid="analisis-est-tipo-vacio"
@@ -189,7 +199,7 @@ export function AnalisisEstadisticas({
             </p>
           ) : (
             <div className="space-y-1.5">
-              {porTipo.map((t) => (
+              {tiposOrdenados.map((t) => (
                 <div
                   key={t.value}
                   className="flex items-center gap-2"
@@ -285,6 +295,78 @@ export function AnalisisEstadisticas({
         sellan con el minuto AUTORITATIVO del reloj del servidor, no con el del
         navegador.
       </p>
+    </>
+  );
+
+  const cabecera = (enPantalla: boolean) => (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="flex items-center gap-2 text-sm font-bold text-[#dfe9d8]">
+        <BarChart3 className="w-4 h-4 text-brand-400" aria-hidden />
+        Estadísticas del partido
+        <span className="text-[#8aa28d]">// eventos reales del CRONO</span>
+      </h2>
+      <span className="flex items-center gap-1.5">
+        <span
+          className="rounded-lg border border-[#2a4a34] bg-[#0f2317] px-2.5 py-1 font-mono text-[11px] font-black text-brand-400"
+          data-testid="analisis-est-total"
+        >
+          {events.length} eventos · {rows.length} en la libreta
+        </span>
+        {enPantalla ? (
+          <button
+            type="button"
+            onClick={() => setExportada(false)}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#2a4a34] bg-[#0f2317] px-2.5 py-1 text-[11px] font-black text-[#a9bca9] transition hover:text-cream"
+            aria-label="Volver a la vista del análisis"
+            data-testid="analisis-est-exportar-cerrar"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden /> Volver
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setExportada(true)}
+            className="inline-flex items-center gap-1 rounded-lg border border-brand-600/50 bg-brand-600/10 px-2.5 py-1 text-[11px] font-black text-brand-400 transition hover:bg-brand-600/20"
+            aria-label="Exportar la estadística a una pantalla independiente, a página completa"
+            data-testid="analisis-est-exportar"
+          >
+            <Maximize2 className="h-3.5 w-3.5" aria-hidden /> Pantalla independiente
+          </button>
+        )}
+      </span>
+    </div>
+  );
+
+  if (exportada) {
+    return (
+      <div
+        className="fixed inset-0 z-[100] overflow-y-auto overscroll-contain bg-[#071509] p-4 sm:p-6"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Estadísticas del partido a pantalla independiente"
+        data-testid="analisis-est-pantalla"
+      >
+        <div className="mx-auto max-w-3xl">
+          {cabecera(false)}
+          <section
+            className="mt-3 space-y-3 rounded-3xl border border-[#1c3a26] bg-[#0a1a10] p-4"
+            aria-label="Estadísticas del partido a página completa"
+          >
+            {cuerpo}
+          </section>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <section
+      className="space-y-3 rounded-3xl border border-[#1c3a26] bg-[#0a1a10] p-4"
+      aria-label="Estadísticas del partido"
+      data-testid="analisis-estadisticas"
+    >
+      {cabecera(true)}
+      {cuerpo}
     </section>
   );
 }

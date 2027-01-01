@@ -676,7 +676,7 @@ export function SuiteMasterPanel({
 
   // ---- reproducción instantánea del auto-clip (−3s / +2s) ----
   const playClip = useCallback(
-    (offset: number) => {
+    (offset: number, alTerminar?: () => void) => {
       const v = videoRef.current;
       if (!v || !directUrl) return;
       setDrawTool("NONE");
@@ -697,6 +697,7 @@ export function SuiteMasterPanel({
           v.pause();
           v.removeEventListener("timeupdate", stop);
           if (clipStopRef.current === stop) clipStopRef.current = null;
+          alTerminar?.();
         }
       };
       clipStopRef.current = stop;
@@ -704,6 +705,47 @@ export function SuiteMasterPanel({
     },
     [directUrl, speed],
   );
+
+  // ---- EL VÍDEO DE CLIPS (A5 del vídeo, 15:22): «seleccionamos los clips
+  // que nos interese —por ejemplo el uno, el tres, el siete, el doce y el
+  // veinte— y hacemos un vídeo de ataque». Se marcan filas de la libreta y
+  // se reproducen SEGUIDOS (−3s/+2s cada uno) sin tocar nada más.
+  const [clipSel, setClipSel] = useState<Set<string>>(new Set());
+  const clipIdxRef = useRef(0);
+  const [clipPos, setClipPos] = useState<{ i: number; total: number } | null>(null);
+  const toggleClipSel = (id: string) => {
+    setClipSel((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const playColaClips = useCallback(() => {
+    const sel = rows
+      .filter((r) => clipSel.has(r.id) && r.videoOffsetSec != null)
+      .map((r) => r.videoOffsetSec!);
+    if (sel.length === 0) return;
+    clipIdxRef.current = 0;
+    setClipPos({ i: 0, total: sel.length });
+    const siguiente = () => {
+      clipIdxRef.current += 1;
+      const next = clipIdxRef.current < sel.length ? sel[clipIdxRef.current] : null;
+      if (next == null) {
+        setClipPos(null);
+        return;
+      }
+      setClipPos({ i: clipIdxRef.current, total: sel.length });
+      playClip(next, siguiente);
+    };
+    playClip(sel[0], siguiente);
+  }, [rows, clipSel, playClip]);
+  const pararColaClips = useCallback(() => {
+    clipIdxRef.current = 0;
+    setClipPos(null);
+    const v = videoRef.current;
+    if (v) v.pause();
+  }, []);
 
   // ---------- registro de eventos Suite (el tablón sella el minuto) ----------
 
@@ -1140,9 +1182,48 @@ export function SuiteMasterPanel({
             className="min-h-[120px] flex-1 rounded-xl border border-[#1c3a26] bg-[#0a1a10]/60 p-2"
             data-testid="suite-live-history"
           >
-            <span className="mb-1 block text-[10px] font-semibold text-[#8aa28d]">
-              Libreta Suite en directo ({rows.length}) · se guarda en este navegador
-            </span>
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5">
+              <span className="block text-[10px] font-semibold text-[#8aa28d]">
+                Libreta Suite en directo ({rows.length}) · se guarda en este navegador
+              </span>
+              {/* EL VÍDEO DE CLIPS (A5): los clips marcados, seguidos */}
+              <span className="flex items-center gap-1.5" data-testid="suite-clip-cola">
+                {clipPos ? (
+                  <>
+                    <span
+                      className="rounded-md border border-brand-600/60 bg-brand-600/15 px-2 py-0.5 font-mono text-[10px] font-black text-brand-400"
+                      data-testid="suite-clip-pos"
+                    >
+                      Vídeo de clips · {clipPos.i + 1}/{clipPos.total}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={pararColaClips}
+                      className="rounded-md border border-[#2a4a34] bg-[#0a1a10] px-2 py-0.5 text-[10px] font-black text-[#f3b0b0] transition hover:bg-[#1c3a26]"
+                      aria-label="Parar el vídeo de clips"
+                      data-testid="suite-clip-stop"
+                    >
+                      Parar
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void playColaClips()}
+                    disabled={clipSel.size === 0 || !directUrl}
+                    className={`rounded-md px-2 py-0.5 text-[10px] font-black transition ${
+                      clipSel.size > 0 && directUrl
+                        ? "bg-brand-600 text-cream shadow hover:bg-brand-500"
+                        : "cursor-not-allowed bg-[#1c3a26] text-[#4a5f4c]"
+                    }`}
+                    aria-label={`Montar el vídeo de los ${clipSel.size} clips marcados`}
+                    data-testid="suite-clip-play"
+                  >
+                    Vídeo de clips ({clipSel.size}) ▶
+                  </button>
+                )}
+              </span>
+            </div>
             {rows.length === 0 ? (
               <p
                 className="px-1 text-[11px] italic text-[#6d8070]"
@@ -1193,6 +1274,23 @@ export function SuiteMasterPanel({
                         )}
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
+                        {r.videoOffsetSec != null && directUrl && (
+                          <button
+                            type="button"
+                            onClick={() => toggleClipSel(r.id)}
+                            aria-pressed={clipSel.has(r.id)}
+                            aria-label={clipSel.has(r.id) ? `Quitar el clip ${r.eventLabel} del vídeo de clips` : `Marcar el clip ${r.eventLabel} para el vídeo de clips`}
+                            title={clipSel.has(r.id) ? "Marcado para el vídeo de clips" : "Marcar para el vídeo de clips"}
+                            className={`rounded border px-1.5 py-0.5 text-[10px] font-black transition ${
+                              clipSel.has(r.id)
+                                ? "border-brand-400 bg-brand-600/25 text-brand-400"
+                                : "border-[#2a4a34] bg-[#0a1a10] text-[#8aa28d] hover:border-brand-400/50"
+                            }`}
+                            data-testid={`suite-clip-mark-${r.id}`}
+                          >
+                            {clipSel.has(r.id) ? "✓" : "＋"}
+                          </button>
+                        )}
                         {r.videoOffsetSec != null && directUrl && (
                           <button
                             type="button"
