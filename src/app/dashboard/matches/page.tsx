@@ -690,6 +690,8 @@ export default async function MatchesPage({
               <Link
                 href={hrefAnalisisConModo("previo")}
                 aria-current={tabAnalisisActual("previo")}
+                aria-label="Análisis CON ARCHIVO — abre con el previo de siempre: tarjetas, goles y en qué minutos se consiguen"
+                data-testid="entrada-con-archivo"
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                   modoAnalisis === "previo"
                     ? "bg-[#1c3a26] text-cream"
@@ -701,6 +703,8 @@ export default async function MatchesPage({
               <Link
                 href={hrefAnalisisConModo("partido")}
                 aria-current={tabAnalisisActual("partido")}
+                aria-label="Análisis EN DIRECTO — el registro con su minuto, el vídeo y el crono"
+                data-testid="entrada-directo"
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                   modoAnalisis === "partido"
                     ? "bg-[#1c3a26] text-cream"
@@ -752,6 +756,16 @@ export default async function MatchesPage({
               </span>
             )}
           </div>
+          {matches.length > 0 && (
+            <p
+              className="mt-2 text-[10px] leading-tight text-[#6d8070]"
+              data-testid="analisis-entradas-hint"
+            >
+              Dos entradas bien separadas: EN DIRECTO (el registro con su minuto y el
+              vídeo) · CON ARCHIVO (abre con el previo de siempre: tarjetas, goles y en
+              qué minutos se consiguen).
+            </p>
+          )}
           {matches.length > 0 && (
             <div className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-1" data-testid="analisis-partido-picker">
               {matches.map((m) => (

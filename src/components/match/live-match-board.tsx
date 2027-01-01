@@ -206,6 +206,47 @@ function eventLabel(e: TelemetryEventDTO): string {
   return metas[e.type][e.value]?.label ?? e.value;
 }
 
+// ─── LAS TRES PARTES DEL VÍDEO (A2, 03:51): «el vídeo se divide en tres
+// partes: ATAQUE, DEFENSA y BALÓN PARADO, y cada una de las fases la vamos
+// a analizar independientemente». Clasificación HONESTA y PURA POR TEXTO:
+// los botones de fase del Ciclo 10 (Salida de Balón, Progresión…), los del
+// A.B.P. del Ciclo 9 (CÓRNER/BANDA/FALTA…) y las acciones libres del
+// míster caen solos por SU PALABRA; lo que no la nombra cae SIN fase y
+// solo se ve con «Todas» — nada de inventar fases.
+export type FasePartido = "ATAQUE" | "DEFENSA" | "ABP";
+const FASE_ATAQUE_TXT = [
+  "salida de balón",
+  "progresión",
+  "finalización",
+  "ofensiva",
+  "ataque",
+  "transición ofensiva",
+  "contraataque",
+  "remate",
+  "gol a favor",
+];
+const FASE_DEFENSA_TXT = [
+  "defensiva",
+  "presión",
+  "repliegue",
+  "ocupación racional",
+  "orientación",
+  "bloque",
+  "gol en contra",
+  "ocasión del rival",
+  "recuperación",
+];
+const FASE_ABP_TXT = ["córn", "banda", "falta", "saque inicial", "penalti", "a.b.p.", "abp"];
+export function faseDeEvento(e: TelemetryEventDTO): FasePartido | null {
+  const texto = (
+    e.type === "ACTION" ? (actionMeta(e.value)?.label ?? e.value) : e.value
+  ).toLowerCase();
+  if (FASE_ABP_TXT.some((t) => texto.includes(t))) return "ABP";
+  if (FASE_ATAQUE_TXT.some((t) => texto.includes(t))) return "ATAQUE";
+  if (FASE_DEFENSA_TXT.some((t) => texto.includes(t))) return "DEFENSA";
+  return null;
+}
+
 const EMPTY_STATUSES: PlayerStatuses = {
   fatigueFlag: null,
   clinicalFlag: null,
@@ -563,6 +604,9 @@ export function LiveMatchBoard({
 
   // ---------- Telemetría: línea temporal de eventos grabados ----------
   const [events, setEvents] = useState<TelemetryEventDTO[]>(initialEvents);
+  // Las TRES PARTES del vídeo (A2/A4): el filtro de fase de la libreta —
+  // «dar a ataque y ver solo las acciones de ataque».
+  const [faseFiltro, setFaseFiltro] = useState<"TODAS" | FasePartido>("TODAS");
   const [bookmarked, setBookmarked] = useState<Set<string>>(new Set());
   const [pendingClock, setPendingClock] = useState(false);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
@@ -2266,10 +2310,50 @@ export function LiveMatchBoard({
             </p>
           ) : (
             <section aria-label="Línea temporal de eventos grabados">
+              {/* LAS TRES PARTES DEL VÍDEO (A2, 03:51) + el HIPERVÍNCULO POR
+                  FASE (A4, 14:25): «dar a ataque y ver solo las acciones de
+                  ataque» — las fases filtran la línea del partido. */}
+              <div
+                className="mb-3 flex flex-wrap items-center gap-1.5"
+                aria-label="Fases del vídeo"
+                data-testid="libreta-fases"
+              >
+                {([
+                  { id: "TODAS" as const, nombre: "Todas" },
+                  { id: "ATAQUE" as FasePartido, nombre: "Ataque" },
+                  { id: "DEFENSA" as FasePartido, nombre: "Defensa" },
+                  { id: "ABP" as FasePartido, nombre: "Balón parado" },
+                ]).map((f) => {
+                  const activa = faseFiltro === f.id;
+                  const enFase =
+                    f.id === "TODAS"
+                      ? events.length
+                      : events.filter((e) => faseDeEvento(e) === f.id).length;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setFaseFiltro(f.id)}
+                      aria-pressed={activa}
+                      data-testid={`libreta-fase-${f.id.toLowerCase()}`}
+                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-black transition ${
+                        activa
+                          ? "border-brand-600 bg-brand-600/20 text-brand-400"
+                          : "border-[#1c3a26] bg-[#0a1a10] text-[#8aa28d] hover:border-[#2a4a34] hover:text-cream"
+                      }`}
+                    >
+                      {f.nombre}
+                      <span className="ml-1.5 font-mono text-[10px] opacity-75">{enFase}</span>
+                    </button>
+                  );
+                })}
+              </div>
               <div className="mb-3 flex items-center justify-between">
                 <h4 className="text-sm font-semibold uppercase tracking-wider text-[#a9bca9] flex items-center gap-2">
                   <Flag className="w-4 h-4 text-brand-400" aria-hidden />
-                  Línea del partido · {events.length} toque{events.length === 1 ? "" : "s"}
+                  {faseFiltro === "TODAS"
+                    ? `Línea del partido · ${events.length} toque${events.length === 1 ? "" : "s"}`
+                    : `${faseFiltro === "ABP" ? "Balón parado" : faseFiltro.charAt(0) + faseFiltro.slice(1).toLowerCase()} · ${events.filter((e) => faseDeEvento(e) === faseFiltro).length} accion${events.filter((e) => faseDeEvento(e) === faseFiltro).length === 1 ? "" : "es"}`}
                 </h4>
                 {session?.videoUrl && (
                   <span className="text-[10px] text-[#6d8070]">
@@ -2277,8 +2361,25 @@ export function LiveMatchBoard({
                   </span>
                 )}
               </div>
-              <div className="flex flex-col gap-1.5 max-h-[52vh] overflow-y-auto pr-1">
-            {[...events].reverse().slice(0, 40).map((e) => (
+              {(() => {
+                const visibles =
+                  faseFiltro === "TODAS"
+                    ? [...events].reverse().slice(0, 40)
+                    : [...events].reverse().filter((e) => faseDeEvento(e) === faseFiltro).slice(0, 40);
+                if (visibles.length === 0) {
+                  return (
+                    <p
+                      className="py-6 text-center text-sm text-[#8aa28d]"
+                      data-testid="libreta-fase-vacia"
+                    >
+                      Sin acciones de {faseFiltro === "ABP" ? "BALÓN PARADO" : faseFiltro} en la
+                      línea del partido todavía.
+                    </p>
+                  );
+                }
+                return (
+                <div className="flex flex-col gap-1.5 max-h-[52vh] overflow-y-auto pr-1">
+            {visibles.map((e) => (
               <div
                 key={e.id}
                 className={`flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-xs ${
@@ -2315,7 +2416,9 @@ export function LiveMatchBoard({
                 </button>
               </div>
             ))}
-              </div>
+                </div>
+                );
+              })()}
             </section>
           )}
         </PanelEmergente>
