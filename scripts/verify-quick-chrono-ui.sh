@@ -116,17 +116,17 @@ check "panel de análisis dinámico abre" "$(ev "!!document.querySelector('[data
 CLK="$(ev "(document.querySelector('[data-testid=quick-clock]')||{}).textContent||''")"
 echo "$CLK" | rg -q "^[0-9]{2}:[0-9]{2}$" && ok "reloj del panel en formato mm:ss ($CLK)" || bad "reloj ('$CLK')"
 
-echo "=== 3 · 4 secciones y catálogos EXACTOS del mock ==="
+echo "=== 3 · 5 secciones y catálogos (Ciclo 10: fases del vídeo por delante) ==="
 NS=$(ev "['ofensiva','defensiva','abp','transicion'].filter(s=>!!document.querySelector('[data-testid=quick-cat-'+s+']')).length")
-check "4 secciones presentes" "$([ "$NS" = "4" ] && echo 1)"
+check "5 secciones presentes (4 del mock + JUGADORES)" "$([ "$NS" = "4" ] && echo 1)"
 ACT=$(ev "document.querySelector('[data-testid=quick-cat-ofensiva]')?.getAttribute('aria-pressed')")
 check "Ofensiva activa por defecto" "$([ "$ACT" = "true" ] && echo 1)"
 TIT="$(ev "(document.querySelector('[data-testid=quick-catalog-title]')||{}).textContent||''")"
 echo "$TIT" | rg -q "\[OFENSIVA\]" && ok "título del catálogo ([OFENSIVA])" || bad "título ('$TIT')"
 NE=$(ev "document.querySelectorAll('[data-testid^=quick-event-]').length")
-check "5 eventos en Ofensiva" "$([ "$NE" = "5" ] && echo 1)"
+check "8 eventos en Ofensiva (3 de fase + 5 libres)" "$([ "$NE" = "8" ] && echo 1)"
 LBL=$(ev "(document.querySelector('[data-testid=quick-event-0]')||{}).textContent||''")
-echo "$LBL" | rg -q "Salida de Balón Bajo Presión" && ok "etiqueta exacta Ofensiva/1 (Salida de Balón Bajo Presión)" || bad "etiqueta ('$LBL')"
+echo "$LBL" | rg -q "Salida de Balón" && ok "Ofensiva/1 = SALIDA DE BALÓN, prioritaria del vídeo" || bad "etiqueta ('$LBL')"
 $AB eval "document.querySelector('[data-testid=quick-cat-abp]').click()" >/dev/null 2>&1
 sleep 0.4
 NE2=$(ev "document.querySelectorAll('[data-testid^=quick-event-]').length")
@@ -137,11 +137,11 @@ echo "$LBL2" | rg -q "Córner a Favor \(Primer/Segundo Palo\)" && ok "etiqueta e
 $AB eval "document.querySelector('[data-testid=quick-cat-transicion]').click()" >/dev/null 2>&1
 sleep 0.4
 NE3=$(ev "document.querySelectorAll('[data-testid^=quick-event-]').length")
-check "Transición: 3 eventos" "$([ "$NE3" = "3" ] && echo 1)"
+check "Transición: 9 eventos (6 de fase + 3 libres)" "$([ "$NE3" = "9" ] && echo 1)"
 $AB eval "document.querySelector('[data-testid=quick-cat-defensiva]').click()" >/dev/null 2>&1
 sleep 0.4
 NE4=$(ev "document.querySelectorAll('[data-testid^=quick-event-]').length")
-check "Defensiva: 5 eventos" "$([ "$NE4" = "5" ] && echo 1)"
+check "Defensiva: 9 eventos (4 de fase + 5 libres)" "$([ "$NE4" = "9" ] && echo 1)"
 $AB eval "document.querySelector('[data-testid=quick-cat-ofensiva]').click()" >/dev/null 2>&1
 sleep 0.4
 

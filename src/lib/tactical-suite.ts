@@ -287,3 +287,88 @@ export function composeAbpLabel(action: string | null, results: string[]): strin
   const label = [action, ...results].join(" · ");
   return label.length > 140 ? label.slice(0, 140) : label;
 }
+
+// ============================================================================
+// BOTONES DE FASE DEL VÍDEO (30-12-2026, 15:51-21:08) — los botones EXACTOS
+// que pidió el míster para el registro de acciones del Análisis Dinámico,
+// POR DELANTE de los del mock (los del mock siguen: son «los libres»).
+//   · Fase ofensiva: «salida de balón, progresión y finalización, más los
+//     libres» y «la fase ofensiva tendría que ir más pequeñito y priorizar
+//     la salida de balón» — la SALIDA va PRIMERA.
+//   · Fase defensiva: «salida de presión, repliegue intensivo, ocupación
+//     racional y orientación de la presión, más los libres».
+//   · Jugadores: «inteligencia táctica, fase defensiva y fase ofensiva, más
+//     los libres».
+//   · Transiciones: «transiciones ofensiva y defensiva (conducción para
+//     atraer rivales, crear espacios, pasar a bandas, asistencia pasando
+//     una línea…)».
+// La sección A.B.P. no necesita botones de fase: el módulo A.B.P. completo
+// del Ciclo 9 la cubre.
+// ============================================================================
+export const QUICK_PHASE_BUTTONS: Record<string, string[]> = {
+  OFENSIVA: ["Salida de Balón", "Progresión", "Finalización"],
+  DEFENSIVA: [
+    "Salida de Presión",
+    "Repliegue Intensivo",
+    "Ocupación Racional",
+    "Orientación de la Presión",
+  ],
+  ABP: [],
+  TRANSICION: [
+    "Transición Ofensiva",
+    "Transición Defensiva",
+    "Conducción para Atraer Rivales",
+    "Crear Espacios",
+    "Pasar a Bandas",
+    "Asistencia Pasando una Línea",
+  ],
+  JUGADORES: ["Inteligencia Táctica", "Fase Defensiva", "Fase Ofensiva"],
+};
+
+// ── B5: «AÑADIR BOTÓN DE ACCIONES EN TODAS» (21:08) ────────────────────────
+// «en lugar del «libre», un botón para añadir acciones nuevas que se sumen
+// al registro de acciones». Cada sección guarda SUS acciones propias en
+// localStorage (misma libreta de la casa, tolerante al JSON roto).
+export const SUITE_CUSTOM_ACTIONS_KEY = "catedra.quick.custom-actions.v1";
+export const SUITE_CUSTOM_ACTIONS_MAX = 24; /// por sección: botones, no un catálogo infinito
+
+/// Lee las acciones propias por sección (solo cliente; tolera JSON roto)
+export function loadQuickCustomActions(): Record<string, string[]> {
+  try {
+    const raw = window.localStorage.getItem(SUITE_CUSTOM_ACTIONS_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const out: Record<string, string[]> = {};
+    for (const [sec, list] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!Array.isArray(list)) continue;
+      const limpio = list
+        .filter((x): x is string => typeof x === "string" && x.trim().length > 0 && x.trim().length <= 140)
+        .map((x) => x.trim())
+        .slice(0, SUITE_CUSTOM_ACTIONS_MAX);
+      if (limpio.length > 0) out[sec] = limpio;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/// Guarda las acciones propias por sección (recorta al tope; silencioso si
+/// la cuota está llena o el navegador es privado)
+export function persistQuickCustomActions(map: Record<string, string[]>): void {
+  try {
+    const limpio: Record<string, string[]> = {};
+    for (const [sec, list] of Object.entries(map)) {
+      const vals = list
+        .filter((x) => typeof x === "string" && x.trim().length > 0)
+        .map((x) => x.trim())
+        .slice(0, SUITE_CUSTOM_ACTIONS_MAX);
+      if (vals.length > 0) limpio[sec] = vals;
+    }
+    window.localStorage.setItem(SUITE_CUSTOM_ACTIONS_KEY, JSON.stringify(limpio));
+  } catch {
+    // cuota llena / modo privado: las acciones siguen en memoria
+  }
+}
+

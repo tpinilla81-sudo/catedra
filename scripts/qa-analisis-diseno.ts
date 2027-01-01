@@ -94,8 +94,8 @@ console.log("\n──────── 1 · EL DISEÑO MANTENIDO (vestuario noc
 // Los dos paneles que NO se tocan siguen byte a byte al estado 0f22b6e
 ok(sha(espacial) === "4e6ef238229b3e0abca2513efe5a1f0e845aa7d9d5f8ac510bd515a25a753e10",
   "pizarra espacial — SHA-256 fijado (barrido copyright 27-12-2026: sin pictogramas emoji, la herramienta intacta)");
-ok(sha(dinamico) === "856d392ba86696f711842693709fbe3658188e866a529005bd9938719b9ab69f",
-  "análisis dinámico — SHA-256 fijado (barrido copyright 27-12-2026: sin pictogramas emoji, la herramienta intacta)");
+ok(sha(dinamico) === "ff1c79f95e900ca7b0325f48ecec9cb3c05993f39364f98ae53246cc76d5f913",
+  "análisis dinámico — SHA-256 fijado (Ciclo 10: fases del vídeo y «+ Añadir acción», sin pictogramas emoji nuevos, la herramienta intacta)");
 
 // El tablón conserva el vestuario nocturno (ahora con el panel Suite dentro)
 ok(tablero.includes("bg-[#0a1a10]"), "tablón: fondo #0a1a10 del vestuario");
@@ -341,7 +341,7 @@ ok(tablero.includes("URL.revokeObjectURL"), "blob liberado al cambiar/desmontar 
 ok(espacial.includes("SpeechRecognition"), "pizarra espacial: Web Speech API");
 ok(espacial.includes("voz"), "pizarra espacial: modo voz");
 ok(espacial.includes("setPointerCapture") || espacial.includes("touch-action"), "pizarra espacial: arrastre con pointer capture");
-ok(dinamico.includes("QuickSectionId = \"OFENSIVA\" | \"DEFENSIVA\" | \"ABP\" | \"TRANSICION\""), "análisis dinámico: 4 secciones");
+ok(dinamico.includes("QuickSectionId = \"OFENSIVA\" | \"DEFENSIVA\" | \"ABP\" | \"TRANSICION\" | \"JUGADORES\""), "análisis dinámico: 5 secciones (Ciclo 10 añade JUGADORES)");
 ok(dinamico.includes("sectionLabel"), "análisis dinámico: etiqueta de sección por evento");
 ok(dinamico.includes("- 3") && dinamico.includes("+ 2"), "análisis dinámico: clips −3s/+2s");
 ok(tablero.includes("quickRows"), "análisis dinámico: historial de filas");
