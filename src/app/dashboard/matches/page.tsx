@@ -42,6 +42,7 @@ import {
   BarChart3,
   CalendarDays,
   CheckCircle2,
+  CheckSquare,
   ChevronRight,
   ClipboardList,
   Clock,
@@ -67,6 +68,7 @@ import {
 } from "@/components/match/live-match-board";
 import { mondayOf } from "@/lib/utils/dates";
 import { SEMAPHORE_META } from "@/lib/taxonomy";
+import { TASK_TIPOS } from "@/lib/task-taxonomy";
 import { buildSuitePlayers, type SuitePlayerData } from "@/lib/suite-players";
 import { requireTenantContext } from "@/lib/session";
 import { toEventoDTO, type CalendarEventoDTO } from "@/lib/calendar-persist";
@@ -76,10 +78,48 @@ import {
   type TelemetryEventDTO,
 } from "@/lib/pilar3";
 
+// ─────────────────────────────────────────────────────────────────────────────
+// LAS TAREAS DE LA SEMANA DEL PARTIDO (T2 — vídeo del míster 30-12-2026:
+// «Desde el partido, ir a las TAREAS de su microciclo» — «las cuatro tareas
+// del lunes… al viernes para el partido que hemos jugado»). La pestaña
+// «Tareas» de esta página (?tab=tareas&g=<partido>) lee el microciclo de la
+// semana de Madrid de SU fecha (mondayOf) con sus sesiones y las tareas de
+// cada sesión en su orden — SOLO LECTURA: las tareas se crean y editan a
+// mano en el Taller, como manda la especificación (sin importador de PDF).
+// ─────────────────────────────────────────────────────────────────────────────
+const FAMILIA_LABEL = new Map<string, string>(TASK_TIPOS.map((t) => [t.id, t.name]));
+const ESTADO_MICRO: Record<string, string> = {
+  PROPOSED: "propuesta",
+  ACCEPTED: "aceptado",
+  ADJUSTED: "retocado",
+  COMPLETED: "cerrado",
+};
+
+type TareaSesionDTO = {
+  id: string;
+  fecha: string;
+  label: string;
+  objetivo: string | null;
+  tareas: {
+    orden: number;
+    titulo: string;
+    familia: string | null;
+    duracion: number | null;
+    rationale: string | null;
+  }[];
+};
+
+type TareasSemanaDTO = {
+  rivo: string;
+  rangoSemana: string;
+  estado: string;
+  sesiones: TareaSesionDTO[];
+};
+
 export const dynamic = "force-dynamic";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// LOS CUATRO BOTONES DE CADA PARTIDO — UNA SOLA PIEZA para las cuatro secciones
+// LOS CINCO BOTONES DE CADA PARTIDO — UNA SOLA PIEZA para las cuatro secciones
 // (míster 24-12-2026: «el boton analisis, dividirlo en dos, analisis previo
 // analisis partido» — y antes: «pizarra tactica/analisis/estadisticas… la
 // pizarra tactica estara en azul…»). En ESTE orden y con ESTOS colores:
@@ -91,6 +131,10 @@ export const dynamic = "force-dynamic";
 //     verde solo con el partido ANALYZED (la ingesta).
 //   • «Estadísticas» en ROJO→VERDE A LA PAR del análisis partido
 //     (?tab=estadisticas&g=).
+//   • «Tareas» en AZUL SIEMPRE (quinta pieza, T2 del vídeo del míster
+//     30-12-2026: «Desde el partido, ir a las TAREAS de su microciclo») —
+//     ACCESO sin estado (como la pizarra azul): abre la pestaña «Tareas»
+//     (?tab=tareas&g=) con las sesiones y tareas de la SEMANA del partido.
 // Todos los botones llevan el estilo FICHA 3D de la app (globals.css:
 // brillo del imán + bisel + hundirse al pulsar).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -161,6 +205,15 @@ function BotonesPartido({
       >
         <BarChart3 className="w-3.5 h-3.5" aria-hidden /> Estadísticas
       </Link>
+      <Link
+        href={`/dashboard/matches?tab=tareas&g=${id}`}
+        data-testid="btn-tareas-partido"
+        title="Tareas de la semana de este partido — el microciclo del lunes al viernes"
+        aria-label={`Tareas de la semana del partido ${rivo}`}
+        className="btn-ficha shrink-0 inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-3 py-1.5 text-xs font-black text-white shadow-sm transition hover:bg-blue-500 active:scale-[0.97]"
+      >
+        <CheckSquare className="w-3.5 h-3.5" aria-hidden /> Tareas
+      </Link>
     </>
   );
 }
@@ -192,14 +245,16 @@ export default async function MatchesPage({
   // NO está en el menú lateral; la ruta externa sigue existiendo por URL con
   // el mismo contenido, línea por línea.
   const { tab: tabRaw, g: gRaw, m: mRaw, modo: modoRaw } = await searchParams;
-  const vista: "partidos" | "analisis" | "estadisticas" | "pizarra" =
+  const vista: "partidos" | "analisis" | "estadisticas" | "pizarra" | "tareas" =
     tabRaw === "analisis"
       ? "analisis"
       : tabRaw === "estadisticas"
         ? "estadisticas"
         : tabRaw === "pizarra"
           ? "pizarra"
-          : "partidos";
+          : tabRaw === "tareas"
+            ? "tareas"
+            : "partidos";
   // MODO DEL ANÁLISIS (24-12-2026: «analisis previo analisis partido»): el
   // botón Análisis se partió en DOS — el tablón se abre en modo PREVIO (el
   // plan y el rival, ANTES del partido) o en modo PARTIDO (lo que pasó).
@@ -215,7 +270,7 @@ export default async function MatchesPage({
         : mRaw === "abp"
           ? "ABP"
           : "DIRECTO";
-  const tabActual = (t: "partidos" | "analisis" | "estadisticas" | "pizarra") =>
+  const tabActual = (t: "partidos" | "analisis" | "estadisticas" | "pizarra" | "tareas") =>
     vista === t ? "page" : undefined;
   const tabAnalisisActual = (modo: "previo" | "partido") =>
     vista === "analisis" && modoAnalisis === modo ? "page" : undefined;
@@ -295,6 +350,62 @@ export default async function MatchesPage({
         iso: g.updatedAt.toISOString(),
       })),
     }));
+  }
+
+  // ─── LAS TAREAS DE LA SEMANA DEL PARTIDO (T2, vídeo del míster 30-12-2026) ───
+  // «Desde el partido, ir a las TAREAS de su microciclo»: la semana del
+  // partido es la que empieza el LUNES de Madrid de SU fecha (mondayOf); el
+  // microciclo de esa semana trae sus sesiones (labels MD- del calendario
+  // semanal) y cada sesión sus tareas en orden. Flujo MANUAL del spec: el
+  // Taller crea y edita; aquí solo se lee. Sin microciclo, vacío honesto.
+  let tareasSemana: TareasSemanaDTO | null = null;
+  if (vista === "tareas" && gRaw) {
+    const selTareas = await db.match.findFirst({
+      where: { id: gRaw, teamId: team.id },
+      select: { opponent: true, isHome: true, kickoffAt: true },
+    });
+    if (selTareas) {
+      const lunes = mondayOf(selTareas.kickoffAt);
+      const micro = await db.microcycle.findUnique({
+        where: { teamId_weekStart: { teamId: team.id, weekStart: lunes } },
+        include: {
+          sessions: {
+            orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+            include: {
+              tasks: {
+                orderBy: { order: "asc" },
+                include: {
+                  task: { select: { title: true, family: true, durationMin: true } },
+                },
+              },
+            },
+          },
+        },
+      });
+      if (micro) {
+        const domingo = new Date(lunes.getTime() + 6 * 24 * 60 * 60 * 1000);
+        tareasSemana = {
+          rivo: `${selTareas.isHome ? "vs" : "@"} ${selTareas.opponent}`,
+          rangoSemana: `${format(lunes, "d MMM", { locale: es })} – ${format(domingo, "d MMM", { locale: es })}`,
+          estado: ESTADO_MICRO[micro.status] ?? micro.status,
+          sesiones: micro.sessions.map((s) => ({
+            id: s.id,
+            fecha: format(s.date, "EEE d MMM", { locale: es }),
+            label: s.label,
+            objetivo: s.objective,
+            tareas: s.tasks.map((st) => ({
+              orden: st.order,
+              titulo: st.task.title,
+              familia: st.task.family
+                ? FAMILIA_LABEL.get(st.task.family) ?? st.task.family
+                : null,
+              duracion: st.durationMin ?? st.task.durationMin,
+              rationale: st.rationale,
+            })),
+          })),
+        };
+      }
+    }
   }
 
   // ─── SELECCIÓN DEL ANÁLISIS EMBEBIDO ───
@@ -512,6 +623,13 @@ export default async function MatchesPage({
               >
                 <Presentation className="w-3.5 h-3.5" aria-hidden /> Pizarra
               </Link>
+              <Link
+                href="/dashboard/matches?tab=tareas"
+                aria-current={tabActual("tareas")}
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#8aa28d] transition hover:text-cream"
+              >
+                <CheckSquare className="w-3.5 h-3.5" aria-hidden /> Tareas
+              </Link>
             </nav>
           </div>
           <div className="mt-1.5 flex items-center justify-between gap-3">
@@ -651,6 +769,13 @@ export default async function MatchesPage({
             >
               <Presentation className="w-3.5 h-3.5" aria-hidden /> Pizarra
             </Link>
+            <Link
+              href="/dashboard/matches?tab=tareas"
+              aria-current={tabActual("tareas")}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
+            >
+              <CheckSquare className="w-3.5 h-3.5" aria-hidden /> Tareas
+            </Link>
           </div>
         </nav>
       }
@@ -730,6 +855,13 @@ export default async function MatchesPage({
             >
               <Presentation className="w-3.5 h-3.5" aria-hidden /> Pizarra
             </Link>
+            <Link
+              href="/dashboard/matches?tab=tareas"
+              aria-current={tabActual("tareas")}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
+            >
+              <CheckSquare className="w-3.5 h-3.5" aria-hidden /> Tareas
+            </Link>
           </div>
         </nav>
       </div>
@@ -738,6 +870,179 @@ export default async function MatchesPage({
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
         <div className="mx-auto max-w-5xl px-4 py-4" data-testid="pizarra-dentro-partidos">
           <PizarraFisica partidos={pizarraPartidos} partidoInicial={gRaw ?? null} />
+        </div>
+      </div>
+    </main>
+    ) : vista === "tareas" ? (
+    <main className="h-full flex flex-col overflow-hidden bg-cream">
+      {/* ============ LAS TAREAS DE LA SEMANA, DENTRO DE PARTIDOS (T2) ============ */}
+      {/* El míster (vídeo 30-12-2026, T2: «Desde el partido, ir a las TAREAS
+          de su microciclo» — «las cuatro tareas del lunes… al viernes para el
+          partido que hemos jugado»): la pestaña «Tareas» de esta página abre
+          el microciclo de la SEMANA del partido (?tab=tareas&g=) — sus
+          sesiones (lunes → domingo, con su label MD- del calendario) y las
+          tareas de cada sesión EN SU ORDEN — con el diseño de siempre.
+          Flujo MANUAL del spec FNF: las tareas se crean y editan a mano en
+          el Taller (/dashboard/tareas); aquí solo se LEEN. */}
+      <div className="flex-none border-b border-cream-border bg-white/85 backdrop-blur z-10">
+        <header className="mx-auto max-w-5xl px-4 py-2 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-2xl bg-brand-600/10 border border-emerald-500/30 flex items-center justify-center shrink-0">
+              <CheckSquare className="w-5 h-5 text-brand-600" aria-hidden />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] text-[#6c8070] leading-tight truncate">Pilar 3 · {team.name}</p>
+              <h1 className="text-base font-black text-peel leading-tight truncate">
+                {tareasSemana ? `Tareas de la semana · ${tareasSemana.rivo}` : "Tareas de la semana"}
+              </h1>
+            </div>
+          </div>
+          {tareasSemana && (
+            <span
+              className="shrink-0 text-[10px] font-bold uppercase tracking-wide rounded-full bg-brand-600/15 text-brand-600 border border-emerald-500/40 px-2.5 py-1"
+              data-testid="tareas-semana-pill"
+            >
+              {tareasSemana.rangoSemana} · Microciclo {tareasSemana.estado}
+            </span>
+          )}
+        </header>
+        <nav aria-label="Vistas de Partidos" className="mx-auto max-w-5xl px-4 pb-2">
+          <div className="flex items-center gap-1 rounded-xl border border-cream-border bg-cream-dark p-1 w-fit">
+            <Link
+              href="/dashboard/matches"
+              aria-current={tabActual("partidos")}
+              className="rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
+            >
+              Partidos
+            </Link>
+            <Link
+              href={hrefAnalisisConModo("previo")}
+              aria-current={tabAnalisisActual("previo")}
+              className={`btn-ficha inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition ${
+                modoAnalisis === "previo"
+                  ? "bg-white font-black text-peel shadow-sm border border-cream-border"
+                  : "font-bold text-[#5d7263] hover:text-brand-600"
+              }`}
+            >
+              <ClipboardList className="w-3.5 h-3.5" aria-hidden /> Análisis previo
+            </Link>
+            <Link
+              href={hrefAnalisisConModo("partido")}
+              aria-current={tabAnalisisActual("partido")}
+              className={`btn-ficha inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition ${
+                modoAnalisis === "partido"
+                  ? "bg-white font-black text-peel shadow-sm border border-cream-border"
+                  : "font-bold text-[#5d7263] hover:text-brand-600"
+              }`}
+            >
+              <Radio className="w-3.5 h-3.5" aria-hidden /> Análisis partido
+            </Link>
+            <Link
+              href="/dashboard/matches?tab=estadisticas"
+              aria-current={tabActual("estadisticas")}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
+            >
+              <BarChart3 className="w-3.5 h-3.5" aria-hidden /> Estadísticas
+            </Link>
+            <Link
+              href="/dashboard/matches?tab=pizarra"
+              aria-current={tabActual("pizarra")}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
+            >
+              <Presentation className="w-3.5 h-3.5" aria-hidden /> Pizarra
+            </Link>
+            <Link
+              href="/dashboard/matches?tab=tareas"
+              aria-current={tabActual("tareas")}
+              className="rounded-lg bg-white px-3 py-1.5 text-xs font-black text-peel shadow-sm border border-cream-border"
+            >
+              <CheckSquare className="w-3.5 h-3.5" aria-hidden /> Tareas
+            </Link>
+          </div>
+        </nav>
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+        <div className="mx-auto max-w-5xl px-4 py-4" data-testid="tareas-dentro-partidos">
+          {matches.length > 0 && (
+            <div className="mb-3 flex items-center gap-1.5 overflow-x-auto pb-1" data-testid="tareas-partido-picker">
+              {matches.map((m) => (
+                <Link
+                  key={m.id}
+                  href={`/dashboard/matches?tab=tareas&g=${m.id}`}
+                  aria-current={m.id === gRaw ? "true" : undefined}
+                  className={
+                    m.id === gRaw
+                      ? "btn-ficha shrink-0 rounded-xl border border-brand-600/60 bg-brand-600/15 px-2.5 py-1 text-[11px] font-bold text-peel"
+                      : "btn-ficha shrink-0 rounded-xl border border-cream-border bg-white px-2.5 py-1 text-[11px] font-bold text-[#5d7263] transition hover:border-[#b9b49c] hover:text-peel"
+                  }
+                >
+                  {m.isHome ? "vs" : "@"} {m.opponent}
+                </Link>
+              ))}
+            </div>
+          )}
+          {tareasSemana ? (
+            tareasSemana.sesiones.length === 0 ? (
+              <div className="rounded-3xl border border-dashed border-cream-border bg-white/60 p-6 text-center" data-testid="tareas-vacio">
+                <CheckSquare className="w-8 h-8 mx-auto text-brand-400" aria-hidden />
+                <h2 className="mt-2 text-lg font-black text-peel">El microciclo de la semana no tiene sesiones aún</h2>
+                <p className="mt-1.5 text-sm text-[#6c8070] leading-relaxed max-w-md mx-auto">
+                  La Planificación genera la propuesta del lunes al viernes; cuando tenga sesiones, sus tareas aparecerán aquí, dentro de Partidos.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {tareasSemana.sesiones.map((s) => (
+                  <div key={s.id} className="rounded-2xl border border-cream-border bg-white px-3 py-2.5" data-testid="tareas-sesion">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex items-center gap-2">
+                        <span className="text-[13px] font-black text-peel capitalize truncate">{s.fecha}</span>
+                        <span className="shrink-0 text-[10px] font-black rounded-full bg-brand-600/15 text-brand-600 border border-emerald-500/40 px-2 py-0.5">{s.label}</span>
+                      </div>
+                      {s.objetivo && (
+                        <p className="text-[10px] text-[#6c8070] truncate text-right">{s.objetivo}</p>
+                      )}
+                    </div>
+                    <ul className="mt-1.5 space-y-1">
+                      {s.tareas.map((t) => (
+                        <li key={`${s.id}-${t.orden}`} className="flex items-start gap-2 text-xs">
+                          <span className="mt-0.5 shrink-0 w-4 h-4 rounded-full bg-cream-dark border border-cream-border text-[9px] font-black text-peel flex items-center justify-center">{t.orden}</span>
+                          <span className="min-w-0">
+                            <span className="font-bold text-peel">{t.titulo}</span>
+                            {t.familia && <span className="ml-1.5 text-[9px] font-bold uppercase tracking-wide text-[#6c8070]">· {t.familia}</span>}
+                            {t.duracion != null && <span className="ml-1.5 text-[10px] text-[#8a9a8d]">{t.duracion}′</span>}
+                            {t.rationale && <span className="block text-[10px] text-[#6c8070] leading-snug">{t.rationale}</span>}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+                <p className="text-[10px] text-[#8a9a8d] px-1">
+                  Las tareas se crean y editan a mano en el Taller (/dashboard/tareas); esta pestaña muestra las de la semana de cada partido.
+                </p>
+              </div>
+            )
+          ) : (
+            <div className="rounded-3xl border border-dashed border-cream-border bg-white/60 p-6 text-center" data-testid="tareas-vacio">
+              <CheckSquare className="w-8 h-8 mx-auto text-brand-400" aria-hidden />
+              <h2 className="mt-2 text-lg font-black text-peel">Las tareas de cada partido, aquí dentro</h2>
+              <p className="mt-1.5 text-sm text-[#6c8070] leading-relaxed max-w-md mx-auto">
+                {gRaw
+                  ? "Ese partido no tiene microciclo en su semana (o no es de este equipo): la Planificación genera la propuesta del lunes al viernes."
+                  : "Elige el partido arriba: las tareas de su semana —el microciclo del lunes al viernes— se abren aquí, dentro de Partidos."}
+              </p>
+              {gRaw && (
+                <Link
+                  href="/dashboard/calendario"
+                  className="btn-ficha mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-3 py-1.5 text-xs font-black text-white shadow-sm transition hover:bg-brand-400 active:scale-[0.97]"
+                >
+                  <CalendarDays className="w-3.5 h-3.5" aria-hidden /> Abrir Planificación
+                </Link>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </main>
@@ -809,6 +1114,13 @@ export default async function MatchesPage({
               className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
             >
               <Presentation className="w-3.5 h-3.5" aria-hidden /> Pizarra
+            </Link>
+            <Link
+              href="/dashboard/matches?tab=tareas"
+              aria-current={tabActual("tareas")}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#5d7263] transition hover:text-brand-600"
+            >
+              <CheckSquare className="w-3.5 h-3.5" aria-hidden /> Tareas
             </Link>
           </div>
         </nav>
