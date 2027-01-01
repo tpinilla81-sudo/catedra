@@ -15,7 +15,6 @@ import {
   Play,
   Plus,
   RectangleHorizontal,
-  Sparkles,
   Square,
   Trash2,
   X,
@@ -24,11 +23,8 @@ import { TASK_TIPOS, canonicalFamilyId, resolveTipoId, taskTipoMeta } from "@/li
 import { FIELD_ZONE_VALUES, fieldZoneLabel } from "@/lib/field-zone";
 import { normalizeEquipment } from "@/lib/training-gear";
 import { saveTask } from "@/app/dashboard/library/actions";
-import { buildPdfFillFromDraft } from "@/lib/task-pdf-fill";
-import type { ExtractedTaskDraft } from "@/lib/task-pdf-import";
 import type { LibraryData, SubTareaNode, TaskCard } from "@/components/library/types";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -108,11 +104,6 @@ const FORMATION_STAGES = [
   "Fase de Perfeccionamiento (Cadete y Juvenil 1º año)",
   "Fase de Rendimiento (2º y 3º Juvenil, Filial y Primer Equipo)",
   "Fase de Culminación (Filial y Primer Equipo)",
-] as const;
-
-const PDF_FIELD_ZONES = [
-  "Todo el campo", "Medio campo", "Campo propio", "Campo rival", "Tres cuartos",
-  "Área propia", "Área rival", "Banda izquierda", "Banda derecha", "Carril central", "Campo en blanco",
 ] as const;
 
 function normalizeEditorStrokeWidth(width?: number): number {
@@ -272,7 +263,6 @@ export function TaskEditor({
   subTareas,
   subprinciples,
   platform,
-  canImportPdf = false,
   onClose,
 }: {
   task: TaskCard | null;
@@ -282,9 +272,10 @@ export function TaskEditor({
   subTareas: SubTareaNode[];
   subprinciples: LibraryData["subprinciples"];
   platform: boolean;
-  /** Generación desde PDF (API Gemini): solo tareas NUEVAS y solo para los
-      roles que la vista decida (hoy COACH_ADMIN y PLATFORM_ADMIN; mañana,
-      cuando el míster lo pida, podrá afearse a cualquier lista de usuarios). */
+  /** RETIRADO (spec FNF, ciclo F3): el importador PDF de tareas se eliminó
+      (botón «Generar desde PDF», endpoint /api/tasks/import-pdf y su QA).
+      El campo queda admitido en la firma por compatibilidad mientras las
+      vistas dejan de pasarlo; ya no tiene ningún efecto. */
   canImportPdf?: boolean;
   onClose: () => void;
 }) {
@@ -361,13 +352,6 @@ export function TaskEditor({
       if (!seen.has(key)) {
         seen.add(key);
         list.push({ value: z, label });
-      }
-    }
-    for (const z of PDF_FIELD_ZONES) {
-      const key = z.toLowerCase();
-      if (!seen.has(key)) {
-        seen.add(key);
-        list.push({ value: z, label: z });
       }
     }
     return list;
@@ -628,101 +612,6 @@ export function TaskEditor({
     })) ?? [],
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  // ---------------------------------------------------------------------
-  // GENERAR DESDE PDF (míster 22-12-2026): el botón vive en este editor;
-  // la API analiza el PDF y la tarea se RELLENA AQUÍ, como si se escribiera
-  // a mano pero la hace el API. La ruta de biblioteca (clase/sub-tarea) NO
-  // se toca: el editor ya está abierto en la ruta exacta del árbol y la
-  // tarea se guarda YA ORDENADA en ese sitio.
-  // ---------------------------------------------------------------------
-  const [pdfOpen, setPdfOpen] = useState(false);
-  const [pdfFile, setPdfFile] = useState<File | null>(null);
-  const [pdfBusy, setPdfBusy] = useState(false);
-  const [pdfError, setPdfError] = useState<string | null>(null);
-  const [pdfTasks, setPdfTasks] = useState<ExtractedTaskDraft[]>([]);
-  const [pdfMeta, setPdfMeta] = useState<{ fileName: string; pageCount: number } | null>(null);
-
-  const canGeneratePdf = canImportPdf && !task;
-
-  function resetPdfPanel() {
-    setPdfFile(null);
-    setPdfError(null);
-    setPdfTasks([]);
-    setPdfMeta(null);
-  }
-
-  async function handlePdfExtract() {
-    if (!pdfFile) {
-      setPdfError("Selecciona primero un PDF.");
-      return;
-    }
-    setPdfError(null);
-    setPdfBusy(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", pdfFile);
-      const res = await fetch("/api/tasks/import-pdf", {
-        method: "POST",
-        body: formData,
-      });
-      const data = (await res.json().catch(() => null)) as {
-        ok?: boolean;
-        error?: string;
-        import?: { fileName: string; pageCount: number; tasks: ExtractedTaskDraft[] };
-      } | null;
-      if (!res.ok || !data?.ok || !data.import) {
-        setPdfError(data?.error ?? "No se pudo analizar el PDF. Inténtalo de nuevo.");
-        return;
-      }
-      if (!data.import.tasks?.length) {
-        setPdfError("La IA no detectó tareas en ese PDF. Prueba con otra página u otro documento.");
-        return;
-      }
-      setPdfMeta({ fileName: data.import.fileName, pageCount: data.import.pageCount });
-      setPdfTasks(data.import.tasks);
-    } catch {
-      setPdfError("Error de red al analizar el PDF.");
-    } finally {
-      setPdfBusy(false);
-    }
-  }
-
-  function handlePdfApply(draft: ExtractedTaskDraft) {
-    const { fill, notes } = buildPdfFillFromDraft(draft, {
-      hasPresetRoute: Boolean(presetTipo || presetSubTareaId),
-    });
-    setTitle(fill.title);
-    setObjective(fill.objective);
-    setDefinicionTrabajo(fill.definicionTrabajo);
-    setDurationMin(fill.durationMin);
-    if (fill.teamSizes) setTeamSizes(fill.teamSizes);
-    if (fill.spaceLengthM !== null) setSpaceLengthM(String(fill.spaceLengthM));
-    if (fill.spaceWidthM !== null) setSpaceWidthM(String(fill.spaceWidthM));
-    if (fill.spaceNote) setSpaceNote(fill.spaceNote);
-    setCoachingPoints(fill.coachingPoints);
-    setProvocationRules(fill.rulesOfProvocation);
-    if (fill.phases) setPhases(fill.phases);
-    if (fill.familySuggestion && !presetTipo) setTipoId(fill.familySuggestion);
-    // ANIMACIÓN DEL PDF (míster 22-12-2026): el dibujo extraído llega ya
-    // convertido a las DOS fases de la pizarra → la animación queda VISTA y
-    // EDITABLE en el tapiz ANTES de guardar y viaja por el MISMO camino que la
-    // pizarra manual (compileBoardAnimation → Task.animationData). Solo tareas
-    // NUEVAS: el botón «Generar desde PDF» ya exige canImportPdf && !task, así
-    // que este relleno jamás pisa la pizarra de una tarea existente.
-    if (fill.boardFrames) {
-      setBoardFrames(fill.boardFrames);
-      setActiveStep(0);
-      setSelectedId(null);
-    }
-    setPdfOpen(false);
-    resetPdfPanel();
-    toast({
-      title: "Tarea generada desde el PDF",
-      description: notes.length ? notes.join(" · ") : "Revisa los campos y crea la tarea.",
-      duration: 7000,
-    });
-  }
 
   void fieldZoneOptions;
   void subprinciples;
@@ -1439,22 +1328,6 @@ export function TaskEditor({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              {canGeneratePdf && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={pdfBusy}
-                  onClick={() => {
-                    resetPdfPanel();
-                    setPdfOpen(true);
-                  }}
-                  title="La IA lee un PDF de tareas y rellena este formulario por ti"
-                  className="rounded-xl border-brand-600/50 bg-brand-600/10 text-brand-700 hover:bg-brand-600/20 font-bold"
-                >
-                  <Sparkles className="w-4 h-4 mr-1.5" aria-hidden />
-                  Generar desde PDF
-                </Button>
-              )}
               <Button
                 type="button"
                 variant="outline"
@@ -2860,174 +2733,7 @@ export function TaskEditor({
           tapiz (GRABAR/RECREAR en la bandeja) y se recrea en la ficha de la
           tarea (PizarraAnimada del visor, que sigue intacta para las tareas). */}
 
-      {/* GENERAR DESDE PDF — el PDF se elige aquí, la API lo analiza y cada
-          tarea detectada se vuelca EN EL FORMULARIO de arriba («como si fuese
-          manual, pero la hace el API», míster 22-12-2026). La clase/sub-tarea
-          no se tocan: la ruta ya la eligió el árbol al abrir este editor. */}
-      <Dialog open={pdfOpen} onOpenChange={(open) => !open && setPdfOpen(false)}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl border-[#1c2b36] bg-[#fcfaf3]">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 font-black text-peel">
-              <Sparkles className="w-4 h-4 text-brand-600" aria-hidden />
-              Generar tarea desde PDF
-            </DialogTitle>
-            <DialogDescription className="text-xs text-[#4b6050]">
-              La IA lee el PDF y rellena el formulario por ti. Se guardará en la ruta exacta donde abriste el editor
-              {presetSubTareaId ? " (sub-tarea seleccionada en el árbol)" : presetTipo ? " (clase seleccionada en el árbol)" : ""} — luego ajusta lo que quieras antes de crearla.
-            </DialogDescription>
-          </DialogHeader>
 
-          <div className="space-y-3">
-            {/* PLANTILLA POWERPOINT (míster 22-12-2026: «las tareas ahora están
-                en un power point que habría que convertir a pdf... incorporar
-                una plantilla para descargar, rellenarlo rápido con el power
-                point para luego subir» · 23-12-2026: «que la plantilla que se
-                descarga en tareas sea exactamente como la app, con desplegables
-                para no escribir, botones para añadir lo que se tenga que
-                añadir, herramientas para completar las pizarras») — la
-                plantilla trae AHORA una diapositiva BANCO con los desplegables
-                de la app (FASE, TIEMPO, JUGADORES, ESPACIO como chips) y el
-                mismo material de la pizarra (fichas, porteros, balón, flechas,
-                conos, vallas, porterías), y el formato de las diapositivas de
-                tarea es EXACTAMENTE el que el prompt de extracción espera
-                (regla 6: cabecera TÍTULO/…/FASE + viñeta de campo + líneas
-                MOMENTO n; el banco NO es una tarea y la regla 6 ya lo dice).
-                Las instrucciones completas van en las NOTAS de cada diapositiva
-                (el PDF de PowerPoint no exporta notas). */}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-sky-200 bg-sky-50 p-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-black text-sky-900">¿Tus tareas están en PowerPoint?</p>
-                <p className="text-[11px] leading-snug text-sky-800">
-                  Descarga la plantilla CF Método —IGUAL que la app: los mismos campos del formulario a la izquierda
-                  (TÍTULO, FASE, OBJETIVO, DESCRIPCIÓN, REGLAS, EVALUACIÓN, ESPACIO, TIEMPO y JUGADORES) con sus
-                  DESPLEGABLES para no escribir (chips de FASE, TIEMPO, JUGADORES y ESPACIO), la misma paleta de la
-                  pizarra (fichas azules y rojas, porteros, balón, conos, vallas, porterías y flechas) y la pizarra
-                  verde con MOMENTO 1 y MOMENTO 2 a la derecha. Rellena UNA tarea por diapositiva, expórtala a PDF
-                  (Archivo → Guardar como → PDF) y súbelo aquí: la IA generará la tarea con su animación.
-                </p>
-              </div>
-              <a
-                href="/plantilla-tareas-cf-metodo.pptx"
-                download="plantilla-tareas-cf-metodo.pptx"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-black text-white hover:bg-sky-500"
-              >
-                <Download className="w-3.5 h-3.5" aria-hidden />
-                Descargar plantilla (.pptx)
-              </a>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#dcd6be] bg-white p-3">
-              <FileText className="w-4 h-4 shrink-0 text-[#6c8070]" aria-hidden />
-              <input
-                type="file"
-                accept="application/pdf,.pdf"
-                disabled={pdfBusy}
-                onChange={(e) => {
-                  setPdfFile(e.target.files?.[0] ?? null);
-                  setPdfError(null);
-                }}
-                className="block min-w-0 flex-1 text-xs text-[#4b6050] file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white hover:file:bg-brand"
-              />
-              <Button
-                type="button"
-                disabled={!pdfFile || pdfBusy}
-                onClick={handlePdfExtract}
-                className="rounded-lg bg-brand-600 hover:bg-brand text-white text-xs font-black"
-              >
-                {pdfBusy ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" aria-hidden />
-                    Analizando…
-                  </>
-                ) : (
-                  "Analizar con la IA"
-                )}
-              </Button>
-            </div>
-
-            {pdfError && (
-              <div className="rounded-lg border border-rose-500/40 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
-                {pdfError}
-              </div>
-            )}
-
-            {pdfMeta && pdfTasks.length > 0 && (
-              <>
-                <p className="text-[11px] font-bold text-[#4b6050]">
-                  {pdfMeta.fileName} · {pdfMeta.pageCount} {pdfMeta.pageCount === 1 ? "página" : "páginas"} ·{" "}
-                  {pdfTasks.length} {pdfTasks.length === 1 ? "tarea detectada" : "tareas detectadas"} — elige la que
-                  quieras generar (podrás repetir el proceso con otro PDF):
-                </p>
-                <div className="space-y-2">
-                  {pdfTasks.map((draft, idx) => (
-                    <div
-                      key={`${draft.sourcePage}-${idx}`}
-                      className="rounded-xl border border-[#dcd6be] bg-white p-3 space-y-2"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="rounded-md bg-cream px-2 py-0.5 text-[10px] font-black text-[#3d5844]">
-                          Pág. {draft.sourcePage}
-                        </span>
-                        <span
-                          className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${
-                            draft.confidence === "high"
-                              ? "border-emerald-500/40 bg-emerald-50 text-emerald-700"
-                              : draft.confidence === "low"
-                                ? "border-rose-500/40 bg-rose-50 text-rose-700"
-                                : "border-amber-500/40 bg-amber-50 text-amber-700"
-                          }`}
-                        >
-                          {draft.confidence === "high"
-                            ? "Alta confianza"
-                            : draft.confidence === "low"
-                              ? "Revisar"
-                              : "Confianza media"}
-                        </span>
-                      </div>
-                      <p className="text-sm font-black text-peel leading-snug">{draft.title}</p>
-                      <p className="text-[11px] text-[#4b6050]">
-                        {[
-                          draft.durationMin ? `${draft.durationMin} min` : null,
-                          draft.playersCount ? `${draft.playersCount} jugadores` : null,
-                          draft.spaceDimensions ?? null,
-                          draft.subtaskName ?? null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ") || "Sin datos numéricos detectados"}
-                      </p>
-                      {draft.animacion && (
-                        <div className="flex items-center gap-1.5 text-[10px] font-black text-sky-700">
-                          <MonitorPlay className="w-3 h-3" aria-hidden />
-                          Animación detectada · {draft.animacion.fotogramas.length}{" "}
-                          {draft.animacion.fotogramas.length === 1 ? "momento" : "momentos"}
-                          {draft.animacion.flechas.length > 0
-                            ? ` · ${draft.animacion.flechas.length} flechas`
-                            : ""}
-                        </div>
-                      )}
-                      {draft.warnings.length > 0 && (
-                        <p className="text-[10px] font-semibold text-amber-700">{draft.warnings.join(" · ")}</p>
-                      )}
-                      <Button
-                        type="button"
-                        onClick={() => handlePdfApply(draft)}
-                        className="w-full rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black"
-                      >
-                        Rellenar el formulario con esta tarea
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-
-            <p className="text-[10px] leading-snug text-[#6c8070]">
-              La clase y la sub-tarea no cambian: la tarea se guardará en la ruta del árbol donde abriste este editor.
-              Límite: PDFs de hasta 15 MB.
-            </p>
-          </div>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }
