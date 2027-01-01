@@ -443,6 +443,31 @@ export async function HoyView({ selectedWeekParam, selectedDayParam }: HoyViewPr
 
         {/* ================= SCROLL: detalle del día + plan semanal ================= */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+          {/* ============ PORTADA — el logo, en grande, al entrar ============
+              El míster (02-01-2027): «la primera pantalla después del login
+              tiene que ser en grande el logo de la aplicación con el menú
+              izquierdo». El menú izquierdo lo pone el AppShell; aquí, la
+              portada con el logo grande y el wordmark de siempre (el mismo
+              del login), primera cosa que se ve al entrar. */}
+          <div className="mx-auto max-w-5xl px-4 pt-4 pb-1">
+            <div
+              className="rounded-3xl border border-cream-border bg-white/70 px-4 py-8 text-center space-y-3"
+              data-testid="portada-logo"
+            >
+              <img
+                src="/logo.svg"
+                alt="Logotipo de CATEDRA by Método"
+                className="mx-auto w-28 h-28 sm:w-36 sm:h-36 drop-shadow-sm"
+              />
+              <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-peel leading-none">
+                CÁTEDRA
+              </h1>
+              <p className="text-xs font-bold uppercase tracking-[0.35em] text-brand-600">
+                by Método
+              </p>
+              <p className="text-sm text-[#5d7263]">El ecosistema del cuerpo técnico</p>
+            </div>
+          </div>
           <div className="mx-auto max-w-5xl px-4 py-3 space-y-2.5">
             {!microcycle ? (
               <div className="rounded-3xl border border-dashed border-cream-border-strong bg-white/70 px-6 py-10 text-center space-y-3">
