@@ -66,6 +66,11 @@ import {
   type LiveEvaluationData,
   type LivePlayerData,
 } from "@/components/match/live-match-board";
+import {
+  PrevioPartidoView,
+  frecuenciasDeTipos,
+  type PrevioPartidoDTO,
+} from "@/components/match/previo-partido-view";
 import { mondayOf } from "@/lib/utils/dates";
 import { SEMAPHORE_META } from "@/lib/taxonomy";
 import { TASK_TIPOS } from "@/lib/task-taxonomy";
@@ -535,6 +540,101 @@ export default async function MatchesPage({
     }));
   }
 
+  // ─── EL PREVIO, CON NÚMEROS (T del vídeo del míster 30-12-2026) ───
+  // «Los goles, en qué minutos ha conseguido… la última ratio de resultados»
+  // y «las frecuencias de ataque… en los goles es importante saber en los
+  // minutos». En modo PREVIO, encima del tablón: los últimos 5 partidos
+  // ANALIZADOS del equipo ANTES del kickoff de este (el pasado manda en un
+  // previo), sus goles con minuto, las frecuencias de la pizarra, la ratio
+  // de resultados y el scouting del rival si existe. Solo aritmética sobre
+  // lo registrado — vacío honesto cuando no hay nada.
+  let previoDto: PrevioPartidoDTO | null = null;
+  if (vista === "analisis" && modoAnalisis === "previo" && selValida) {
+    const recientes = await db.match.findMany({
+      where: {
+        teamId: team.id,
+        status: "ANALYZED",
+        kickoffAt: { lt: selValida.kickoffAt },
+      },
+      orderBy: { kickoffAt: "desc" },
+      take: 5,
+      select: {
+        opponent: true,
+        isHome: true,
+        kickoffAt: true,
+        goalsFor: true,
+        goalsAgainst: true,
+        report: {
+          select: { events: { select: { type: true, minute: true } } },
+        },
+      },
+    });
+    const goles = recientes.flatMap((m) =>
+      (m.report?.events ?? [])
+        .filter(
+          (e) =>
+            (e.type === "GOAL_FOR" || e.type === "GOAL_AGAINST") &&
+            e.minute != null,
+        )
+        .map((e) => ({
+          minuto: e.minute as number,
+          esNuestro: e.type === "GOAL_FOR",
+          rival: m.opponent,
+          fecha: format(m.kickoffAt, "d MMM", { locale: es }),
+        })),
+    );
+    const eventos = recientes.flatMap((m) => m.report?.events ?? []);
+    const conMarcador = recientes.filter(
+      (m) => m.goalsFor != null && m.goalsAgainst != null,
+    );
+    const scouting = await db.opponentReport.findFirst({
+      where: { teamId: team.id, opponentName: selValida.opponent },
+      orderBy: { updatedAt: "desc" },
+      select: {
+        buildUpType: true,
+        defensiveBlock: true,
+        weaknesses: {
+          orderBy: { severity: "desc" },
+          select: { phase: true, description: true, severity: true },
+        },
+      },
+    });
+    previoDto = {
+      rivo: `${selValida.isHome ? "vs" : "@"} ${selValida.opponent}`,
+      fecha: format(selValida.kickoffAt, "EEE d MMM · HH:mm'h'", { locale: es }),
+      ventana:
+        recientes.length > 0
+          ? recientes.length === 5
+            ? "los últimos 5 partidos analizados"
+            : `los ${recientes.length} partidos analizados antes de este`
+          : "",
+      partidosContados: recientes.length,
+      goles,
+      frecuencias: frecuenciasDeTipos(eventos),
+      toquesTotales: eventos.length,
+      resultados:
+        conMarcador.length > 0
+          ? {
+              v: conMarcador.filter((m) => m.goalsFor! > m.goalsAgainst!).length,
+              e: conMarcador.filter((m) => m.goalsFor === m.goalsAgainst).length,
+              d: conMarcador.filter((m) => m.goalsFor! < m.goalsAgainst!).length,
+              partidos: conMarcador.length,
+            }
+          : null,
+      rival: scouting
+        ? {
+            salida: scouting.buildUpType,
+            bloque: scouting.defensiveBlock,
+            debilidades: scouting.weaknesses.map((w) => ({
+              fase: w.phase as string,
+              texto: w.description,
+              severidad: w.severity,
+            })),
+          }
+        : null,
+    };
+  }
+
   const pending = matches.filter(
     (m) => m.kickoffAt < now && m.status !== "ANALYZED",
   );
@@ -677,6 +777,9 @@ export default async function MatchesPage({
         <div className="mx-auto max-w-5xl px-4 pt-5 pb-28">
           {selValida ? (
             <>
+              {modoAnalisis === "previo" && previoDto && (
+                <PrevioPartidoView dto={previoDto} />
+              )}
               <LiveMatchBoard
                 matchId={selValida.id}
                 players={livePlayers}
