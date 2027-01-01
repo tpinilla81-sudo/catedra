@@ -216,7 +216,7 @@ CHECK("zona de toque generosa para el dedo (pointer-events stroke)", /pointerEve
 
 // ─────────── ③·ter HERRAMIENTA FICHAS (3ª vuelta) ───────────
 console.log("\n③·ter — Herramienta Fichas: poner y quitar fichas de ambos colores");
-CHECK("modo «fichas» declarado", /"mano" \| "rotulador" \| "borrador" \| "fichas" \| TipoTrazo/.test(fisica));
+CHECK("modo «fichas» declarado (y «sellos» del Ciclo 8 junto a él)", /"mano" \| "rotulador" \| "borrador" \| "fichas" \| ("sellos" \| )?TipoTrazo/.test(fisica));
 CHECK("la herramienta Fichas va al FINAL de la bandeja (tras los trazos)", (() => {
   const trazos = fisica.indexOf("HERRAMIENTAS_FIGURA.map");
   const fichas = fisica.indexOf("Fichas — tocar una ficha la quita");

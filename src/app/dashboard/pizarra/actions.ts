@@ -53,6 +53,16 @@ export type EstadoPizarra = {
     x2: number;
     y2: number;
   }>;
+  /** Sellos del vídeo (T, 07:41 y 08:10): bloques bajo/medio/alto y número
+   *  de pizarra (P1…P99). OPCIONAL: las pizarras guardadas antes del Ciclo 8
+   *  no lo llevan y se abren igual. */
+  etiquetas?: Array<{
+    id: string;
+    clase: "bloque-bajo" | "bloque-medio" | "bloque-alto" | "numero";
+    texto: string;
+    x: number;
+    y: number;
+  }>;
 };
 
 export type GuardarPizarraResult =
@@ -72,10 +82,15 @@ const MAX_IMANES = 120;
 const MAX_TRAZOS = 500;
 const MAX_PUNTOS = 6000; // por trazo (tinta a mano alzada)
 const MAX_FIGURAS = 400;
+const MAX_ETIQUETAS = 60; // sellos de bloque y números de pizarra
 const MAX_ESTADO_BYTES = 3_000_000;
 
 const TIPOS_IMAN = new Set(["jugador", "portero", "balon"]);
 const TIPOS_FIGURA = new Set(["flecha", "flecha-discontinua", "recta", "circulo"]);
+// Sellos con TEXTO DE LA CASA: los tres bloques del vídeo y el número de
+// pizarra (P1…P99). Nada de texto libre: el sello no es una nota.
+const TIPOS_ETIQUETA = new Set(["bloque-bajo", "bloque-medio", "bloque-alto", "numero"]);
+const TEXTO_ETIQUETA = /^(BLOQUE (BAJO|MEDIO|ALTO)|P\d{1,2})$/;
 const ID_OK = /^[\w:-]{1,48}$/;
 // Solo tintas de rotulador o el rojo translúcido del círculo de zona.
 const COLOR_OK = /^#[0-9a-fA-F]{3,8}$|^rgba\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*(0|1|0?\.\d+)\s*\)$/;
@@ -154,7 +169,32 @@ function normalizarEstado(bruto: unknown): EstadoPizarra | null {
     }
   }
 
-  const estado: EstadoPizarra = { version: 1, superficie, imanes, trazos, figuras };
+  const etiquetas: NonNullable<EstadoPizarra["etiquetas"]> = [];
+  if (Array.isArray(e.etiquetas)) {
+    for (const q of e.etiquetas.slice(0, MAX_ETIQUETAS)) {
+      if (!q || typeof q !== "object") continue;
+      const r = q as Record<string, unknown>;
+      if (typeof r.id !== "string" || !ID_OK.test(r.id)) continue;
+      if (typeof r.clase !== "string" || !TIPOS_ETIQUETA.has(r.clase)) continue;
+      if (typeof r.texto !== "string" || !TEXTO_ETIQUETA.test(r.texto.trim())) continue;
+      etiquetas.push({
+        id: r.id,
+        clase: r.clase as NonNullable<EstadoPizarra["etiquetas"]>[number]["clase"],
+        texto: r.texto.trim(),
+        x: num(r.x, 0, 100, 50),
+        y: num(r.y, 0, 100, 50),
+      });
+    }
+  }
+
+  const estado: EstadoPizarra = {
+    version: 1,
+    superficie,
+    imanes,
+    trazos,
+    figuras,
+    ...(etiquetas.length > 0 ? { etiquetas } : {}),
+  };
   if (JSON.stringify(estado).length > MAX_ESTADO_BYTES) return null;
   return estado;
 }

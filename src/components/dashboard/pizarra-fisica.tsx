@@ -116,6 +116,7 @@ import {
   Minimize2,
   RotateCcw,
   Save,
+  Stamp,
   Trash2,
   X,
 } from "lucide-react";
@@ -129,7 +130,7 @@ import { aCampoY, aPctAlto, resolverChoques } from "@/lib/pizarra-fisica";
 
 // ---------- tipos ----------
 type TipoTrazo = "flecha" | "flecha-discontinua" | "recta" | "circulo";
-type Modo = "mano" | "rotulador" | "borrador" | "fichas" | TipoTrazo;
+type Modo = "mano" | "rotulador" | "borrador" | "fichas" | "sellos" | TipoTrazo;
 type Superficie = "verde" | "blanca";
 type EquipoIman = "propio" | "rival";
 type Iman = {
@@ -153,6 +154,37 @@ type Figura = {
   color: string; // tinta del rotulador activo (rojo translúcido en el círculo)
   x1: number; y1: number; // normalizado 0..1 (inicio / centro)
   x2: number; y2: number; // normalizado 0..1 (fin / punto del radio)
+};
+
+// ─── LOS SELLOS (T del vídeo 30-12-2026, 07:41 y 08:10): «ir poniendo el
+// crono también para poder sincronizarlo y luego poder poner el número de
+// pizarra» y «dónde se colocan los jugadores en bloque bajo, en bloque medio
+// o en bloque alto… para que se pueda cambiar la disposición». Sellos de
+// texto estampados sobre el tapiz: tres BLOQUES y el NÚMERO de pizarra
+// (P1…P99 con su −/+). Tocar un sello lo quita; tocar espacio libre estampa.
+type ClaseSello = "bloque-bajo" | "bloque-medio" | "bloque-alto" | "numero";
+type Sello = {
+  id: string;
+  clase: ClaseSello;
+  texto: string;
+  x: number; y: number; // % del tapiz (0..100)
+};
+
+const BLOQUES: Array<{
+  clase: "bloque-bajo" | "bloque-medio" | "bloque-alto";
+  nombre: string;
+}> = [
+  { clase: "bloque-bajo", nombre: "BLOQUE BAJO" },
+  { clase: "bloque-medio", nombre: "BLOQUE MEDIO" },
+  { clase: "bloque-alto", nombre: "BLOQUE ALTO" },
+];
+
+// Los tres bloques se distinguen con las tintas de SIEMPRE (rojo/ámbar/azul)
+// — nada de un lenguaje de color nuevo.
+const ESTILO_BLOQUE: Record<"bloque-bajo" | "bloque-medio" | "bloque-alto", string> = {
+  "bloque-bajo": "text-[#cf3f36] border-[#cf3f36]/45",
+  "bloque-medio": "text-[#8a6206] border-[#8a6206]/45",
+  "bloque-alto": "text-[#1d50b5] border-[#1d50b5]/45",
 };
 
 // ---------- constantes físicas ----------
@@ -453,6 +485,10 @@ export function PizarraFisica({
   const [seleccionada, setSeleccionada] = useState<string | null>(null);
   // Herramienta Fichas (3ª vuelta): color armado para PONER fichas nuevas.
   const [colorFichas, setColorFichas] = useState<EquipoIman>("rival");
+  // Sellos armados (bloque o número de pizarra) para la herramienta Sellos
+  const [etiquetas, setEtiquetas] = useState<Sello[]>([]);
+  const [selloArmado, setSelloArmado] = useState<ClaseSello>("bloque-medio");
+  const [numeroPizarra, setNumeroPizarra] = useState(1);
   // Toda pantalla (3ª vuelta): expansión del tablero a todo el viewport.
   const [todaPantalla, setTodaPantalla] = useState(false);
   // Guardar y abrir pizarras (4ª vuelta): tarjetas sobre el tablero.
@@ -639,6 +675,7 @@ export function PizarraFisica({
     limpiarTinta();
     setFiguraViva(null);
     setSeleccionada(null);
+    setEtiquetas([]);
   }, [limpiarTinta]);
 
   // ---------- guardar y abrir pizarras (4ª vuelta) ----------
@@ -648,7 +685,7 @@ export function PizarraFisica({
     setBorradoId(null);
   }, []);
 
-  // La foto física del tablero: fichas, tinta, trazos con regla y superficie.
+  // La foto física del tablero: fichas, tinta, trazos con regla, sellos y superficie.
   const construirEstado = useCallback((): EstadoPizarra => {
     return {
       version: 1,
@@ -656,8 +693,9 @@ export function PizarraFisica({
       imanes,
       trazos: trazosRef.current,
       figuras,
+      etiquetas,
     };
-  }, [superficie, imanes, figuras]);
+  }, [superficie, imanes, figuras, etiquetas]);
 
   const guardarEn = useCallback(
     async (partido: PartidoPizarra, reemplazarId?: string) => {
@@ -710,6 +748,7 @@ export function PizarraFisica({
         }));
         repintar();
         setFiguras(e.figuras);
+        setEtiquetas(Array.isArray(e.etiquetas) ? e.etiquetas : []);
         setSuperficie(e.superficie);
         setSeleccionada(null);
         setFiguraViva(null);
@@ -810,6 +849,28 @@ export function PizarraFisica({
       // Física real (6ª vuelta): dos imanes no pueden ocupar el mismo sitio.
       // La ficha nueva nace donde toca el dedo y APARTA a las vecinas.
       setImanes((prev) => resolverImanes(nueva.id, { x: nueva.x, y: nueva.y }, [...prev, nueva]));
+      return;
+    } else if (modo === "sellos") {
+      // Herramienta Sellos (T del vídeo, 07:41 y 08:10): tocar un sello lo
+      // QUITA; tocar espacio libre ESTAMPA el sello armado (bloque o número).
+      const disco = objetivo.closest("[data-sello]") as HTMLElement | null;
+      if (disco?.dataset.sello) {
+        setEtiquetas((prev) => prev.filter((s) => s.id !== disco.dataset.sello));
+        return;
+      }
+      const nx = clamp01((e.clientX - rect.left) / rect.width);
+      const ny = clamp01((e.clientY - rect.top) / rect.height);
+      const esBloque = selloArmado !== "numero";
+      const nueva: Sello = {
+        id: `sello-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+        clase: selloArmado,
+        texto: esBloque
+          ? BLOQUES.find((b) => b.clase === selloArmado)!.nombre
+          : `P${numeroPizarra}`,
+        x: nx * 100,
+        y: ny * 100,
+      };
+      setEtiquetas((prev) => [...prev, nueva]);
       return;
     } else if (esTrazo(modo)) {
       // Herramienta de trazo: nace un objeto individual (flecha/recta/círculo).
@@ -1086,6 +1147,23 @@ export function PizarraFisica({
                 );
               })()}
 
+            {/* Sellos del vídeo (07:41 y 08:10): los tres bloques y el número
+                de pizarra, estampados sobre el tapiz — tocar uno lo quita */}
+            {etiquetas.map((s) => (
+              <span
+                key={s.id}
+                data-sello={s.id}
+                className={
+                  s.clase === "numero"
+                    ? "absolute z-20 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#2e2c27]/85 text-[11px] font-black text-white shadow"
+                    : `absolute z-20 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md border bg-white/90 px-1.5 py-0.5 text-[10px] font-black shadow ${ESTILO_BLOQUE[s.clase as "bloque-bajo" | "bloque-medio" | "bloque-alto"]}`
+                }
+                style={{ left: `${s.x}%`, top: `${s.y}%` }}
+              >
+                {s.texto}
+              </span>
+            ))}
+
             {/* Imanes lisos — cero texto */}
             {imanes.map((m) => {
               const levita = arrastrando === m.id;
@@ -1328,6 +1406,21 @@ export function PizarraFisica({
             </span>
           </button>
 
+          {/* Herramienta Sellos (T del vídeo, 07:41 y 08:10): los bloques
+              bajo/medio/alto y el número de pizarra — tocar un sello lo
+              quita; tocar espacio libre estampa el sello armado aquí al lado */}
+          <button
+            type="button"
+            onClick={() => setModo(modo === "sellos" ? "mano" : "sellos")}
+            title="Sellos — bloque bajo/medio/alto y número de pizarra · tocar un sello lo quita"
+            className={`${claseHerramienta(modo === "sellos")} h-9 w-10 flex-col gap-0.5 px-1`}
+          >
+            <Stamp className="h-4 w-4" aria-hidden />
+            <span className="text-[8px] font-black uppercase leading-none tracking-wide text-slate-600">
+              Sellos
+            </span>
+          </button>
+
           {modo === "fichas" && (
             <span className="flex shrink-0 items-center gap-1 px-0.5">
               {(["rival", "propio"] as EquipoIman[]).map((eq) => (
@@ -1352,6 +1445,50 @@ export function PizarraFisica({
                   }}
                 />
               ))}
+            </span>
+          )}
+
+          {modo === "sellos" && (
+            <span className="flex shrink-0 items-center gap-1 px-0.5">
+              {BLOQUES.map((b) => (
+                <button
+                  key={b.clase}
+                  type="button"
+                  onClick={() => setSelloArmado(b.clase)}
+                  title={`${b.nombre} armado — toca la pizarra para estamparlo`}
+                  aria-pressed={selloArmado === b.clase}
+                  className={`rounded-md border bg-white/90 px-1.5 py-0.5 text-[8px] font-black leading-none transition ${ESTILO_BLOQUE[b.clase]} ${selloArmado === b.clase ? "ring-2 ring-slate-500 ring-offset-1" : "opacity-65 hover:opacity-100"}`}
+                >
+                  {b.nombre.replace("BLOQUE ", "")}
+                </button>
+              ))}
+              <span className="flex items-center gap-0.5 rounded-md border border-slate-400/60 bg-white/90 px-1 py-0.5">
+                <button
+                  type="button"
+                  onClick={() => setNumeroPizarra((n) => Math.max(1, n - 1))}
+                  aria-label="Bajar el número de pizarra"
+                  className="px-1 text-[10px] font-black text-slate-600 hover:text-slate-900"
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelloArmado("numero")}
+                  aria-pressed={selloArmado === "numero"}
+                  title={`P${numeroPizarra} armado — toca la pizarra para estamparlo`}
+                  className={`text-[10px] font-black leading-none transition ${selloArmado === "numero" ? "text-slate-900 underline decoration-2 underline-offset-2" : "text-slate-500 hover:text-slate-900"}`}
+                >
+                  P{numeroPizarra}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNumeroPizarra((n) => Math.min(99, n + 1))}
+                  aria-label="Subir el número de pizarra"
+                  className="px-1 text-[10px] font-black text-slate-600 hover:text-slate-900"
+                >
+                  +
+                </button>
+              </span>
             </span>
           )}
 
