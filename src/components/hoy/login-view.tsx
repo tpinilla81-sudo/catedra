@@ -7,7 +7,13 @@
 // #123a20, pulpa #a8d878, crema #f5f2e4 — así que la puerta se viste del MISMO
 // verde vestuario que el índice lateral: túnel con luz de pulpa, el limón
 // encendido, cristal hundido y el botón de pulpa con su ficha de siempre.
-import { useState, useTransition } from "react";
+// CICLO 20 — LOS CAMPOS, A PRUEBA DE TODO — el míster avisó (03-01-2027):
+// «no deja escribir en el login». Los campos CONTROLADOS congelan la tecla si la
+// página no termina de hidratarse (caché de un despliegue anterior, red lenta:
+// el HTML se ve pero el JS no llega — exactamente ese síntoma). Ahora son
+// CAMPOS NATIVOS (defaultValue): la tecla entra SIEMPRE, hydrate o no, y el
+// valor se lee al firmar por ref. El diseño y la lógica quedan intactos.
+import { useRef, useTransition } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -18,11 +24,15 @@ import { LockKeyhole, Mail, UserRound } from "lucide-react";
 
 export function LoginView() {
   const router = useRouter();
-  const [email, setEmail] = useState("mister@cfmetodo.es");
-  const [password, setPassword] = useState("metodo2025");
+  // Campos nativos (Ciclo 20): el DOM es el dueño del valor — cero estado de
+  // React que pueda congelar la tecla — y al firmar se lee lo que hay escrito.
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
 
   const handleLogin = () => {
+    const email = emailRef.current?.value ?? "";
+    const password = passwordRef.current?.value ?? "";
     startTransition(async () => {
       const res = await signIn("credentials", {
         email,
@@ -99,12 +109,13 @@ export function LoginView() {
                 Email del cuerpo técnico
               </Label>
               <Input
+                ref={emailRef}
                 id="email"
+                name="email"
                 type="email"
                 inputMode="email"
                 autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                defaultValue="mister@cfmetodo.es"
                 className="h-14 text-lg rounded-2xl bg-cream border-transparent shadow-[inset_0_2px_5px_rgba(18,58,32,0.12)] focus-visible:border-transparent"
                 required
               />
@@ -115,11 +126,12 @@ export function LoginView() {
                 Contraseña
               </Label>
               <Input
+                ref={passwordRef}
                 id="password"
+                name="password"
                 type="password"
                 autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                defaultValue="metodo2025"
                 className="h-14 text-lg rounded-2xl bg-cream border-transparent shadow-[inset_0_2px_5px_rgba(18,58,32,0.12)] focus-visible:border-transparent"
                 required
               />
