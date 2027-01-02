@@ -31,8 +31,10 @@ export function LoginView() {
         return;
       }
       toast.success("Bienvenido al vestuario");
-      // La raíz enruta por rol: club → Hoy · PLATFORM_ADMIN → Cátedra
-      router.push("/");
+      // La raíz es la puerta del vestuario (el login, siempre primero): tras
+      // firmar se navega a /?entrada=1 — la llave que asoma la pantalla de
+      // entrada (logo + proyecto + ENTRAR) y de ahí a la Planificación.
+      router.push("/?entrada=1");
       router.refresh();
     });
   };

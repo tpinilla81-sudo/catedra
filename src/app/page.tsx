@@ -1,9 +1,11 @@
-// Raíz "/" — LA PANTALLA DE ENTRADA (Modo Vestuario).
-// El míster pidió (03-01-2027): «una vez entra con el login, aparece pantalla con
-// el logo y nombre de la app, y debajo el nombre de usuario, club y equipo, y
-// debajo un botón de entrada — así entra en el índice a la izquierda y siempre
-// empieza con la planificación».
-// Sin sesión → login con un toque. Con sesión:
+// Raíz "/" — LA PUERTA DEL VESTUARIO: el login, siempre primero (Modo Vestuario).
+// El míster precisó (03-01-2027): «veo la página inicio pero no el login desde el
+// principio» — su sesión vive 30 días, así que la raíz le llevaba directo a la
+// pantalla de entrada y el login no se veía jamás. Ahora abrir la app ES pasar
+// por la puerta: la raíz muestra SIEMPRE el login. Solo tras firmar se asoma la
+// pantalla de entrada (logo + míster/club/equipo + ENTRAR): LoginView navega a
+// /?entrada=1 y ese parámetro es la llave — sin sesión o sin llave, puerta.
+// Tras firmar:
 //   • PLATFORM_ADMIN (sin club) → Cátedra global /dashboard/catedra
 //   • Club con equipo → EntradaView con sus datos y el botón ENTRAR
 //   • Club sin equipo (proyecto por arrancar) → EntradaView con «Empezar el
@@ -16,11 +18,22 @@ import { EntradaView } from "@/components/hoy/entrada-view";
 
 export const dynamic = "force-dynamic";
 
-export default async function Home() {
+type HomeProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default async function Home({ searchParams }: HomeProps) {
+  const sp = await searchParams;
+  const conLlave = sp.entrada === "1";
   const user = await getSessionUser();
-  if (!user?.id) return <LoginView />;
-  // El PLATFORM_ADMIN gestiona la Cátedra global: nunca debe ver el login
-  // (antes quedaba atrapado aquí por no tener clubId).
+
+  // EL LOGIN, SIEMPRE PRIMERO: abrir la app es entrar por el vestuario. La
+  // pantalla de entrada solo se asoma tras firmar (/?entrada=1, lo navega
+  // LoginView) — el índice y su Planificación quedan al otro lado de ENTRAR.
+  if (!user?.id || !conLlave) return <LoginView />;
+
+  // El PLATFORM_ADMIN gestiona la Cátedra global: tras firmar, directa a la
+  // Cátedra (nunca queda atrapado aquí por no tener clubId).
   if (user.role === "PLATFORM_ADMIN") redirect("/dashboard/catedra");
 
   // Sin club aún: la introducción de datos crea el club, la temporada y el
