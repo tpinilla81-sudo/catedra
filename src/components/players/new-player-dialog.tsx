@@ -113,9 +113,7 @@ export function NewPlayerDialog() {
         <DialogHeader>
           <DialogTitle className="text-peel text-lg font-black">Nuevo jugador</DialogTitle>
           <DialogDescription className="text-[#5d7263] text-sm">
-            Alta rápida con su perfil pre-partido completo. Los campos de
-            decisión (RPE, lesiones, académico) puedes dejarlos vacíos y
-            completarlos después en su ficha.
+            Alta rápida con su perfil pre-partido completo.
           </DialogDescription>
         </DialogHeader>
 

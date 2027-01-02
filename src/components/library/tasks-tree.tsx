@@ -480,7 +480,7 @@ export function TasksTree({
 
             {sectionSubTareas.length === 0 && childSections.length === 0 ? (
               <div className="px-4 py-3 text-xs text-[#6c8070]">
-                Sin subtareas predefinidas en {section.name}. Puedes añadir una con + Subtarea.
+                Sin subtareas predefinidas en {section.name}.
               </div>
             ) : (
               sectionSubTareas.map((sub) => {
