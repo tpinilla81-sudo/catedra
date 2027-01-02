@@ -16,7 +16,9 @@
 //   3. LA ACCIÓN — guards, validaciones honestas, transacción, fallo suave
 //      P2002, slug único, reentrada por signout y salto a /dashboard/calendario.
 //   4. LA PANTALLA DE DATOS — formulario completo, club fijo si existe, error
-//      visible, la nota de «lo demás se completa después».
+//      visible. Los letreros de ayuda («lo demás se completa después», «el
+//      índice espera…») se RETIRARON en el Ciclo 21 a petición del míster:
+//      la QA fija ahora su AUSENCIA para que no vuelvan.
 //   5. REGRESIÓN — la portada-logo fuera del calendario, sticky intacta y el
 //      HoyView sigue vivo en /dashboard/calendario y /dashboard/today.
 // ============================================================================
@@ -99,7 +101,7 @@ check("las tres filas: Míster · Club · Equipo", ["Míster", "Club", "Equipo"]
 check("el equipo pendiente se pinta distinto (honesto, sin maquillar)", entradaSrc.includes("pendiente"));
 check("botón ENTRAR → /dashboard/calendario (la Planificación)", entradaSrc.includes('href="/dashboard/calendario"') && entradaSrc.includes('data-testid="btn-entrar"'));
 check("«Empezar el proyecto» → /dashboard/configurar", entradaSrc.includes('href="/dashboard/configurar"') && entradaSrc.includes('data-testid="btn-empezar"'));
-check("«El índice espera a la izquierda» en el botón ENTRAR", entradaSrc.includes("El índice espera a la izquierda"));
+check("sin el letrero «El índice espera a la izquierda» (Ciclo 21: fuera los letreros)", !entradaSrc.includes("El índice espera a la izquierda"));
 check("server component: sin useState/use client", !entradaSrc.includes("use client") && !entradaSrc.includes("useState"));
 
 // ── 3 · LA RAIZ ENRUTA LA ENTRADA ───────────────────────────────────────────
@@ -137,7 +139,7 @@ check("el club existente se enseña fijo (sin input)", configurarSrc.includes("E
 check("error visible arriba (configurar-error)", configurarSrc.includes('data-testid="configurar-error"'));
 check("botón «Empezar el proyecto» (btn-configurar-guardar)", configurarSrc.includes('data-testid="btn-configurar-guardar"'));
 check("guard de página: con equipo ya → /", configurarSrc.includes('if (team) redirect("/")'));
-check("la nota honesta de lo que se completa después", configurarSrc.includes("se completa después") && configurarSrc.includes("Plantilla") && configurarSrc.includes("Partidos"));
+check("sin la nota «se completa después» (Ciclo 21: fuera los letreros)", !configurarSrc.includes("se completa después") && !configurarSrc.includes('configurar-despues'));
 check("dynamic force (nada de prerender con sesión)", configurarSrc.includes('export const dynamic = "force-dynamic"'));
 
 // ── 6 · REGRESIÓN ───────────────────────────────────────────────────────────

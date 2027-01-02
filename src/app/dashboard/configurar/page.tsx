@@ -7,7 +7,6 @@
 // sus fechas y equipo. Server component con form de server action — sin estado
 // de cliente; los errores vuelven por searchParams y se enseñan arriba del todo.
 import { redirect } from "next/navigation";
-import { Info } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -187,23 +186,6 @@ export default async function ConfigurarPage({ searchParams }: ConfigurarPagePro
             Empezar el proyecto
           </Button>
         </form>
-
-        {/* Lo que NO se pide aquí: se completa después, en su sección. */}
-        <div
-          className="rounded-2xl border border-cream-border bg-white/80 p-4 text-sm text-[#5d7263] space-y-2"
-          data-testid="configurar-despues"
-        >
-          <p className="font-semibold text-[#5d7263] flex items-center gap-1.5">
-            <Info className="w-4 h-4 text-brand-600" aria-hidden />
-            Lo demás se completa después, en su sección
-          </p>
-          <p>
-            Los <b>jugadores</b>, en Plantilla &amp; Cap · los <b>partidos</b> y el{" "}
-            <b>calendario</b>, en Partidos · las <b>tareas</b>, en el Taller · el{" "}
-            <b>scouting del rival</b>, en el análisis de cada partido · la{" "}
-            <b>planificación semanal</b>, la propone el motor en la Planificación.
-          </p>
-        </div>
       </div>
     </main>
   );

@@ -104,33 +104,21 @@ export function EntradaView({ userName, clubName, teamName }: EntradaViewProps) 
 
           {/* ============ LA ENTRADA — al índice, empezando por la Planificación ============ */}
           {listo ? (
-            <>
-              <Link
-                href="/dashboard/calendario"
-                data-testid="btn-entrar"
-                className="btn-ficha flex w-full h-16 items-center justify-center rounded-2xl bg-lime-brand text-xl font-black text-[#123a20] hover:bg-[#bde38d] hover:-translate-y-0.5 min-h-[44px]"
-              >
-                ENTRAR
-              </Link>
-              <p className="text-center text-xs text-[#c9d6c4]">
-                El índice espera a la izquierda — se empieza siempre en la Planificación.
-              </p>
-            </>
+            <Link
+              href="/dashboard/calendario"
+              data-testid="btn-entrar"
+              className="btn-ficha flex w-full h-16 items-center justify-center rounded-2xl bg-lime-brand text-xl font-black text-[#123a20] hover:bg-[#bde38d] hover:-translate-y-0.5 min-h-[44px]"
+            >
+              ENTRAR
+            </Link>
           ) : (
-            <>
-              <Link
-                href="/dashboard/configurar"
-                data-testid="btn-empezar"
-                className="btn-ficha flex w-full h-16 items-center justify-center rounded-2xl bg-lime-brand text-xl font-black text-[#123a20] hover:bg-[#bde38d] hover:-translate-y-0.5 min-h-[44px]"
-              >
-                Empezar el proyecto
-              </Link>
-              <p className="text-center text-xs text-[#c9d6c4]">
-                Falta el arranque del proyecto — la introducción de datos lo activa en un
-                minuto. Lo demás (jugadores, partidos, tareas) se completa después en su
-                sección.
-              </p>
-            </>
+            <Link
+              href="/dashboard/configurar"
+              data-testid="btn-empezar"
+              className="btn-ficha flex w-full h-16 items-center justify-center rounded-2xl bg-lime-brand text-xl font-black text-[#123a20] hover:bg-[#bde38d] hover:-translate-y-0.5 min-h-[44px]"
+            >
+              Empezar el proyecto
+            </Link>
           )}
         </div>
       </div>
