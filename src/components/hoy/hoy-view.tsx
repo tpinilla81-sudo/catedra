@@ -214,34 +214,9 @@ export async function HoyView({ selectedWeekParam, selectedDayParam }: HoyViewPr
       <main className="h-full flex flex-col overflow-hidden bg-cream">
         <PersistActiveTeam teamId={team.id} />
 
-        {/* ================= SCROLL: portada, detalle del día y plan semanal ================= */}
+        {/* ================= SCROLL: detalle del día y plan semanal ================= */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-          {/* ============ PORTADA — el logo, en grande, al entrar ============
-              El míster (02-01-2027): «la primera pantalla después del login
-              tiene que ser en grande el logo de la aplicación con el menú
-              izquierdo». El menú izquierdo lo pone el AppShell; la portada es
-              la PRIMERA cosa del contenido, ENCIMA de la zona fija. */}
-          <div className="mx-auto max-w-5xl px-4 pt-4 pb-1">
-            <div
-              className="rounded-3xl border border-cream-border bg-white/70 px-4 py-8 text-center space-y-3"
-              data-testid="portada-logo"
-            >
-              <img
-                src="/logo.svg"
-                alt="Logotipo de CATEDRA by Método"
-                className="mx-auto w-28 h-28 sm:w-36 sm:h-36 drop-shadow-sm"
-              />
-              <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-peel leading-none">
-                CÁTEDRA
-              </h1>
-              <p className="text-xs font-bold uppercase tracking-[0.35em] text-brand-600">
-                by Método
-              </p>
-              <p className="text-sm text-[#5d7263]">El ecosistema del cuerpo técnico</p>
-            </div>
-          </div>
-
-        {/* ================= ZONA FIJA (sticky master — se pega al pasar la portada) ================= */}
+        {/* ================= ZONA FIJA (sticky master — primera al entrar) ================= */}
         <div className="sticky top-0 z-10 border-b border-cream-border bg-white/85 backdrop-blur">
           <header className="mx-auto max-w-5xl px-4 py-2 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
