@@ -177,12 +177,6 @@ export function TaskDetailSheet({
             </div>
           </div>
 
-          {isCathedralTask && !platform && (
-            <p className="text-xs font-semibold text-[#6c8070]">
-              Las tareas de Cátedra son de referencia y no se pueden eliminar. Puedes copiarlas a Mi club para editarlas o adaptarlas.
-            </p>
-          )}
-
           <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#e3dec8]">
             {canWrite && (
               <Button

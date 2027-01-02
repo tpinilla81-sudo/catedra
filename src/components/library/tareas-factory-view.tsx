@@ -158,9 +158,6 @@ export function TareasFactoryView({
               <p className="text-sm font-bold text-peel">
                 Tu rol actual no tiene permisos para crear o generar tareas.
               </p>
-              <p className="text-xs text-[#6c8070]">
-                Puedes consultar el catálogo completo aquí debajo, en modo lectura.
-              </p>
             </div>
           )}
 
